@@ -1,0 +1,31 @@
+appId: dev.geonq.pegasus
+---
+# Turn bar, message actions, jump to latest, agents pill, child and back, background and reopen.
+- runFlow: _launch.yaml
+- tapOn:
+    text: "Worked for.*"
+- takeScreenshot: turn-open
+- longPressOn: "Go. Keep the back swipe."
+- tapOn: "Copy"
+- assertVisible: "Copied"
+- swipe:
+    direction: DOWN
+    duration: 400
+- swipe:
+    direction: DOWN
+    duration: 400
+- tapOn:
+    text: "Jump to latest.*"
+- tapOn:
+    text: ".*agents?.*"
+- tapOn: "Check VoiceOver labels"
+- tapOn: "Back"
+- assertVisible: "Message"
+- tapOn: "Message"
+- inputText: "A long draft that spans several lines so the composer grows and the last message must stay above it while the keyboard is open."
+- hideKeyboard
+- pressKey: home
+- launchApp:
+    stopApp: false
+- assertVisible: "Message"
+- takeScreenshot: after-background

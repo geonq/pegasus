@@ -1,0 +1,10 @@
+appId: dev.geonq.pegasus
+---
+- launchApp:
+    clearState: true
+    arguments:
+      PegasusPairingLink: "pegasus://pair?v=1&url=http%3A%2F%2Fdemo.pegasus%3A47219&token=demo-token-0123456789abcdefghijklmnopqrstuv&name=Studio%20PC"
+      PegasusDemoScreen: ${SCREEN || "Chat"}
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 15000
