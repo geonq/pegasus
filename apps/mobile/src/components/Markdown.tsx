@@ -15,9 +15,12 @@ const HAIRLINE = 1;
 export const Markdown = memo(function Markdown({
   text: markdown,
   streaming = false,
+  onCopyCode,
 }: {
   readonly text: string;
   readonly streaming?: boolean;
+  /** A code block's copy button (or its long-press Copy) put the code on the clipboard. */
+  readonly onCopyCode?: () => void;
 }) {
   const palette = usePalette();
   const style = useMemo<MarkdownStyle>(
@@ -114,6 +117,7 @@ export const Markdown = memo(function Markdown({
       streamingAnimation={streaming}
       streamingConfig={{ tableMode: "hidden", codeBlockMode: "progressive" }}
       containerStyle={{ flexShrink: 1, minWidth: 0 }}
+      {...(onCopyCode ? { onCopyPress: () => onCopyCode() } : {})}
       onLinkPress={(event) => {
         Linking.openURL(event.url).catch(() => undefined);
       }}

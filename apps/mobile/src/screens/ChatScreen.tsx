@@ -5,6 +5,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  AccessibilityInfo,
   StyleSheet,
   Text,
   View,
@@ -14,13 +15,25 @@ import {
 } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { pendingDialogsOf, sessionKey } from "../api/chats";
+import { newSendId } from "../api/client";
+import { sessionKey } from "../api/chats";
 import { transcriptFor } from "../api/transcript-cache";
-import type { PendingDialogAnswer, TranscriptItem } from "../api/types";
+import type { PendingDialogAnswer, TranscriptItem, TranscriptMessage } from "../api/types";
 import { LIMIT_WARNING_PERCENT, planStatus, resetsIn } from "../api/usage";
-import { groupTranscript } from "../api/worklog";
-import { ApprovalCard } from "../components/ApprovalCard";
 import { messageOf, useChatActions } from "../features/chat/actions";
+import { copyText } from "../features/chat/ChatRows";
+import { DialogStack, dialogsFor, type ChatDialog } from "../features/chat/Dialogs";
+import { ImageViewer } from "../features/chat/ImageViewer";
+import { LimitCard } from "../features/chat/LimitCard";
+import { MessageActionsSheet, type MessageAction } from "../features/chat/MessageActionsSheet";
+import {
+  buildChatRows,
+  isLimitFailure,
+  shouldTickStream,
+  type ChatRow,
+  type StreamMark,
+} from "../features/chat/turns";
+import type { MessageImage } from "../features/chat/wire";
 import { countAgents } from "../features/chat/agent-summary";
 import { AgentsPill, AgentsSheet, useChatAgents } from "../features/chat/Agents";
 import { ChatTitle, type ChatStatus } from "../features/chat/ChatHeader";
@@ -72,6 +85,7 @@ export function ChatScreen({
     answer,
     removeQueued,
     steerQueued,
+    refresh,
   } = usePegasus();
   const actions = useChatActions(workspaceId, sessionId);
   const overlay = useOverlay();
@@ -79,6 +93,11 @@ export function ChatScreen({
   const [opening, setOpening] = useState(0);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [awayFromEnd, setAwayFromEnd] = useState(false);
+  /** The last row id when the person scrolled away from the end; later rows are "new". */
+  const [readUpTo, setReadUpTo] = useState<string | null>(null);
+  const [stopRequested, setStopRequested] = useState(false);
+  const [viewing, setViewing] = useState<MessageImage | null>(null);
+  const [fill, setFill] = useState<{ text: string; nonce: number } | null>(null);
   const list = useRef<LegendListRef>(null);
   const dock = useRef<HostInstance>(null);
   const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(list, dock);
@@ -92,8 +111,11 @@ export function ChatScreen({
   const models = useMemo(() => modelsOf(state, workspaceId), [state, workspaceId]);
   const modelsLoaded = hasRuntime(state, workspaceId);
   const permission = permissionOf(state, key);
-  const pending = pendingDialogsOf(state?.sessionExtensionUiBySession, workspaceId, sessionId);
-  const asked = pending[0];
+  const dialogs = useMemo(
+    () => dialogsFor(state, workspaceId, sessionId),
+    [state, workspaceId, sessionId],
+  );
+  const asked = dialogs[0];
   const queued = state?.queuedComposerMessages ?? [];
   const agentCounts = countAgents(useChatAgents(workspaceId, sessionId));
   const plan = planStatus(state?.sessionUsageBySession?.[key]);
@@ -125,40 +147,92 @@ export function ChatScreen({
     () => (shown.transcript ? shown.transcript.transcript.filter(isShown) : null),
     [shown.transcript],
   );
-  const rows = useMemo(() => groupTranscript(items ?? []), [items]);
+  const built = useMemo(
+    () =>
+      buildChatRows(items ?? [], {
+        running,
+        ...(session?.runningSince ? { runningSince: session.runningSince } : {}),
+        expanded,
+      }),
+    [items, running, session?.runningSince, expanded],
+  );
+  // Orca's "New" divider: rows after the one that ended the chat when the person scrolled up.
+  const { rows, unread } = useMemo(() => {
+    if (!readUpTo) return { rows: built, unread: 0 };
+    const at = built.findIndex((row) => row.id === readUpTo);
+    if (at < 0 || at === built.length - 1) return { rows: built, unread: 0 };
+    const fresh = built.length - at - 1;
+    const marked: ChatRow[] = [
+      ...built.slice(0, at + 1),
+      { kind: "new", id: `new:${readUpTo}` },
+      ...built.slice(at + 1),
+    ];
+    return { rows: marked, unread: fresh };
+  }, [built, readUpTo]);
   const lastRowId = rows[rows.length - 1]?.id;
+  const lastBuiltId = built[built.length - 1]?.id;
 
   // A new approval or question is news even when the phone is in hand: a warning tap.
-  const askedId = asked?.requestId;
+  const askedId = asked?.dialog.requestId;
   useEffect(() => {
     if (!askedId) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
   }, [askedId]);
 
-  // The run ending is the moment the person was waiting for.
+  // The run ending is the moment the person was waiting for: a haptic, and VoiceOver hears it.
   const wasRunning = useRef(running);
   useEffect(() => {
+    if (!running) setStopRequested(false);
     if (wasRunning.current && !running) {
+      const failed = session?.status === "failed";
       Haptics.notificationAsync(
-        session?.status === "failed"
-          ? Haptics.NotificationFeedbackType.Error
-          : Haptics.NotificationFeedbackType.Success,
+        failed ? Haptics.NotificationFeedbackType.Error : Haptics.NotificationFeedbackType.Success,
       ).catch(() => undefined);
+      AccessibilityInfo.announceForAccessibility(
+        failed ? "The agent stopped with an error" : "The agent finished",
+      );
     }
     wasRunning.current = running;
   }, [running, session?.status]);
 
+  // T3's stream haptics: a light tick as the reply grows, at most every 320 ms; opening a chat
+  // mid-reply is silent.
+  const lastItem = items?.[items.length - 1];
+  const streamMark: StreamMark | null =
+    running && lastItem?.kind === "message" && "role" in lastItem && lastItem.role === "assistant"
+      ? { id: lastItem.id, length: lastItem.text.length }
+      : null;
+  const stream = useRef<{ seeded: boolean; mark: StreamMark | null; at: number }>({
+    seeded: false,
+    mark: null,
+    at: 0,
+  });
+  useEffect(() => {
+    const current = stream.current;
+    const now = Date.now();
+    const tick = current.seeded && shouldTickStream(current.mark, streamMark, current.at, now);
+    stream.current = { seeded: items !== null, mark: streamMark, at: tick ? now : current.at };
+    if (tick && !awayFromEnd) Haptics.selectionAsync().catch(() => undefined);
+  }, [streamMark?.id, streamMark?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const jumpToLatest = useCallback(() => {
     setAwayFromEnd(false);
+    setReadUpTo(null);
     list.current?.scrollToEnd({ animated: true }).catch(() => undefined);
   }, []);
 
+  const lastBuiltRef = useRef(lastBuiltId);
+  lastBuiltRef.current = lastBuiltId;
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent;
     const distance =
       contentSize.height + (contentInset?.bottom ?? 0) - layoutMeasurement.height - contentOffset.y;
     const away = distance > FOLLOW_THRESHOLD;
     setAwayFromEnd((current) => (current === away ? current : away));
+    // Back at the end, everything has been seen; leaving it marks where reading stopped.
+    setReadUpTo((current) =>
+      away ? (current ?? lastBuiltRef.current ?? null) : current === null ? current : null,
+    );
   }, []);
 
   const toggle = useCallback((id: string) => {
@@ -194,8 +268,75 @@ export function ChatScreen({
   }, [navigation, overlay, sessionId, workspaceId]);
 
   const submitAnswer = useCallback(
-    (next: PendingDialogAnswer) => answer({ workspaceId, sessionId }, next),
-    [answer, sessionId, workspaceId],
+    (dialog: ChatDialog, next: PendingDialogAnswer) =>
+      answer({ workspaceId: dialog.workspaceId, sessionId: dialog.sessionId }, next),
+    [answer],
+  );
+
+  const copyCode = useCallback(() => {
+    Haptics.selectionAsync().catch(() => undefined);
+    overlay.toast({ message: "Code copied", tone: "success" });
+  }, [overlay]);
+
+  // Long-press on a message: Copy; on the person's own prompt also Edit and Send again.
+  const onMessageLongPress = useCallback(
+    (message: TranscriptMessage) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+      overlay.openSheet(
+        (close) => {
+          const items: MessageAction[] = [
+            {
+              id: "copy",
+              label: "Copy",
+              icon: "doc.on.doc",
+              onPress: () => {
+                close();
+                overlay.toast(
+                  copyText(message.text)
+                    ? { message: "Copied", tone: "success" }
+                    : { message: "Could not copy. Try again.", tone: "danger" },
+                );
+              },
+            },
+          ];
+          if (message.role === "user") {
+            items.push(
+              {
+                id: "edit",
+                label: "Edit and send",
+                icon: "pencil",
+                onPress: () => {
+                  close();
+                  setFill({ text: message.text, nonce: Date.now() });
+                },
+              },
+              {
+                id: "again",
+                label: running ? "Queue again" : "Send again",
+                icon: "arrow.clockwise",
+                onPress: () => {
+                  close();
+                  actions
+                    .send(message.text, "followUp", [], newSendId())
+                    .then(() => list.current?.scrollToEnd({ animated: true }))
+                    .catch((reason: unknown) =>
+                      overlay.toast({ message: `Not sent: ${messageOf(reason)}`, tone: "danger" }),
+                    );
+                },
+              },
+            );
+          }
+          return <MessageActionsSheet actions={items} message={message} />;
+        },
+        message.role === "user" ? "Your message" : "Reply",
+      );
+    },
+    [actions, overlay, running],
+  );
+
+  const rowActions = useMemo(
+    () => ({ onLongPress: onMessageLongPress, onOpenImage: setViewing, onCopyCode: copyCode }),
+    [copyCode, onMessageLongPress],
   );
 
   const title = session?.title || routeTitle || "Chat";
@@ -290,6 +431,11 @@ export function ChatScreen({
     return sections;
   }, [actions, navigation, overlay, session, sessionId, workspace, workspaceId]);
 
+  // T3's usage-limit recovery card: the turn ended on the provider's limit.
+  const lastRow = built[built.length - 1];
+  const limitHit = !running && lastRow?.kind === "error" && isLimitFailure(lastRow.label);
+  const resumesAt = limitHit ? limitResumeOf(state, workspaceId, sessionId) : null;
+
   const banner =
     status.state === "retrying"
       ? {
@@ -359,7 +505,7 @@ export function ChatScreen({
     body = (
       <KeyboardAwareLegendList
         ListEmptyComponent={
-          asked ? null : (
+          asked || rows.length > 0 ? null : (
             <View style={styles.center}>
               <EmptyState
                 icon={running ? "ellipsis.bubble" : "bubble.left"}
@@ -374,16 +520,17 @@ export function ChatScreen({
           )
         }
         ListFooterComponent={
-          asked ? (
-            <View style={styles.footer}>
-              <ApprovalCard
-                dialog={asked}
-                key={asked.requestId}
-                onAnswer={submitAnswer}
-                waiting={pending.length}
+          <View style={styles.footer}>
+            {limitHit ? (
+              <LimitCard
+                onUsage={() => navigation.navigate("Usage", { workspaceId, sessionId })}
+                provider={plan?.provider ?? null}
+                resets={limitReset}
+                resumesAt={resumesAt}
               />
-            </View>
-          ) : null
+            ) : null}
+            <DialogStack dialogs={dialogs} onAnswer={submitAnswer} />
+          </View>
         }
         alignItemsAtEnd
         contentContainerStyle={styles.content}
@@ -407,6 +554,7 @@ export function ChatScreen({
         ref={list}
         renderItem={({ item }) => (
           <TranscriptRow
+            actions={rowActions}
             expanded={expanded.has(item.id)}
             isLast={item.id === lastRowId}
             onToggle={toggle}
@@ -429,8 +577,15 @@ export function ChatScreen({
         trailing={<BarButton accessibilityLabel="Chat actions" icon="ellipsis" menu={menu} />}
       />
       {banner ? (
-        <View
+        <PressableScale
+          accessibilityHint={banner.tone === "warning" ? "Tries to reconnect now" : undefined}
           accessibilityLiveRegion="polite"
+          disabled={banner.tone !== "warning"}
+          onPress={() =>
+            refresh().catch((reason: unknown) =>
+              overlay.toast({ message: messageOf(reason), tone: "danger" }),
+            )
+          }
           style={[
             styles.banner,
             { backgroundColor: banner.tone === "warning" ? palette.warningTint : palette.surface },
@@ -450,7 +605,12 @@ export function ChatScreen({
           >
             {banner.line}
           </Text>
-        </View>
+          {banner.tone === "warning" ? (
+            <Text style={[text.footnote, styles.semibold, { color: palette.warningText }]}>
+              Try again
+            </Text>
+          ) : null}
+        </PressableScale>
       ) : null}
 
       <View style={styles.flex}>{body}</View>
@@ -467,6 +627,8 @@ export function ChatScreen({
             <FloatingStatus
               onJump={jumpToLatest}
               showJump={awayFromEnd && items !== null && rows.length > 0}
+              stopping={stopRequested}
+              unread={awayFromEnd ? unread : 0}
               working={
                 running && !Number.isNaN(since)
                   ? { since, ...(session?.currentStep ? { step: session.currentStep } : {}) }
@@ -504,7 +666,14 @@ export function ChatScreen({
               onRemoveQueued={removeQueued}
               onSent={jumpToLatest}
               onSteerQueued={steerQueued}
-              onStop={() => stop({ workspaceId, sessionId })}
+              fill={fill}
+              onStop={() => {
+                setStopRequested(true);
+                return stop({ workspaceId, sessionId }).catch((reason: unknown) => {
+                  setStopRequested(false);
+                  throw reason;
+                });
+              }}
               permission={permission}
               queued={stale || items === null ? [] : queued}
               running={running}
@@ -512,8 +681,34 @@ export function ChatScreen({
           </View>
         </KeyboardStickyView>
       ) : null}
+      <ImageViewer image={viewing} onClose={() => setViewing(null)} />
     </View>
   );
+}
+
+/**
+ * When the PC will continue this chat after a usage limit: its active "Continue after limit"
+ * scheduled task for this chat (desktop electron/usage/limit-resume.ts), as a local time.
+ */
+function limitResumeOf(state: unknown, workspaceId: string, sessionId: string): string | null {
+  const tasks: unknown = (state as { readonly scheduledTasks?: unknown } | null)?.scheduledTasks;
+  if (!Array.isArray(tasks)) return null;
+  for (const task of tasks as readonly Record<string, unknown>[]) {
+    const target = task?.target as Record<string, unknown> | undefined;
+    if (
+      task?.status !== "active" ||
+      typeof task.title !== "string" ||
+      !task.title.startsWith("Continue after limit") ||
+      target?.workspaceId !== workspaceId ||
+      target?.sessionId !== sessionId ||
+      typeof task.nextRunAt !== "string"
+    )
+      continue;
+    const at = new Date(task.nextRunAt);
+    if (Number.isNaN(at.getTime())) continue;
+    return at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+  return null;
 }
 
 /**
@@ -531,6 +726,7 @@ function isShown(item: TranscriptItem): boolean {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
+  semibold: { fontWeight: "600" },
   banner: {
     marginHorizontal: spacing.md,
     marginBottom: spacing.xs,
