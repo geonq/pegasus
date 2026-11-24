@@ -126,7 +126,7 @@ export function projectsOf(state: Pick<DesktopAppState, "workspaces" | "workspac
 /**
  * The home list, laid out like the desktop sidebar: Needs you, Working, Pinned, then one section per
  * project (also when it has no other chats) with its other chats, newest first. Subagent chats stay under the chat that started them
- * (only counted here; the parent row takes the most urgent section of its subagents). A search shows one flat "Results" section over titles, previews and projects.
+ * (only counted here; the parent row takes the most urgent section of its subagents). A search shows one flat "Results" section over titles, previews, current steps and projects.
  */
 export function buildHome(
   state: Pick<
@@ -182,9 +182,12 @@ export function buildHome(
   const needle = query.trim().toLowerCase();
   if (needle) {
     const rows = all.filter((row) =>
-      [row.session.title, row.session.preview, row.workspace.name].some((field) =>
-        field.toLowerCase().includes(needle),
-      ),
+      [
+        row.session.title,
+        row.session.preview,
+        row.session.currentStep ?? "",
+        row.workspace.name,
+      ].some((field) => field.toLowerCase().includes(needle)),
     );
     return rows.length > 0 ? [{ key: "results", title: "Results", rows }] : [];
   }

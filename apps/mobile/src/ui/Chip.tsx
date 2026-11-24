@@ -1,5 +1,15 @@
 import { StyleSheet, Text, View } from "react-native";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette, type Palette } from "../theme";
+import {
+  hitSize,
+  maxFontScale,
+  radius,
+  spacing,
+  text,
+  usePalette,
+  weight,
+  type Palette,
+} from "../theme";
+import { Icon, type IconName } from "./Icon";
 import { PressableScale } from "./PressableScale";
 
 export type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
@@ -38,22 +48,36 @@ export function Badge({
   );
 }
 
-/** A selectable pill (filters, model choices). Selected chips take the accent tint. */
+/**
+ * A selectable pill (filters, model choices). Selected chips take the accent tint. `count` adds a
+ * quiet number after the label (a filter's matches, as in Orca's section counts) and `icon` a
+ * leading SF Symbol tinted like the label.
+ */
 export function Chip({
   label,
   selected,
   onPress,
   disabled,
+  count,
+  icon,
+  accessibilityLabel,
 }: {
   readonly label: string;
   readonly selected?: boolean;
   readonly onPress: () => void;
   readonly disabled?: boolean;
+  readonly count?: number;
+  readonly icon?: IconName;
+  readonly accessibilityLabel?: string;
 }) {
   const palette = usePalette();
   const { fill, ink } = toneColors(palette, selected ? "accent" : "neutral");
+  const color = selected ? ink : palette.text;
   return (
     <PressableScale
+      accessibilityLabel={
+        accessibilityLabel ?? (count !== undefined ? `${label}, ${count}` : undefined)
+      }
       accessibilityRole="button"
       accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
       disabled={disabled}
@@ -66,12 +90,25 @@ export function Chip({
       ]}
       pressedStyle={{ opacity: 0.8 }}
     >
+      {icon ? <Icon color={color} name={icon} size={12} weight="semibold" /> : null}
       <Text
         maxFontSizeMultiplier={maxFontScale.chrome}
-        style={[text.subheadline, { color: selected ? ink : palette.text }]}
+        numberOfLines={1}
+        style={[
+          text.subheadline,
+          { color, fontWeight: selected ? weight.semibold : weight.normal, flexShrink: 1 },
+        ]}
       >
         {label}
       </Text>
+      {count !== undefined ? (
+        <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.subheadline, styles.count, { color: selected ? ink : palette.textSoft }]}
+        >
+          {count}
+        </Text>
+      ) : null}
     </PressableScale>
   );
 }
@@ -88,8 +125,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: spacing.sm2,
   },
+  count: { fontVariant: ["tabular-nums"] },
   disabled: { opacity: 0.45 },
 });

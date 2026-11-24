@@ -1,4 +1,5 @@
-import { memo, useMemo, useRef } from "react";
+import * as Haptics from "expo-haptics";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type HostInstance } from "react-native";
 import { relativeTime, waitingLabel, type ChatRow } from "../../api/chats";
 import {
@@ -10,7 +11,7 @@ import {
   type MenuSection,
   type SwipeAction,
 } from "../../ui";
-import { cleanPreview, cleanTitle } from "./home-text";
+import { cleanPreview, cleanTitle, elapsed } from "./home-text";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../../theme";
 
 export interface ChatRowActions {
@@ -19,48 +20,69 @@ export interface ChatRowActions {
   readonly archive: (row: ChatRow) => void;
   readonly markRead: (row: ChatRow) => void;
   readonly newChatIn: (row: ChatRow) => void;
+  readonly review: (row: ChatRow) => void;
 }
 
+type Tone = "warning" | "danger" | "success" | "muted";
+
 /**
- * The lines under the title: what the chat waits for, is doing or ended with (coloured by state),
- * then, when that is a state and not news, the last thing it said, with its project where chats of
- * several projects mix.
+ * The state word that leads the row's second line, coloured by state, and what follows it: what the
+ * chat waits for, that it failed, or that it is working (with the run's clock); otherwise only the
+ * last thing it said. Like Orca's "Needs input · preview" (MobileAgentListRows.tsx:285) and T3's
+ * status label with its ticking duration (thread-list-v2-items.tsx:104-200).
  */
-function detailOf(
-  row: ChatRow,
-  showProject: boolean,
-): { readonly main: string; readonly tone: "warning" | "danger" | "muted"; readonly sub: string } {
+function stateOf(row: ChatRow): {
+  readonly word: string;
+  readonly tone: Tone;
+  readonly rest: string;
+} {
   const preview = cleanPreview(row.session.preview);
-  const project = showProject ? row.workspace.name : "";
-  const joined = [project, preview].filter(Boolean).join(" · ");
   const waiting = waitingLabel(row.pendingDialogs);
-  if (waiting) return { main: waiting, tone: "warning", sub: joined };
-  if (row.session.status === "failed") {
-    return { main: "Stopped with an error", tone: "danger", sub: joined };
-  }
+  if (waiting) return { word: waiting, tone: "warning", rest: preview };
+  if (row.session.status === "failed") return { word: "Failed", tone: "danger", rest: preview };
   if (row.session.status === "running") {
-    return { main: row.session.currentStep || "Working…", tone: "muted", sub: project };
+    return { word: "Working", tone: "success", rest: row.session.currentStep || preview };
   }
-  return { main: joined || "No messages yet", tone: "muted", sub: "" };
+  // A parent whose subagents still run or wait sits under Working or Needs you with no run of its own.
+  if (row.section === "working") return { word: "Agents working", tone: "success", rest: preview };
+  if (row.section === "needs-you")
+    return { word: "Agent needs you", tone: "warning", rest: preview };
+  return { word: "", tone: "muted", rest: preview || "No messages yet" };
+}
+
+/** The run's clock, ticking on its own so the list does not re-render every few seconds. */
+function RunClock({ since, color }: { readonly since: string; readonly color: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(timer);
+  }, []);
+  const value = elapsed(since, now);
+  if (!value) return null;
+  return <Text style={[styles.tabular, { color }]}> {value}</Text>;
 }
 
 /**
- * One chat in the home list, drawn like the desktop's sidebar row inside its floating card: the
- * status mark (turning ring, needs-you, failed or unseen dot), title and time, then what it waits
- * for or said last. Swipe left to pin or archive, right to mark read; long press opens the Pegasus
- * menu with every action. VoiceOver gets the same actions, so nothing needs a gesture.
+ * One chat in the home list, in its section's floating card. The status mark sits on the title's
+ * line; under the title the state word and what the chat said last (two lines, Orca's row); then a
+ * quiet footer with the project (where projects mix), the model and the agents it started (T3's
+ * provider label). Swipe left to pin or archive, right to mark read; long press opens the Pegasus
+ * menu with every action, and VoiceOver gets the same actions, so nothing needs a gesture.
  */
 export const ChatListRow = memo(function ChatListRow({
   row,
   showProject,
+  model,
   actions,
   nowMs,
   first,
   last,
 }: {
   readonly row: ChatRow;
-  /** On in Needs you, Working, Pinned and search, where chats of every project mix. */
+  /** On in Needs you, Working, Pinned, Unread and search, where chats of every project mix. */
   readonly showProject: boolean;
+  /** The chat's model, short ("Opus 5.5"); empty when the PC did not say. */
+  readonly model?: string;
   readonly actions: ChatRowActions;
   readonly nowMs: number;
   /** Where the row sits in its section's card, for its corners and hairlines. */
@@ -75,18 +97,34 @@ export const ChatListRow = memo(function ChatListRow({
   const running = session.status === "running";
   const waiting = row.pendingDialogs.length > 0;
   const failed = session.status === "failed";
+  const unread = session.hasUnseenUpdate;
   const title = cleanTitle(session.title);
   const when = relativeTime(session.lastInteractedAt ?? session.updatedAt, nowMs);
-  const detail = detailOf(row, showProject);
+  const state = stateOf(row);
+  const footer = [
+    showProject ? row.workspace.name : "",
+    model ?? "",
+    row.childCount > 0 ? `${row.childCount} ${row.childCount === 1 ? "agent" : "agents"}` : "",
+  ].filter(Boolean);
   const status: DotStatus = running
     ? "running"
     : waiting
       ? "waiting"
       : failed
         ? "failed"
-        : row.unread
-          ? "unread"
-          : "idle";
+        : row.section === "working"
+          ? "running"
+          : unread
+            ? "unread"
+            : "idle";
+  const stateColor =
+    state.tone === "warning"
+      ? palette.warningText
+      : state.tone === "danger"
+        ? palette.dangerText
+        : state.tone === "success"
+          ? palette.successText
+          : palette.textMuted;
 
   const menu = useMemo<MenuSection[]>(
     () => [
@@ -94,21 +132,11 @@ export const ChatListRow = memo(function ChatListRow({
         items: [
           { id: "open", label: "Open", icon: "bubble.left", onPress: () => actions.open(row) },
           {
-            id: "pin",
-            label: pinned ? "Unpin" : "Pin",
-            icon: pinned ? "pin.slash" : "pin",
-            onPress: () => actions.setPinned(row, !pinned),
+            id: "review",
+            label: "Review changes",
+            icon: "doc.text.magnifyingglass",
+            onPress: () => actions.review(row),
           },
-          ...(row.unread
-            ? [
-                {
-                  id: "read",
-                  label: "Mark read",
-                  icon: "checkmark.circle",
-                  onPress: () => actions.markRead(row),
-                },
-              ]
-            : []),
           {
             id: "new",
             label: `New chat in ${row.workspace.name}`,
@@ -120,6 +148,22 @@ export const ChatListRow = memo(function ChatListRow({
       {
         items: [
           {
+            id: "pin",
+            label: pinned ? "Unpin" : "Pin",
+            icon: pinned ? "pin.slash" : "pin",
+            onPress: () => actions.setPinned(row, !pinned),
+          },
+          ...(unread
+            ? [
+                {
+                  id: "read",
+                  label: "Mark read",
+                  icon: "checkmark.circle",
+                  onPress: () => actions.markRead(row),
+                },
+              ]
+            : []),
+          {
             id: "archive",
             label: "Archive",
             icon: "archivebox",
@@ -129,9 +173,10 @@ export const ChatListRow = memo(function ChatListRow({
         ],
       },
     ],
-    [actions, pinned, row],
+    [actions, pinned, row, unread],
   );
 
+  // The same actions as the menu's second group, in the same order: pin, (read), archive.
   const trailing: SwipeAction[] = [
     {
       id: "pin",
@@ -150,7 +195,7 @@ export const ChatListRow = memo(function ChatListRow({
       onPress: () => actions.archive(row),
     },
   ];
-  const leading: SwipeAction[] = row.unread
+  const leading: SwipeAction[] = unread
     ? [
         {
           id: "read",
@@ -186,20 +231,24 @@ export const ChatListRow = memo(function ChatListRow({
       <SwipeRow leading={leading} style={corners} trailing={trailing}>
         <Pressable
           accessibilityActions={[
+            { name: "longpress", label: "More actions" },
+            { name: "review", label: "Review changes" },
             { name: "pin", label: pinned ? "Unpin" : "Pin" },
+            ...(unread ? [{ name: "read", label: "Mark read" }] : []),
             { name: "archive", label: "Archive" },
-            ...(row.unread ? [{ name: "read", label: "Mark read" }] : []),
           ]}
-          accessibilityHint="Opens the chat. Long press for more."
+          accessibilityHint="Opens the chat. Swipe for pin, archive and mark read, or long press for more."
           accessibilityLabel={[
             title,
-            waiting ? "needs you" : null,
-            failed ? "failed" : null,
-            row.unread ? "unread" : null,
-            running ? "working" : null,
+            unread ? "unread" : null,
             pinned ? "pinned" : null,
-            detail.main,
-            detail.sub,
+            state.word
+              ? running && session.runningSince
+                ? `${state.word} for ${elapsed(session.runningSince, nowMs)}`
+                : state.word
+              : null,
+            state.rest,
+            ...footer,
             when,
           ]
             .filter(Boolean)
@@ -211,12 +260,13 @@ export const ChatListRow = memo(function ChatListRow({
             if (name === "pin") actions.setPinned(row, !pinned);
             else if (name === "archive") actions.archive(row);
             else if (name === "read") actions.markRead(row);
+            else if (name === "review") actions.review(row);
+            else if (name === "longpress") openRowMenu();
           }}
-          onLongPress={() =>
-            face.current?.measureInWindow((x, y, width, height) =>
-              openMenu({ x, y, width, height }, menu, title),
-            )
-          }
+          onLongPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+            openRowMenu();
+          }}
           onPress={() => actions.open(row)}
           ref={face}
           style={({ pressed }) => [
@@ -229,7 +279,7 @@ export const ChatListRow = memo(function ChatListRow({
             <StatusDot status={status} />
           </View>
           <View style={styles.body}>
-            <View style={styles.line}>
+            <View style={styles.titleLine}>
               <Text
                 numberOfLines={1}
                 style={[
@@ -237,7 +287,7 @@ export const ChatListRow = memo(function ChatListRow({
                   styles.flex,
                   {
                     color: palette.textStrong,
-                    fontWeight: row.unread || waiting ? weight.semibold : weight.medium,
+                    fontWeight: unread || waiting ? weight.semibold : weight.medium,
                   },
                 ]}
               >
@@ -246,59 +296,46 @@ export const ChatListRow = memo(function ChatListRow({
               {pinned ? <Icon color={palette.textSoft} name="pin.fill" size={10} /> : null}
               <Text
                 maxFontSizeMultiplier={maxFontScale.chrome}
-                style={[text.caption, styles.time, { color: palette.textSoft }]}
+                style={[text.caption, styles.tabular, { color: palette.textSoft }]}
               >
                 {when}
               </Text>
             </View>
-            <View style={styles.line}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  text.footnote,
-                  styles.flex,
-                  {
-                    color:
-                      detail.tone === "warning"
-                        ? palette.warningText
-                        : detail.tone === "danger"
-                          ? palette.dangerText
-                          : palette.textMuted,
-                    fontWeight: detail.tone === "muted" ? weight.normal : weight.medium,
-                  },
-                ]}
-              >
-                {detail.main}
-              </Text>
-              {row.childCount > 0 ? (
-                <View
-                  accessibilityLabel={`${row.childCount} agents`}
-                  style={[styles.meta, { backgroundColor: palette.overlaySubtle }]}
-                >
+            <Text numberOfLines={2} style={[text.footnote, { color: palette.textMuted }]}>
+              {state.word ? (
+                <Text style={{ color: stateColor, fontWeight: weight.semibold }}>
+                  {state.word}
+                  {running && session.runningSince ? (
+                    <RunClock color={stateColor} since={session.runningSince} />
+                  ) : null}
+                </Text>
+              ) : null}
+              {state.word && state.rest ? " · " : ""}
+              {state.rest}
+            </Text>
+            {footer.length > 0 ? (
+              <View style={styles.footer}>
+                {row.childCount > 0 ? (
                   <Icon color={palette.textSoft} name="person.2.fill" size={10} />
-                  <Text
-                    maxFontSizeMultiplier={maxFontScale.chrome}
-                    style={[text.caption2, { color: palette.textMuted }]}
-                  >
-                    {row.childCount}
-                  </Text>
-                </View>
-              ) : null}
-              {waiting && row.pendingDialogs.length > 1 ? (
-                <View style={[styles.meta, { backgroundColor: palette.warningTint }]}>
-                  <Text
-                    maxFontSizeMultiplier={maxFontScale.chrome}
-                    style={[text.caption2, { color: palette.warningText }]}
-                  >
-                    {row.pendingDialogs.length}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            {detail.sub ? (
-              <Text numberOfLines={1} style={[text.footnote, { color: palette.textSoft }]}>
-                {detail.sub}
-              </Text>
+                ) : null}
+                <Text
+                  maxFontSizeMultiplier={maxFontScale.chrome}
+                  numberOfLines={1}
+                  style={[text.caption, styles.flex, { color: palette.textSoft }]}
+                >
+                  {footer.join(" · ")}
+                </Text>
+                {waiting && row.pendingDialogs.length > 1 ? (
+                  <View style={[styles.count, { backgroundColor: palette.warningTint }]}>
+                    <Text
+                      maxFontSizeMultiplier={maxFontScale.chrome}
+                      style={[text.caption2, styles.tabular, { color: palette.warningText }]}
+                    >
+                      {row.pendingDialogs.length}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
             ) : null}
           </View>
         </Pressable>
@@ -308,7 +345,51 @@ export const ChatListRow = memo(function ChatListRow({
       ) : null}
     </View>
   );
+
+  function openRowMenu() {
+    face.current?.measureInWindow((x, y, width, height) =>
+      openMenu({ x, y, width, height }, menu, title),
+    );
+  }
 });
+
+/** The last row of a folded project's card: shows the chats it hides (T3's "Show more"). */
+export function ShowMoreRow({
+  hidden,
+  onPress,
+}: {
+  readonly hidden: number;
+  readonly onPress: () => void;
+}) {
+  const palette = usePalette();
+  return (
+    <View
+      style={[
+        styles.card,
+        styles.moreCard,
+        { backgroundColor: palette.surfaceElevated, borderColor: palette.borderDefault },
+      ]}
+    >
+      <Pressable
+        accessibilityHint="Lists every chat in this project"
+        accessibilityLabel={`Show ${hidden} more ${hidden === 1 ? "chat" : "chats"}`}
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.more,
+          { backgroundColor: pressed ? palette.surface : "transparent" },
+        ]}
+      >
+        <Text style={[text.footnote, { color: palette.accentText, fontWeight: weight.semibold }]}>
+          Show {hidden} more
+        </Text>
+        <Icon color={palette.accentText} name="chevron.down" size={11} weight="semibold" />
+      </Pressable>
+    </View>
+  );
+}
+
+const STATUS_COLUMN = 32;
 
 const styles = StyleSheet.create({
   card: {
@@ -318,25 +399,38 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     minHeight: hitSize.min + 20,
-    paddingVertical: spacing.md2,
+    paddingVertical: spacing.md,
     paddingRight: spacing.lg,
   },
-  lead: { width: 32, alignItems: "center", justifyContent: "center" },
+  // Top-aligned with the title's 20 pt line, so the mark tracks the title as rows grow (Orca).
+  lead: { width: STATUS_COLUMN, height: 20, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, minWidth: 0, gap: 3 },
-  line: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
+  titleLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm2, minHeight: 20 },
+  footer: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: 1 },
   flex: { flex: 1, minWidth: 0 },
-  time: { fontVariant: ["tabular-nums"] },
-  meta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    minWidth: 20,
+  tabular: { fontVariant: ["tabular-nums"] },
+  count: {
+    minWidth: 18,
     height: 18,
     paddingHorizontal: spacing.sm2,
     borderRadius: radius.pill,
+    alignItems: "center",
     justifyContent: "center",
   },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 32 },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: STATUS_COLUMN },
+  moreCard: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomLeftRadius: radius.float,
+    borderBottomRightRadius: radius.float,
+    overflow: "hidden",
+  },
+  more: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm2,
+    minHeight: hitSize.min,
+    paddingLeft: STATUS_COLUMN,
+  },
 });

@@ -26,6 +26,48 @@ export function homeSummary(needs: number, working: number): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/** How long a run has gone: "40s", "4m", "1h 12m"; empty for a bad or future start. */
+export function elapsed(sinceIso: string | undefined, nowMs: number): string {
+  const since = sinceIso ? Date.parse(sinceIso) : Number.NaN;
+  if (Number.isNaN(since) || since > nowMs) return "";
+  const seconds = Math.floor((nowMs - since) / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 === 0 ? `${hours}h` : `${hours}h ${minutes % 60}m`;
+}
+
+/**
+ * A model's short name for a row: the PC's label when the project's runtime is loaded, else the id
+ * made readable ("claude-opus-5-5" -> "Opus 5.5"), with the provider's family dropped either way
+ * because the row has no room for it.
+ */
+export function modelName(
+  modelId: string | undefined,
+  labels: ReadonlyMap<string, string> = new Map(),
+): string {
+  if (!modelId) return "";
+  const label = labels.get(modelId);
+  if (label) return label.replace(/^(Claude|Gemini)\s+/u, "");
+  const words = modelId
+    .replace(/^(claude|gemini)-/u, "")
+    .replace(/-(\d+)-(\d+)$/u, " $1.$2")
+    .split("-");
+  return words
+    .map((word) =>
+      /^gpt$/iu.test(word) ? "GPT" : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+    )
+    .join(" ")
+    .replace(/^GPT (\d)/u, "GPT-$1");
+}
+
+/** "Offline · last update 9:38" style clock time for the header. */
+export function clockTime(ms: number): string {
+  const date = new Date(ms);
+  return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
 /** The address without its scheme, which tells the owner nothing. */
 export function shortAddress(url: string): string {
   return url.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
