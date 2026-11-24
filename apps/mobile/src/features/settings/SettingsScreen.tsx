@@ -1,4 +1,6 @@
 import Constants from "expo-constants";
+import * as Haptics from "expo-haptics";
+import * as Updates from "expo-updates";
 import { shortAddress } from "../home/home-text";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -18,6 +20,7 @@ import {
   PageTitle,
   SectionHeader,
   Skeleton,
+  Spinner,
   Surface,
   TopBar,
   useOverlay,
@@ -43,13 +46,15 @@ function message(reason: unknown): string {
 }
 
 /**
- * Settings: the paired PC and its connection, the PC's default model and effort, plan usage, the
- * app version, and unpairing. Model changes go to the PC (setDefaultModel and
- * setDefaultThinkingLevel), which then streams the new state back.
+ * Settings, grouped like T3's settings index (SettingsRouteScreen.tsx:241-330) and Orca's menu:
+ * the paired PC and its connection (with Reconnect now when it is not live), the PC's default model
+ * and effort, plan usage, the app and its over-the-air updates (Orca's app-update rows), and
+ * unpairing. Model changes go to the PC (setDefaultModel, setDefaultThinkingLevel), which then
+ * streams the new state back.
  */
 export default function SettingsScreen() {
   const palette = usePalette();
-  const { pairing, status, state, forget } = usePegasus();
+  const { pairing, status, state, forget, refresh } = usePegasus();
   const overlay = useOverlay();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
@@ -188,6 +193,29 @@ export default function SettingsScreen() {
 
   const signedInSlots = slots?.filter((slot) => slot.signedIn) ?? [];
   const appVersion = Constants.expoConfig?.version ?? "unknown";
+  const { isUpdatePending, isChecking, isDownloading, lastCheckForUpdateTimeSinceRestart } =
+    Updates.useUpdates();
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const updatesOn = Updates.isEnabled && !__DEV__;
+  const checkNow = () => {
+    setCheckError(null);
+    Updates.checkForUpdateAsync()
+      .then((result) => (result.isAvailable ? Updates.fetchUpdateAsync() : undefined))
+      .catch((reason: unknown) => setCheckError(message(reason)));
+  };
+  const updateDetail = !updatesOn
+    ? "Off in this build"
+    : isUpdatePending
+      ? "Ready"
+      : isChecking
+        ? "Checking…"
+        : isDownloading
+          ? "Downloading…"
+          : checkError
+            ? "Could not check"
+            : lastCheckForUpdateTimeSinceRestart
+              ? "Up to date"
+              : "Not checked yet";
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
@@ -216,6 +244,18 @@ export default function SettingsScreen() {
               label="Pegasus on the PC"
               detail={pcVersion}
               leading={<Icon name="shippingbox" color={palette.textMuted} />}
+            />
+          ) : null}
+          {status.state === "retrying" || status.state === "connecting" ? (
+            <ListRow
+              accessibilityHint="Connects to the PC now instead of waiting for the next try"
+              label="Reconnect now"
+              leading={<Icon name="arrow.clockwise" color={palette.accentText} />}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+                refresh().catch(() => undefined);
+              }}
+              tone="accent"
             />
           ) : null}
         </ListGroup>
@@ -310,12 +350,44 @@ export default function SettingsScreen() {
           </ListGroup>
         ) : null}
 
-        <ListGroup title="About">
+        <ListGroup
+          title="This iPhone"
+          footer={
+            checkError ??
+            "Updates come from your PC over Tailscale and start the next time the app opens."
+          }
+        >
           <ListRow
             label="Pegasus for iPhone"
             detail={appVersion}
             leading={<Icon name="iphone" color={palette.textMuted} />}
           />
+          {isUpdatePending ? (
+            <ListRow
+              accessibilityHint="Restarts the app on the new version"
+              description="A new version is downloaded."
+              label="Restart to update"
+              leading={<Icon name="arrow.down.circle.fill" color={palette.accentText} />}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+                Updates.reloadAsync().catch((reason: unknown) => setCheckError(message(reason)));
+              }}
+              tone="accent"
+            />
+          ) : (
+            <ListRow
+              detail={updateDetail}
+              disabled={!updatesOn || isChecking || isDownloading}
+              label="Check for update"
+              leading={<Icon name="arrow.triangle.2.circlepath" color={palette.textMuted} />}
+              trailing={
+                isChecking || isDownloading ? (
+                  <Spinner color={palette.textMuted} size={12} />
+                ) : undefined
+              }
+              {...(updatesOn ? { onPress: checkNow } : {})}
+            />
+          )}
         </ListGroup>
 
         <Button

@@ -1,7 +1,8 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { projectsOf } from "../../api/chats";
 import type { RootStackParamList } from "../../navigation";
@@ -13,10 +14,13 @@ import {
   ListGroup,
   ListRow,
   PressableScale,
+  SegmentedControl,
   Spinner,
   TopBar,
   type MenuSection,
 } from "../../ui";
+import { photoName } from "../chat/photo-name";
+import { attachmentProblem, IMAGES_MAX_COUNT, type ImageAttachment } from "../chat/wire";
 import { newChatRuntime, thinkingOptions, type NewChatModel } from "./new-chat";
 
 const LEVEL_LABELS: Record<string, string> = {
@@ -29,13 +33,21 @@ const LEVEL_LABELS: Record<string, string> = {
   max: "Max",
 };
 
+const PLACES = [
+  { id: "local", label: "This folder" },
+  { id: "worktree", label: "New worktree" },
+] as const;
+type Place = (typeof PLACES)[number]["id"];
+
 const sameModel = (a: NewChatModel | undefined, b: NewChatModel | undefined) =>
   a?.provider === b?.provider && a?.modelId === b?.modelId;
 
 /**
- * Starts a chat on the PC: the message first (it has the focus), then project, model and effort
- * from project chips and Pegasus picker menus (the project's defaults otherwise). Start sits in the
- * top bar as the one ink button. `startThread` opens the chat in this phone's view; the chat screen replaces this.
+ * Starts a chat on the PC, the way T3 drafts a new task (new-task-flow-provider.tsx,
+ * DraftEnvironmentControl.tsx): the message first (it has the focus), with photos under it; then
+ * one card with the project, where it runs (the project's folder or a new git worktree), the model
+ * and the effort, each a Pegasus picker with the project's defaults. Start sits in the top bar as
+ * the one ink button. `startThread` opens the chat in this phone's view; the chat screen replaces this.
  */
 export default function NewChatScreen({
   navigation,
@@ -51,7 +63,9 @@ export default function NewChatScreen({
   const runtime = useMemo(() => newChatRuntime(state, project?.id ?? ""), [state, project?.id]);
   const [model, setModel] = useState<NewChatModel | undefined>();
   const [level, setLevel] = useState<string | undefined>();
+  const [place, setPlace] = useState<Place>("local");
   const [prompt, setPrompt] = useState("");
+  const [images, setImages] = useState<readonly ImageAttachment[]>([]);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,21 +77,22 @@ export default function NewChatScreen({
   const shownModel = model ?? runtime.defaultModel;
   const levels = thinkingOptions(shownModel);
   const shownLevel = level ?? runtime.defaultThinkingLevel;
-  const ready = Boolean(project && prompt.trim()) && !starting;
+  const ready = Boolean(project && (prompt.trim() || images.length > 0)) && !starting;
 
   const start = () => {
-    if (!project || !prompt.trim() || starting) return;
+    if (!project || !ready) return;
     setStarting(true);
     setError(null);
     startThread({
       rootWorkspaceId: project.id,
-      environment: "local",
+      environment: place,
       prompt: prompt.trim(),
+      ...(images.length > 0 ? { attachments: images } : {}),
       ...(model ? { provider: model.provider, modelId: model.modelId } : {}),
       ...(level && levels.includes(level) ? { thinkingLevel: level } : {}),
     })
       .then((target) => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         navigation.replace("Chat", { ...target, title: prompt.trim().split("\n")[0] ?? "" });
       })
       .catch((reason: unknown) => {
@@ -87,6 +102,64 @@ export default function NewChatScreen({
       });
   };
 
+  // The system photo picker runs out of process and needs no library permission.
+  const addPhotos = () => {
+    const room = IMAGES_MAX_COUNT - images.length;
+    if (room <= 0) {
+      setError(`At most ${IMAGES_MAX_COUNT} photos per message.`);
+      return;
+    }
+    ImagePicker.launchImageLibraryAsync({
+      mediaTypes: "images",
+      allowsMultipleSelection: true,
+      selectionLimit: room,
+      // 0.6 keeps a phone photo near 1-2 MB, well under the PC's 10 MB per image.
+      quality: 0.6,
+      base64: true,
+    })
+      .then((result) => {
+        if (result.canceled) return;
+        const at = Date.now();
+        let next = images;
+        for (const [index, asset] of result.assets.entries()) {
+          if (!asset.base64) continue;
+          const photo: ImageAttachment = {
+            id: `phone-${at}-${index}`,
+            kind: "image",
+            name: photoName(asset.fileName, at, index),
+            mimeType: "image/jpeg",
+            data: asset.base64,
+          };
+          const problem = attachmentProblem(next, photo);
+          if (problem) {
+            setError(problem);
+            break;
+          }
+          next = [...next, photo];
+        }
+        setImages(next);
+      })
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : String(reason)),
+      );
+  };
+
+  const projectMenu: MenuSection[] = [
+    {
+      items: projects.map((entry) => ({
+        id: `project:${entry.id}`,
+        label: entry.name,
+        icon: "folder",
+        selected: entry.id === project?.id,
+        onPress: () => {
+          if (entry.id === project?.id) return;
+          setWorkspaceId(entry.id);
+          setModel(undefined);
+          setLevel(undefined);
+        },
+      })),
+    },
+  ];
   const providers = [...new Set(runtime.models.map((entry) => entry.provider))];
   const modelMenu: MenuSection[] = providers.map((provider) => ({
     title: provider,
@@ -193,12 +266,57 @@ export default function NewChatScreen({
             style={[text.body, styles.input, { color: palette.textStrong }]}
             value={prompt}
           />
+          {images.length > 0 ? (
+            <ScrollView
+              contentContainerStyle={styles.photos}
+              horizontal
+              keyboardShouldPersistTaps="handled"
+              showsHorizontalScrollIndicator={false}
+            >
+              {images.map((image) => (
+                <View key={image.id} style={styles.photo}>
+                  <Image
+                    accessibilityLabel={image.name}
+                    source={{ uri: `data:${image.mimeType};base64,${image.data}` }}
+                    style={[styles.photoImage, { backgroundColor: palette.surface }]}
+                  />
+                  <PressableScale
+                    accessibilityLabel={`Remove ${image.name}`}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() =>
+                      setImages((current) => current.filter((entry) => entry.id !== image.id))
+                    }
+                    style={[styles.photoRemove, { backgroundColor: palette.primaryFill }]}
+                  >
+                    <Icon color={palette.onPrimary} name="xmark" size={9} weight="bold" />
+                  </PressableScale>
+                </View>
+              ))}
+            </ScrollView>
+          ) : null}
           <View style={styles.promptFoot}>
-            <Icon color={palette.textSoft} name="folder" size={12} />
+            <PressableScale
+              accessibilityHint={`Up to ${IMAGES_MAX_COUNT} photos`}
+              accessibilityLabel="Add photos"
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={addPhotos}
+              pressedStyle={{ backgroundColor: palette.overlayActive }}
+              style={[styles.attach, { borderColor: palette.borderDefault }]}
+            >
+              <Icon color={palette.textMuted} name="photo.on.rectangle" size={13} />
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.footnote, { color: palette.textMuted }]}
+              >
+                {images.length > 0 ? `${images.length} of ${IMAGES_MAX_COUNT}` : "Photos"}
+              </Text>
+            </PressableScale>
             <Text
               maxFontSizeMultiplier={maxFontScale.chrome}
               numberOfLines={1}
-              style={[text.caption, styles.flex, { color: palette.textMuted }]}
+              style={[text.caption, styles.flex, styles.summary, { color: palette.textSoft }]}
             >
               {project?.name ?? "No project"} · {shownModel?.label ?? "Project default"}
             </Text>
@@ -218,64 +336,29 @@ export default function NewChatScreen({
           </View>
         ) : null}
 
-        <View style={styles.block}>
-          <Text
-            accessibilityRole="header"
-            style={[text.footnote, styles.label, { color: palette.textMuted }]}
-          >
-            Project
-          </Text>
-          <ScrollView
-            contentContainerStyle={styles.chips}
-            horizontal
-            keyboardShouldPersistTaps="handled"
-            showsHorizontalScrollIndicator={false}
-          >
-            {projects.map((entry) => {
-              const selected = entry.id === project?.id;
-              return (
-                <PressableScale
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  key={entry.id}
-                  onPress={() => {
-                    setWorkspaceId(entry.id);
-                    setModel(undefined);
-                    setLevel(undefined);
-                    Haptics.selectionAsync().catch(() => undefined);
-                  }}
-                  style={[
-                    styles.chip,
-                    selected
-                      ? { backgroundColor: palette.primaryFill, borderColor: palette.primaryFill }
-                      : {
-                          backgroundColor: palette.surfaceElevated,
-                          borderColor: palette.borderDefault,
-                        },
-                  ]}
-                >
-                  <Icon
-                    color={selected ? palette.onPrimary : palette.textMuted}
-                    name={selected ? "folder.fill" : "folder"}
-                    size={12}
-                  />
-                  <Text
-                    maxFontSizeMultiplier={maxFontScale.chrome}
-                    style={[
-                      text.subheadline,
-                      {
-                        color: selected ? palette.onPrimary : palette.text,
-                        fontWeight: selected ? weight.semibold : weight.medium,
-                      },
-                    ]}
-                  >
-                    {entry.name}
-                  </Text>
-                </PressableScale>
-              );
-            })}
-          </ScrollView>
-        </View>
+        <ListGroup
+          footer={
+            place === "worktree"
+              ? "Pegasus makes a new git branch and folder for this chat, so its changes stay apart from your work."
+              : "Runs in the project's own folder, next to your other chats."
+          }
+          title="Where"
+        >
+          <ListRow
+            detail={project?.name ?? "None"}
+            label="Project"
+            leading={<Icon name="folder" color={palette.textMuted} />}
+            menu={projectMenu}
+            menuTitle="Project"
+          />
+          <View style={styles.place}>
+            <Icon name="arrow.triangle.branch" color={palette.textMuted} />
+            <Text style={[text.body, { color: palette.text }]}>Run in</Text>
+            <View style={styles.flex}>
+              <SegmentedControl onChange={setPlace} options={PLACES} value={place} />
+            </View>
+          </View>
+        </ListGroup>
 
         <ListGroup
           footer={
@@ -336,18 +419,38 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   input: { minHeight: 84, textAlignVertical: "top", paddingTop: 0 },
-  promptFoot: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
-  block: { gap: spacing.sm },
-  label: { fontWeight: weight.semibold, paddingHorizontal: spacing.lg },
-  chips: { gap: spacing.sm, paddingHorizontal: spacing.xxs },
-  chip: {
+  photos: { gap: spacing.sm, paddingTop: spacing.xs, paddingRight: spacing.sm },
+  photo: { width: 64, height: 64 },
+  photoImage: { width: 64, height: 64, borderRadius: radius.md },
+  photoRemove: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 20,
+    height: 20,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  promptFoot: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  attach: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm2,
-    minHeight: hitSize.compact + 4,
+    minHeight: hitSize.compact,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  summary: { textAlign: "right" },
+  // A ListRow's 24 pt icon column and 16 pt inset, so it lines up with the Project row above.
+  place: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: hitSize.min,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   error: {
     flexDirection: "row",
