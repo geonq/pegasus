@@ -248,6 +248,14 @@ export interface StartThreadInput {
   readonly rootWorkspaceId: string;
   readonly environment: "local" | "worktree";
   readonly prompt?: string;
+  /** Photos for the first message, as base64 images (the remote policy accepts images only). */
+  readonly attachments?: readonly {
+    readonly id: string;
+    readonly kind: "image";
+    readonly name: string;
+    readonly mimeType: string;
+    readonly data: string;
+  }[];
   readonly provider?: string;
   readonly modelId?: string;
   readonly thinkingLevel?: string;
