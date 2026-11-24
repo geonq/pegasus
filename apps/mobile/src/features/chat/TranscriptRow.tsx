@@ -1,13 +1,22 @@
 import * as Haptics from "expo-haptics";
 import { memo } from "react";
 import { Image, Platform, StyleSheet, Text, View } from "react-native";
-import type { TranscriptTool } from "../../api/types";
-import { formatDuration, toolsSummary, type WorkLogRow } from "../../api/worklog";
+import type { TranscriptMessage, TranscriptTool } from "../../api/types";
+import { formatDuration, type WorkLogRow } from "../../api/worklog";
 import { Markdown } from "../../components/Markdown";
 import { Icon, PressableScale, Spinner } from "../../ui";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../../theme";
+import { CopyButton, ErrorRow, InlineDiff, LiveLine, NewDivider, TurnBar } from "./ChatRows";
 import { GenerativeUiCard } from "./GenerativeUiCard";
-import { messageImages } from "./wire";
+import { toolPatch, toolRunSentence, type ChatRow } from "./turns";
+import { messageImages, type MessageImage } from "./wire";
+
+/** What a long-press on a message offers; the screen owns the actions. */
+export interface MessageActions {
+  readonly onLongPress: (message: TranscriptMessage) => void;
+  readonly onOpenImage: (image: MessageImage) => void;
+  readonly onCopyCode: () => void;
+}
 
 /**
  * One row of the work log. Messages read like the desktop timeline: the person's own text in a
@@ -22,8 +31,10 @@ export const TranscriptRow = memo(function TranscriptRow({
   sessionId,
   sessionRunning,
   isLast,
+  actions,
 }: {
-  readonly row: WorkLogRow;
+  readonly row: ChatRow;
+  readonly actions: MessageActions;
   readonly expanded: boolean;
   readonly onToggle: (id: string) => void;
   readonly workspaceId: string;
@@ -33,13 +44,31 @@ export const TranscriptRow = memo(function TranscriptRow({
   readonly isLast: boolean;
 }) {
   const palette = usePalette();
+  if (row.kind === "turn") return <TurnBar onToggle={onToggle} row={row} />;
+  if (row.kind === "live") return <LiveLine label={row.label} />;
+  if (row.kind === "error") {
+    return <ErrorRow label={row.label} {...(row.detail ? { detail: row.detail } : {})} />;
+  }
+  if (row.kind === "new") return <NewDivider />;
   if (row.kind === "message") {
     const { item } = row;
     if (item.role === "assistant") {
+      const streaming = isLast && sessionRunning;
       return (
-        <View style={styles.assistant}>
-          <Markdown text={item.text} streaming={isLast && sessionRunning} />
-        </View>
+        <PressableScale
+          accessibilityHint="Long-press for copy and more"
+          delayLongPress={350}
+          onLongPress={() => actions.onLongPress(item)}
+          pressedStyle={null}
+          style={styles.assistant}
+        >
+          <Markdown onCopyCode={actions.onCopyCode} streaming={streaming} text={item.text} />
+          {isLast && !streaming && item.text ? (
+            <View style={styles.replyActions}>
+              <CopyButton label="Copy reply" value={item.text} />
+            </View>
+          ) : null}
+        </PressableScale>
       );
     }
     if (item.role !== "user") {
@@ -59,21 +88,30 @@ export const TranscriptRow = memo(function TranscriptRow({
         {images.length > 0 ? (
           <View style={styles.images}>
             {images.map((image, index) => (
-              <Image
-                accessibilityLabel={image.name ?? "Attached image"}
+              <PressableScale
+                accessibilityHint="Opens the photo"
+                accessibilityLabel={image.name ?? "Attached photo"}
+                accessibilityRole="imagebutton"
                 key={`${index}:${image.name ?? ""}`}
-                source={{ uri: image.uri }}
-                style={[styles.image, { backgroundColor: palette.surface }]}
-              />
+                onPress={() => actions.onOpenImage(image)}
+              >
+                <Image
+                  source={{ uri: image.uri }}
+                  style={[styles.image, { backgroundColor: palette.surface }]}
+                />
+              </PressableScale>
             ))}
           </View>
         ) : null}
         {item.text ? (
-          <View style={[styles.userBubble, { backgroundColor: palette.userBubble }]}>
-            <Text selectable style={[text.body, { color: palette.text }]}>
-              {item.text}
-            </Text>
-          </View>
+          <PressableScale
+            accessibilityHint="Long-press to copy, edit or send again"
+            delayLongPress={350}
+            onLongPress={() => actions.onLongPress(item)}
+            style={[styles.userBubble, { backgroundColor: palette.userBubble }]}
+          >
+            <Text style={[text.body, { color: palette.text }]}>{item.text}</Text>
+          </PressableScale>
         ) : null}
       </View>
     );
@@ -151,9 +189,9 @@ function ToolRun({
   readonly onToggle: (id: string) => void;
 }) {
   const palette = usePalette();
-  const summary = toolsSummary(row.tools.length, row.failed, row.running);
+  // Orca: one sentence for the run, the latest call under it, failures counted outside truncation.
+  const title = toolRunSentence(row.tools, row.running);
   const latest = row.tools[row.tools.length - 1];
-  const title = latest?.label ?? summary;
   const time = row.durationMs === undefined ? null : formatDuration(row.durationMs);
   const tone =
     row.failed > 0 ? palette.dangerText : row.running ? palette.accentText : palette.textMuted;
@@ -166,7 +204,7 @@ function ToolRun({
     >
       <PressableScale
         accessibilityHint={expanded ? "Hides the steps" : "Lists each step"}
-        accessibilityLabel={`${title}. ${summary}${time ? `, ${time}` : ""}`}
+        accessibilityLabel={`${title}${row.failed > 0 ? `, ${row.failed} failed` : ""}${time ? `, ${time}` : ""}`}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         onPress={() => onToggle(row.id)}
@@ -175,11 +213,28 @@ function ToolRun({
       >
         <StatusGlyph status={row.running ? "running" : row.failed > 0 ? "error" : "success"} />
         <View style={styles.toolTitles}>
-          <Text numberOfLines={1} style={[text.subheadline, { color: palette.text }]}>
-            {title}
-          </Text>
-          <Text maxFontSizeMultiplier={maxFontScale.chrome} style={[text.caption, { color: tone }]}>
-            {summary}
+          <View style={styles.titleLine}>
+            <Text
+              numberOfLines={1}
+              style={[text.subheadline, styles.shrink, { color: palette.text }]}
+            >
+              {title}
+            </Text>
+            {row.failed > 0 ? (
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.footnote, styles.semibold, { color: palette.dangerText }]}
+              >
+                {` · ${row.failed} failed`}
+              </Text>
+            ) : null}
+          </View>
+          <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
+            numberOfLines={1}
+            style={[text.caption, { color: row.running ? tone : palette.textMuted }]}
+          >
+            {latest?.label ?? ""}
             {time ? ` · ${time}` : ""}
           </Text>
         </View>
@@ -208,6 +263,7 @@ function ToolLine({
   readonly duration?: number;
 }) {
   const palette = usePalette();
+  const patch = toolPatch(tool);
   return (
     <View style={styles.toolLine}>
       <StatusGlyph status={tool.status} />
@@ -215,7 +271,9 @@ function ToolLine({
         <Text selectable style={[text.footnote, { color: palette.text }]}>
           {tool.label}
         </Text>
-        {tool.detail ? (
+        {patch ? (
+          <InlineDiff patch={patch} />
+        ) : tool.detail ? (
           <Text numberOfLines={6} selectable style={[styles.mono, { color: palette.textMuted }]}>
             {tool.detail}
           </Text>
@@ -261,6 +319,10 @@ export function selectionHaptic() {
 
 const styles = StyleSheet.create({
   assistant: { paddingVertical: spacing.xs },
+  replyActions: { flexDirection: "row", marginLeft: -spacing.sm, marginTop: -spacing.xs },
+  titleLine: { flexDirection: "row", alignItems: "baseline", minWidth: 0 },
+  shrink: { flexShrink: 1 },
+  semibold: { fontWeight: "600" },
   divider: {
     flexDirection: "row",
     alignItems: "center",

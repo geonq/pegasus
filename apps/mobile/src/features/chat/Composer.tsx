@@ -1,7 +1,15 @@
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { useRef, useState, type ReactNode } from "react";
-import { Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputInstance,
+} from "react-native";
 import { newSendId } from "../../api/client";
 import type { QueuedComposerMessage } from "../../api/types";
 import {
@@ -43,6 +51,8 @@ export interface ComposerProps {
   readonly modelsLoaded: boolean;
   readonly permission: SessionPermission | null | undefined;
   readonly bottomInset: number;
+  /** Text the screen puts into the field (edit a sent or queued message); a new nonce each time. */
+  readonly fill?: { readonly text: string; readonly nonce: number } | null;
 }
 
 /**
@@ -66,9 +76,18 @@ export function Composer({
   modelsLoaded,
   permission,
   bottomInset,
+  fill,
 }: ComposerProps) {
   const palette = usePalette();
   const [draft, setDraft] = useState("");
+  const input = useRef<TextInputInstance>(null);
+  const fillNonce = fill?.nonce;
+  useEffect(() => {
+    if (fillNonce === undefined || !fill) return;
+    setDraft(fill.text);
+    input.current?.focus();
+    // Only a new nonce refills the field; the text itself is read once.
+  }, [fillNonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [images, setImages] = useState<readonly ImageAttachment[]>([]);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -114,13 +133,19 @@ export function Composer({
       });
   };
 
+  // Held until the PC reports the run over (Orca's Stop button): a fast second tap is not a second
+  // stop, and the button does not flip back to Stop while the PC is still stopping.
+  useEffect(() => {
+    if (!running) setStopping(false);
+  }, [running]);
   const stop = () => {
     if (stopping) return;
     setStopping(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-    onStop()
-      .catch(fail)
-      .finally(() => setStopping(false));
+    onStop().catch((reason: unknown) => {
+      setStopping(false);
+      fail(reason);
+    });
   };
 
   /** A picker menu's choice: picking the current one does nothing. */
@@ -258,6 +283,16 @@ export function Composer({
               disabled={!live}
               key={message.id}
               message={message}
+              onEdit={() => {
+                // The PC edits queued messages only on its own screen: take it back into the
+                // field and out of the queue, so sending it again replaces it (Orca's fallback).
+                onRemoveQueued(message.id)
+                  .then(() => {
+                    setDraft(message.text);
+                    input.current?.focus();
+                  })
+                  .catch(fail);
+              }}
               onRemove={() => {
                 onRemoveQueued(message.id).catch(fail);
               }}
@@ -315,6 +350,7 @@ export function Composer({
         ) : null}
 
         <TextInput
+          ref={input}
           accessibilityLabel="Message"
           editable={!sending}
           multiline
@@ -393,7 +429,7 @@ export function Composer({
 
           {running && !hasContent ? (
             <RoundButton
-              accessibilityLabel="Stop"
+              accessibilityLabel={stopping ? "Stopping" : "Stop"}
               busy={stopping}
               fill={palette.primaryFill}
               onPress={stop}
@@ -582,11 +618,13 @@ function QueuedRow({
   message,
   disabled,
   onSteer,
+  onEdit,
   onRemove,
 }: {
   readonly message: QueuedComposerMessage;
   readonly disabled: boolean;
   readonly onSteer: () => void;
+  readonly onEdit: () => void;
   readonly onRemove: () => void;
 }) {
   const palette = usePalette();
@@ -621,6 +659,18 @@ function QueuedRow({
           </Text>
         </PressableScale>
       ) : null}
+      <PressableScale
+        accessibilityHint="Puts it back in the message field to change it"
+        accessibilityLabel="Edit"
+        accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onEdit}
+        pressedStyle={{ backgroundColor: palette.overlayActive }}
+        style={styles.round}
+      >
+        <Icon name="pencil" color={palette.textMuted} size={13} />
+      </PressableScale>
       <PressableScale
         accessibilityLabel="Remove from the queue"
         accessibilityRole="button"

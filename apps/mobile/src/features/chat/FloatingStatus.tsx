@@ -15,12 +15,18 @@ const EXIT = FadeOut.duration(motion.fast).reduceMotion(ReduceMotion.System);
  */
 export function FloatingStatus({
   working,
+  stopping = false,
   showJump,
+  unread = 0,
   onJump,
 }: {
   /** When the run started (epoch ms) and its current step; null when idle. */
   readonly working: { readonly since: number; readonly step?: string } | null;
+  /** Stop was sent and the PC has not ended the run yet. */
+  readonly stopping?: boolean;
   readonly showJump: boolean;
+  /** Rows that arrived while the person read back (Orca's new-rows marker). */
+  readonly unread?: number;
   readonly onJump: () => void;
 }) {
   const palette = usePalette();
@@ -41,7 +47,9 @@ export function FloatingStatus({
         <Animated.View entering={ENTER} exiting={EXIT} style={styles.shrink}>
           <GlassCard padded={false} style={styles.pill}>
             <View
-              accessibilityLabel={`Working${working.step ? `, ${working.step}` : ""}`}
+              accessibilityLabel={
+                stopping ? "Stopping" : `Working${working.step ? `, ${working.step}` : ""}`
+              }
               accessibilityLiveRegion="polite"
               accessible
               style={styles.pillInner}
@@ -52,9 +60,9 @@ export function FloatingStatus({
                 numberOfLines={1}
                 style={[text.footnote, styles.flexText, { color: palette.text }]}
               >
-                <Text style={styles.semibold}>Working</Text>
-                <Text style={{ color: palette.textMuted }}>
-                  {` · ${elapsed}${working.step ? ` · ${working.step}` : ""}`}
+                <Text style={styles.semibold}>{stopping ? "Stopping…" : "Working"}</Text>
+                <Text style={[styles.tabular, { color: palette.textMuted }]}>
+                  {stopping ? "" : ` · ${elapsed}${working.step ? ` · ${working.step}` : ""}`}
                 </Text>
               </Text>
             </View>
@@ -67,13 +75,26 @@ export function FloatingStatus({
         <Animated.View entering={ENTER} exiting={EXIT}>
           <GlassCard padded={false} style={styles.jump}>
             <PressableScale
-              accessibilityLabel="Jump to latest"
+              accessibilityLabel={unread > 0 ? `Jump to latest, ${unread} new` : "Jump to latest"}
               accessibilityRole="button"
               onPress={onJump}
               pressedStyle={{ backgroundColor: palette.overlayActive }}
-              style={styles.jumpInner}
+              style={[styles.jumpInner, unread > 0 ? styles.jumpWide : null]}
             >
               <Icon name="arrow.down" color={palette.text} size={16} weight="semibold" />
+              {unread > 0 ? (
+                <Text
+                  maxFontSizeMultiplier={maxFontScale.chrome}
+                  style={[
+                    text.footnote,
+                    styles.semibold,
+                    styles.tabular,
+                    { color: palette.accentText },
+                  ]}
+                >
+                  {unread} new
+                </Text>
+              ) : null}
             </PressableScale>
           </GlassCard>
         </Animated.View>
@@ -101,6 +122,13 @@ const styles = StyleSheet.create({
   },
   flexText: { flexShrink: 1 },
   semibold: { fontWeight: "600" },
+  tabular: { fontVariant: ["tabular-nums"] },
+  jumpWide: {
+    width: undefined,
+    flexDirection: "row",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
   jump: { borderRadius: radius.pill },
   jumpInner: {
     width: hitSize.min,
