@@ -1,0 +1,15 @@
+appId: dev.geonq.pegasus
+---
+# The demo's main chat is running: typing offers Queue and Steer; an empty field offers Stop.
+- runFlow: _launch.yaml
+- tapOn: "Message"
+- inputText: "Also check the dark theme"
+- tapOn: "Queue"
+- assertVisible: "1 message queued"
+- tapOn: "Edit"
+- assertVisible: "Also check the dark theme"
+- tapOn: "Steer"
+- hideKeyboard
+- tapOn: "Stop"
+- assertVisible: "Stopping…"
+- takeScreenshot: stop

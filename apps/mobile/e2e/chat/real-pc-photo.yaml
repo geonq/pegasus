@@ -1,0 +1,28 @@
+appId: dev.geonq.pegasus
+---
+# Against the REAL PC: pair, send a library photo, wait for a reply that describes it.
+# Needs PAIR_LINK (a fresh pegasus://pair link) and a photo added with `xcrun simctl addmedia`.
+# Start the chat in the throwaway project D:\Pi\scratch\phone-e2e on the cheapest model first,
+# and delete it on the PC afterwards.
+- launchApp:
+    clearState: true
+    arguments:
+      PegasusPairingLink: ${PAIR_LINK}
+- extendedWaitUntil:
+    visible: "phone-e2e"
+    timeout: 20000
+- tapOn: "phone-e2e"
+- tapOn: "Attach a photo"
+- tapOn: "Photo library"
+- tapOn:
+    id: "PXGGridLayout-Info"
+    index: 0
+- tapOn: "Add"
+- tapOn: "Message"
+- inputText: "describe this image in one line"
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible:
+      text: "Worked for.*"
+    timeout: 120000
+- takeScreenshot: real-pc-reply

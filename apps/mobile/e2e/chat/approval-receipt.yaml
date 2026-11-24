@@ -1,0 +1,12 @@
+appId: dev.geonq.pegasus
+---
+- runFlow:
+    file: _launch.yaml
+    env:
+      SCREEN: ChatWaiting
+- assertVisible: "Run the database migration?"
+- tapOn: "Allow once"
+- extendedWaitUntil:
+    visible: "Allowed"
+    timeout: 5000
+- takeScreenshot: approval-receipt
