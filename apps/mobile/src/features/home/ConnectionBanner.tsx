@@ -3,6 +3,7 @@ import type { StreamStatus } from "../../api/client";
 import { usePegasus } from "../../state/PegasusProvider";
 import { hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { Icon, Spinner, useOverlay } from "../../ui";
+import { clockTime } from "./home-text";
 
 /** What the banner says for a stream status, or null when the phone is live. */
 export function connectionLine(
@@ -23,10 +24,11 @@ export function connectionLine(
 }
 
 /**
- * Above the chat list while the phone is not live: what is happening, and a way out (retry now, or
- * pair again when the key was revoked). The list below keeps the last state.
+ * Above the chat list while the phone is not live, after T3's connection notice
+ * (EnvironmentConnectionNotice.tsx:44-108): what is happening, that the list is the last update
+ * and from when, and a way out (Retry now, or Pair again when the key was revoked).
  */
-export function ConnectionBanner() {
+export function ConnectionBanner({ lastUpdate }: { readonly lastUpdate?: number | null }) {
   const palette = usePalette();
   const { status, pairing, state, refresh, forget } = usePegasus();
   const { toast } = useOverlay();
@@ -43,17 +45,29 @@ export function ConnectionBanner() {
             ),
         }
       : status.state === "retrying"
-        ? { label: "Retry", run: () => refresh().catch(() => undefined) }
+        ? { label: "Retry now", run: () => refresh().catch(() => undefined) }
         : null;
+  const cached =
+    state && offline
+      ? lastUpdate
+        ? ` Showing the last update, from ${clockTime(lastUpdate)}.`
+        : " Showing the last update."
+      : "";
   return (
     <View
       accessibilityRole="summary"
       accessibilityLiveRegion="polite"
-      style={[styles.banner, { backgroundColor: offline ? palette.warningTint : palette.surface }]}
+      style={[
+        styles.banner,
+        {
+          backgroundColor: offline ? palette.warningTint : palette.surface,
+          borderColor: offline ? palette.warningTint : palette.borderDefault,
+        },
+      ]}
     >
       {offline ? (
         <Icon
-          name={status.state === "revoked" ? "key.slash" : "wifi.exclamationmark"}
+          name={status.state === "revoked" ? "key.slash" : "wifi.slash"}
           color={palette.warningText}
           size={15}
         />
@@ -68,16 +82,19 @@ export function ConnectionBanner() {
         ]}
       >
         {line}
-        {state && offline ? " Showing the last update." : ""}
+        {cached}
       </Text>
       {action ? (
         <Pressable
           accessibilityRole="button"
           hitSlop={10}
           onPress={action.run}
-          style={styles.action}
+          style={({ pressed }) => [
+            styles.action,
+            { backgroundColor: palette.surfaceElevated, opacity: pressed ? 0.7 : 1 },
+          ]}
         >
-          <Text style={[text.footnote, styles.actionText, { color: palette.accentText }]}>
+          <Text style={[text.footnote, styles.actionText, { color: palette.textStrong }]}>
             {action.label}
           </Text>
         </Pressable>
@@ -92,12 +109,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.md2,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   line: { flex: 1 },
-  action: { minHeight: hitSize.compact, justifyContent: "center" },
+  action: {
+    minHeight: hitSize.compact,
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+  },
   actionText: { fontWeight: "600" },
 });

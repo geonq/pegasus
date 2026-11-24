@@ -1,20 +1,32 @@
-import { LegendList } from "@legendapp/list/react-native";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type HostInstance,
+} from "react-native";
+import { LinearTransition, ReduceMotion, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { buildHome, type ChatRow } from "../api/chats";
-import { ChatListRow, type ChatRowActions } from "../features/home/ChatListRow";
+import { buildHome, projectsOf, type ChatRow } from "../api/chats";
+import { sessionConfigOf } from "../features/chat/wire";
+import { ChatListRow, ShowMoreRow, type ChatRowActions } from "../features/home/ChatListRow";
 import { ConnectionBanner } from "../features/home/ConnectionBanner";
 import { homeItems, type HomeItem } from "../features/home/home-items";
-import { homeSummary } from "../features/home/home-text";
+import { clockTime, homeSummary, modelName } from "../features/home/home-text";
+import { filterHome, homeCounts, unreadRows, type HomeFilter } from "../features/home/home-view";
 import type { RootStackParamList } from "../navigation";
 import { usePegasus } from "../state/PegasusProvider";
 import {
   BarButton,
   Button,
+  Chip,
   EmptyState,
   Icon,
   PageTitle,
@@ -24,11 +36,16 @@ import {
 } from "../ui";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../theme";
 
+// T3's list row transition (threadListAnimations.ts): rows slide to their new place in 180 ms when
+// a chat moves section, is archived or a project unfolds; Reduce Motion drops it.
+const ROW_LAYOUT = LinearTransition.duration(180).reduceMotion(ReduceMotion.System);
+
 /**
  * Every chat on the PC, laid out like the desktop sidebar: Needs you, Working, Pinned, then every
- * project (new ones arrive live with the PC's state), each section one floating card of rows.
- * Pegasus top bar with settings and new chat, the PC's name as the page title with its connection,
- * a search field, pull to refresh, swipe or long press a row for pin, archive and mark read.
+ * project (new ones arrive live), each section one floating card of rows. Above the list: the PC's
+ * name and its connection (tap for Settings), the search, and Orca's filters (All, Needs you,
+ * Unread with counts, Mark all read) with T3's project scope. Long projects fold after their five
+ * newest chats. Pull to refresh; swipe or long press a row for pin, archive and mark read.
  */
 export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "Chats">) {
   const palette = usePalette();
@@ -36,19 +53,46 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
   const overlay = useOverlay();
   const { state, status, pairing, refresh, setPinned, archive, unarchive, markRead } = usePegasus();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<HomeFilter>("all");
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const scrollY = useSharedValue(0);
+  const scopeRef = useRef<HostInstance>(null);
   // Relative times tick once a minute, not on every state change.
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
+  // When the last state arrived, for "Offline · last update 9:38" (T3's cached-data notice).
+  const [stateAt, setStateAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (state) setStateAt(Date.now());
+  }, [state]);
 
-  const items = useMemo<HomeItem[]>(
-    () => (state ? homeItems(buildHome(state, query)) : []),
-    [state, query],
+  const projects = useMemo(() => (state ? projectsOf(state) : []), [state]);
+  // A project removed on the PC drops its scope instead of showing an empty list.
+  const scope = projects.find((project) => project.id === projectId) ?? null;
+  const full = useMemo(() => (state ? buildHome(state) : []), [state]);
+  const counts = useMemo(() => homeCounts(full), [full]);
+  const sections = useMemo(
+    () => (state ? filterHome(buildHome(state, query), query ? "all" : filter, scope?.id) : []),
+    [state, query, filter, scope?.id],
   );
+  const items = useMemo<HomeItem[]>(() => homeItems(sections, expanded), [sections, expanded]);
+  const models = useMemo(() => {
+    const labels = new Map<string, string>();
+    const runtimes = (state as { runtimeByWorkspace?: Record<string, { models?: unknown }> } | null)
+      ?.runtimeByWorkspace;
+    for (const runtime of Object.values(runtimes ?? {})) {
+      for (const model of Array.isArray(runtime.models) ? runtime.models : []) {
+        const { modelId, label } = model as { modelId?: unknown; label?: unknown };
+        if (typeof modelId === "string" && typeof label === "string") labels.set(modelId, label);
+      }
+    }
+    return labels;
+  }, [state]);
 
   const actions = useMemo<ChatRowActions>(() => {
     const fail = (what: string) => (reason: unknown) =>
@@ -56,38 +100,30 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
         message: `${what}: ${reason instanceof Error ? reason.message : String(reason)}`,
         tone: "danger",
       });
+    const target = (row: ChatRow) => ({ workspaceId: row.workspace.id, sessionId: row.session.id });
     return {
-      open: (row) =>
-        navigation.navigate("Chat", {
-          workspaceId: row.workspace.id,
-          sessionId: row.session.id,
-          title: row.session.title,
-        }),
+      open: (row) => navigation.navigate("Chat", { ...target(row), title: row.session.title }),
+      review: (row) => navigation.navigate("Review", target(row)),
       setPinned: (row, pinned) => {
         void Haptics.selectionAsync().catch(() => undefined);
-        setPinned({ workspaceId: row.workspace.id, sessionId: row.session.id }, pinned).catch(
-          fail(pinned ? "Could not pin" : "Could not unpin"),
-        );
+        setPinned(target(row), pinned).catch(fail(pinned ? "Could not pin" : "Could not unpin"));
       },
       archive: (row) => {
-        const target = { workspaceId: row.workspace.id, sessionId: row.session.id };
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-        archive(target)
+        archive(target(row))
           .then(() =>
             overlay.toast({
               message: `Archived “${row.session.title || "Untitled chat"}”`,
               action: {
                 label: "Undo",
-                onPress: () => void unarchive(target).catch(fail("Could not undo")),
+                onPress: () => void unarchive(target(row)).catch(fail("Could not undo")),
               },
             }),
           )
           .catch(fail("Could not archive"));
       },
       markRead: (row) => {
-        markRead({ workspaceId: row.workspace.id, sessionId: row.session.id }).catch(
-          fail("Could not mark read"),
-        );
+        markRead(target(row)).catch(fail("Could not mark read"));
       },
       newChatIn: (row: ChatRow) =>
         navigation.navigate("NewChat", {
@@ -100,68 +136,240 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
   }, [navigation, overlay, setPinned, archive, unarchive, markRead]);
 
   const onRefresh = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     setRefreshing(true);
     refresh()
       .catch(() => undefined)
       .finally(() => setRefreshing(false));
   }, [refresh]);
 
+  const pickFilter = (next: HomeFilter) => {
+    if (next === filter) return;
+    void Haptics.selectionAsync().catch(() => undefined);
+    setFilter(next);
+  };
+
+  const markAllRead = () => {
+    const rows = unreadRows(filterHome(full, "all", scope?.id));
+    if (rows.length === 0) return;
+    Promise.all(
+      rows.map((row) => markRead({ workspaceId: row.workspace.id, sessionId: row.session.id })),
+    )
+      .then(() => {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+          () => undefined,
+        );
+        overlay.toast({
+          message: `Marked ${rows.length} ${rows.length === 1 ? "chat" : "chats"} read`,
+          tone: "success",
+        });
+      })
+      .catch((reason: unknown) =>
+        overlay.toast({
+          message: `Could not mark all read: ${reason instanceof Error ? reason.message : String(reason)}`,
+          tone: "danger",
+        }),
+      );
+  };
+
+  const openScope = () =>
+    scopeRef.current?.measureInWindow((x, y, width, height) =>
+      overlay.openMenu(
+        { x, y, width, height },
+        [
+          {
+            items: [
+              {
+                id: "scope:all",
+                label: "All projects",
+                icon: "square.stack",
+                selected: !scope,
+                onPress: () => setProjectId(null),
+              },
+            ],
+          },
+          {
+            items: projects.map((project) => ({
+              id: `scope:${project.id}`,
+              label: project.name,
+              icon: "folder",
+              selected: project.id === scope?.id,
+              onPress: () => setProjectId(project.id),
+            })),
+          },
+        ],
+        "Show chats from",
+      ),
+    );
+
   const live = status.state === "live";
-  const connection = live
-    ? "Connected"
+  const hostLine =
+    live && state
+      ? (homeSummary(counts.needsYou, counts.working) ?? "All quiet")
+      : status.state === "connecting"
+        ? state
+          ? "Reconnecting…"
+          : "Connecting…"
+        : status.state === "revoked"
+          ? "Key revoked"
+          : stateAt
+            ? `Offline · last update ${clockTime(stateAt)}`
+            : "Offline";
+  const dot = live
+    ? counts.needsYou > 0
+      ? palette.warning
+      : palette.success
     : status.state === "connecting"
-      ? "Connecting…"
-      : status.state === "retrying"
-        ? "Offline"
-        : "Key revoked";
+      ? palette.statusNeutral
+      : palette.danger;
+  const title = pairing?.hostName ?? "Pegasus";
+  const unreadInScope = scope
+    ? unreadRows(filterHome(full, "all", scope.id)).length
+    : counts.unread;
+
   const header = (
     <View>
       <PageTitle
         detail={
-          <View accessible style={styles.host}>
-            <View
-              style={[
-                styles.liveDot,
-                {
-                  backgroundColor: live
-                    ? countOf(items, "needs-you") > 0
-                      ? palette.warning
-                      : palette.success
-                    : status.state === "connecting"
-                      ? palette.statusNeutral
-                      : palette.warning,
-                },
-              ]}
-            />
+          <Pressable
+            accessibilityHint="Opens Settings"
+            accessibilityLabel={`${title}, ${live ? "connected" : hostLine}${live ? `, ${hostLine}` : ""}`}
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => navigation.navigate("Settings")}
+            style={({ pressed }) => [styles.host, pressed ? styles.pressed : null]}
+          >
+            <View style={[styles.liveDot, { backgroundColor: dot }]} />
             <Text
               maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[text.footnote, { color: palette.textMuted }]}
+              numberOfLines={1}
+              style={[text.footnote, styles.flexShrink, { color: palette.textMuted }]}
             >
-              {live && state
-                ? (homeSummary(countOf(items, "needs-you"), countOf(items, "working")) ??
-                  "All quiet")
-                : connection}
+              {live ? "Connected · " : ""}
+              {hostLine}
             </Text>
-          </View>
+            <Icon color={palette.textSoft} name="chevron.right" size={10} weight="semibold" />
+          </Pressable>
         }
-        title={pairing?.hostName ?? "Pegasus"}
+        title={title}
       />
       <View style={[styles.search, { backgroundColor: palette.overlayHover }]}>
         <Icon color={palette.textSoft} name="magnifyingglass" size={14} />
         <TextInput
-          accessibilityLabel="Search chats and projects"
+          accessibilityLabel={scope ? `Search chats in ${scope.name}` : "Search chats"}
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="while-editing"
           onChangeText={setQuery}
-          placeholder="Search chats and projects"
+          placeholder={scope ? `Search ${scope.name}` : "Search chats, steps and projects"}
           placeholderTextColor={palette.textSoft}
           returnKeyType="search"
           style={[text.body, styles.searchInput, { color: palette.textStrong }]}
           value={query}
         />
       </View>
-      <ConnectionBanner />
+      {state ? (
+        <ScrollView
+          contentContainerStyle={styles.chips}
+          horizontal
+          keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false}
+        >
+          <Chip
+            label="All"
+            onPress={() => pickFilter("all")}
+            selected={!query && filter === "all"}
+          />
+          <Chip
+            count={counts.needsYou}
+            disabled={Boolean(query)}
+            icon="exclamationmark.circle.fill"
+            label="Needs you"
+            onPress={() => pickFilter("needs-you")}
+            selected={!query && filter === "needs-you"}
+          />
+          <Chip
+            count={counts.unread}
+            disabled={Boolean(query)}
+            icon="circle.fill"
+            label="Unread"
+            onPress={() => pickFilter("unread")}
+            selected={!query && filter === "unread"}
+          />
+          <Pressable
+            accessibilityHint="Shows the chats of one project"
+            accessibilityLabel={`Project: ${scope?.name ?? "all projects"}`}
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={openScope}
+            ref={scopeRef}
+            style={({ pressed }) => [
+              styles.scope,
+              {
+                backgroundColor: scope ? palette.accentTint : palette.surface,
+                borderColor: scope ? palette.accent : palette.borderDefault,
+              },
+              pressed ? styles.pressed : null,
+            ]}
+          >
+            <Icon
+              color={scope ? palette.accentText : palette.textMuted}
+              name="folder"
+              size={12}
+              weight="semibold"
+            />
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              numberOfLines={1}
+              style={[
+                text.subheadline,
+                styles.scopeText,
+                {
+                  color: scope ? palette.accentText : palette.text,
+                  fontWeight: scope ? weight.semibold : weight.normal,
+                },
+              ]}
+            >
+              {scope?.name ?? "All projects"}
+            </Text>
+            <Icon
+              color={scope ? palette.accentText : palette.textSoft}
+              name="chevron.down"
+              size={10}
+              weight="semibold"
+            />
+          </Pressable>
+          {scope ? (
+            <Pressable
+              accessibilityLabel="Show all projects"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setProjectId(null)}
+              style={styles.reset}
+            >
+              <Icon color={palette.textSoft} name="xmark.circle.fill" size={18} />
+            </Pressable>
+          ) : null}
+        </ScrollView>
+      ) : null}
+      <ConnectionBanner lastUpdate={stateAt} />
+      {!query && filter === "unread" && unreadInScope > 0 ? (
+        <View style={styles.markAll}>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={markAllRead}
+            style={({ pressed }) => (pressed ? styles.pressed : null)}
+          >
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[text.footnote, { color: palette.accentText, fontWeight: weight.semibold }]}
+            >
+              Mark all read
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 
@@ -183,14 +391,43 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
         icon="wifi.exclamationmark"
         title="Can't reach your PC"
         message="Check that Pegasus is open on the PC and Tailscale is on for both devices."
-        action={<Button label="Try again" onPress={onRefresh} variant="secondary" />}
+        action={<Button label="Retry now" onPress={onRefresh} variant="secondary" />}
       />
     )
   ) : query ? (
     <EmptyState
       icon="magnifyingglass"
       title="No matches"
-      message={`Nothing on this PC matches “${query.trim()}”. Search looks at titles, previews and project names.`}
+      message={`Nothing ${scope ? `in ${scope.name}` : "on this PC"} matches “${query.trim()}”. Search looks at titles, steps, previews and project names.`}
+      {...(scope
+        ? {
+            action: (
+              <Button
+                label="Search all projects"
+                onPress={() => setProjectId(null)}
+                variant="secondary"
+              />
+            ),
+          }
+        : {})}
+    />
+  ) : filter === "needs-you" ? (
+    <EmptyState
+      icon="checkmark.circle"
+      title="Nothing needs you"
+      message={`No approvals, questions or failed runs${scope ? ` in ${scope.name}` : ""}. Running chats are under All.`}
+      action={
+        <Button label="Show all chats" onPress={() => setFilter("all")} variant="secondary" />
+      }
+    />
+  ) : filter === "unread" ? (
+    <EmptyState
+      icon="checkmark.circle"
+      title="You're all caught up"
+      message={`Every finished chat${scope ? ` in ${scope.name}` : ""} has been read.`}
+      action={
+        <Button label="Show all chats" onPress={() => setFilter("all")} variant="secondary" />
+      }
     />
   ) : (
     <EmptyState
@@ -203,6 +440,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <TopBar
+        collapsedTitle={title}
         leading={
           <BarButton
             accessibilityLabel="Settings"
@@ -216,19 +454,22 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             accessibilityLabel="New chat"
             disabled={!state}
             icon="square.and.pencil"
-            onPress={() => navigation.navigate("NewChat")}
+            onPress={() =>
+              navigation.navigate("NewChat", scope ? { workspaceId: scope.id } : undefined)
+            }
             tone="primary"
           />
         }
       />
-      <LegendList
+      <AnimatedLegendList
         ListEmptyComponent={empty}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
         data={items}
-        estimatedItemSize={64}
+        estimatedItemSize={80}
         extraData={nowMs}
         getItemType={(item) => item.kind}
+        itemLayoutAnimation={ROW_LAYOUT}
         keyExtractor={(item) => item.key}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -314,14 +555,24 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
               </Pressable>
             );
           }
+          if (item.kind === "more") {
+            return (
+              <ShowMoreRow
+                hidden={item.hidden}
+                onPress={() => setExpanded((current) => new Set([...current, item.sectionKey]))}
+              />
+            );
+          }
+          const config = sessionConfigOf(item.row.session);
           return (
             <ChatListRow
               actions={actions}
               first={items[index - 1]?.kind !== "chat"}
               last={items[index + 1]?.kind !== "chat"}
+              model={modelName(config.modelId, models)}
               nowMs={nowMs}
               row={item.row}
-              showProject={item.showProject}
+              showProject={item.showProject && !scope}
             />
           );
         }}
@@ -331,14 +582,11 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
   );
 }
 
-function countOf(items: readonly HomeItem[], section: "needs-you" | "working"): number {
-  const header = items.find((item) => item.kind === "header" && item.key === `h:${section}`);
-  return header?.kind === "header" ? header.count : 0;
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  host: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
+  host: { flexDirection: "row", alignItems: "center", gap: spacing.sm2, alignSelf: "flex-start" },
+  pressed: { opacity: 0.6 },
+  flexShrink: { flexShrink: 1 },
   liveDot: { width: 7, height: 7, borderRadius: 4 },
   search: {
     flexDirection: "row",
@@ -346,12 +594,36 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginHorizontal: spacing.md,
     marginTop: spacing.xs,
-    marginBottom: spacing.xs,
     paddingHorizontal: spacing.md,
     minHeight: hitSize.min - 4,
     borderRadius: radius.md,
   },
   searchInput: { flex: 1, paddingVertical: spacing.sm },
+  chips: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
+    alignItems: "center",
+  },
+  scope: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm2,
+    minHeight: hitSize.compact,
+    maxWidth: 200,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  scopeText: { flexShrink: 1 },
+  reset: {
+    width: hitSize.compact,
+    height: hitSize.compact,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  markAll: { alignItems: "flex-end", paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
   skeletons: { gap: spacing.xl, paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
   skeletonRow: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
   skeletonText: { flex: 1, gap: spacing.sm },

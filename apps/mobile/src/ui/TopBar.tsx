@@ -12,7 +12,9 @@ import { PressableScale } from "./PressableScale";
 /**
  * The Pegasus top bar, in place of the navigation bar: the desktop's 48 pt chrome bar on the
  * screen's background with round icon buttons. Pass `scrollY` and a hairline fades in once the
- * content scrolls under it (the desktop's topbar keeps no rule until something meets it).
+ * content scrolls under it (the desktop's topbar keeps no rule until something meets it). Pass
+ * `collapsedTitle` too and that title fades into the bar as the page's large title scrolls under
+ * it, like a UINavigationBar with a large title (T3 keeps the native one).
  */
 export function TopBar({
   title,
@@ -23,6 +25,7 @@ export function TopBar({
   center,
   scrollY,
   sheet,
+  collapsedTitle,
 }: {
   readonly title?: string;
   readonly subtitle?: ReactNode;
@@ -35,12 +38,18 @@ export function TopBar({
   readonly scrollY?: SharedValue<number>;
   /** Inside a modal stack screen: no status-bar inset. */
   readonly sheet?: boolean;
+  /** The page's large title, shown in the bar once it has scrolled under it (needs `scrollY`). */
+  readonly collapsedTitle?: string;
 }) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const rule = useAnimatedStyle(() => ({
     opacity: scrollY ? Math.min(1, Math.max(0, scrollY.value / 12)) : 0,
+  }));
+  // The large title (34 pt line, under 4 pt of padding) is gone by ~40 pt of scroll; fade over 16.
+  const collapsed = useAnimatedStyle(() => ({
+    opacity: scrollY ? Math.min(1, Math.max(0, (scrollY.value - 28) / 16)) : 0,
   }));
   return (
     <View
@@ -61,6 +70,18 @@ export function TopBar({
           {leading}
         </View>
         <View accessible={!center} accessibilityRole="header" style={styles.center}>
+          {!center && !title && collapsedTitle ? (
+            <Animated.Text
+              // The page's own large title is the header VoiceOver reads; this is a visual echo.
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              numberOfLines={1}
+              style={[text.headline, { color: palette.textStrong }, collapsed]}
+            >
+              {collapsedTitle}
+            </Animated.Text>
+          ) : null}
           {center ?? (
             <>
               {title ? (
