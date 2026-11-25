@@ -1,0 +1,107 @@
+# Home: cold and warm open, search, filters, project scope, fold, swipe actions and the same
+# actions in the long-press menu, pull to refresh.
+appId: dev.geonq.pegasus
+---
+- runFlow: launch.yaml
+- assertVisible: "Needs you"
+- takeScreenshot: e2e-home-cold
+
+# Warm open: background and come back; the list stays (no skeleton, no reload flash).
+- pressKey: home
+- launchApp:
+    stopApp: false
+- assertVisible: "Studio PC"
+- assertVisible: "Bank sync retries"
+
+# Search: matches titles, steps and projects; no match shows the empty state.
+- tapOn: "Search chats"
+- inputText: "overlay"
+- assertVisible: "Phone app in Pegasus style"
+- takeScreenshot: e2e-search
+- eraseText: 20
+- inputText: "zzzz"
+- assertVisible: "No matches"
+- eraseText: 20
+- hideKeyboard
+
+# Filters: Unread shows only unread chats and offers Mark all read.
+- tapOn:
+    text: "Unread.*"
+- assertVisible: "Mark all read"
+- assertVisible: "Drag to reorder pinned chats"
+- takeScreenshot: e2e-unread
+- tapOn: "Mark all read"
+- assertVisible: "You're all caught up"
+- tapOn: "Show all chats"
+- tapOn:
+    text: "Needs you.*"
+- assertVisible: "Bank sync retries"
+- tapOn: "All"
+
+# Project scope.
+- tapOn: "Project: all projects"
+- tapOn: "seher"
+- assertVisible: "Bank sync retries"
+- assertNotVisible: "Draft 1.1.3 release notes"
+- tapOn: "Show all projects"
+
+# Fold: pegasus has 10 chats; the newest 5 show until "Show n more".
+- scrollUntilVisible:
+    element: "Show .* more chats"
+    direction: DOWN
+- tapOn: "Show .* more chats"
+- scrollUntilVisible:
+    element: "VoiceOver on the chat list.*"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Studio PC"
+    direction: UP
+
+# Swipe left on a row: pin, then the same as Unpin in the long-press menu.
+- swipe:
+    from:
+      text: "Draft 1.1.3 release notes.*"
+    direction: LEFT
+- tapOn: "Pin"
+- assertVisible: "Pinned"
+- longPressOn:
+    text: "Draft 1.1.3 release notes.*"
+- tapOn: "Unpin"
+
+# Archive by swipe, undo from the toast; archive again from the menu, undo again.
+- swipe:
+    from:
+      text: "Draft 1.1.3 release notes.*"
+    direction: LEFT
+- tapOn: "Archive"
+- assertVisible: "Undo"
+- tapOn: "Undo"
+- assertVisible:
+    text: "Draft 1.1.3 release notes.*"
+- longPressOn:
+    text: "Draft 1.1.3 release notes.*"
+- tapOn: "Archive"
+- tapOn: "Undo"
+
+# Mark read by swipe right, and Review changes from the menu.
+- swipe:
+    from:
+      text: "Over-the-air updates from the PC.*"
+    direction: RIGHT
+- tapOn: "Read"
+- longPressOn:
+    text: "Local CI on the Mac.*"
+- tapOn: "Review changes"
+- assertVisible: "Review"
+- swipe:
+    start: 2%, 50%
+    end: 80%, 50%
+    duration: 300
+- assertVisible: "Studio PC"
+
+# Pull to refresh.
+- swipe:
+    start: 50%, 30%
+    end: 50%, 80%
+    duration: 600
+- assertVisible: "Studio PC"

@@ -1,0 +1,51 @@
+# Settings: change the default model and effort, back swipe. Review: switch tabs, mark a file
+# reviewed, back swipe. Ends with unpair and pair again from the pasted link.
+appId: dev.geonq.pegasus
+---
+- runFlow: launch.yaml
+- tapOn: "Settings"
+- assertVisible: "Your PC"
+- tapOn: "Default model, .*"
+- tapOn: "Claude Sonnet 5"
+- assertVisible: "Default model, Claude Sonnet 5"
+- tapOn: "Thinking level, .*"
+- tapOn: "Medium"
+- assertVisible: "Thinking level, Medium"
+- takeScreenshot: e2e-settings-changed
+- swipe:
+    start: 2%, 50%
+    end: 80%, 50%
+    duration: 300
+- assertVisible: "Studio PC"
+
+# Review from the row menu.
+- longPressOn:
+    text: "Phone app in Pegasus style.*"
+- tapOn: "Review changes"
+- assertVisible: "Turns"
+- tapOn: "Uncommitted"
+- assertVisible: "4 files.*"
+- tapOn: "Reviewed Overlay.tsx"
+- assertVisible: "4 files · 2 reviewed"
+- tapOn: "Branch"
+- tapOn: "Turns"
+- takeScreenshot: e2e-review
+- swipe:
+    start: 2%, 50%
+    end: 80%, 50%
+    duration: 300
+
+# Unpair, then pair again by pasting the link.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Unpair this phone"
+    direction: DOWN
+- tapOn: "Unpair this phone"
+- tapOn: "Unpair"
+- assertVisible: "Pair with your PC"
+- tapOn: "Pairing link"
+- inputText: "pegasus://pair?v=1&url=http%3A%2F%2Fdemo.pegasus%3A47219&token=demo-token-0123456789abcdefghijklmnopqrstuv&name=Studio%20PC"
+- tapOn: "Pair"
+- extendedWaitUntil:
+    visible: "Studio PC"
+    timeout: 10000

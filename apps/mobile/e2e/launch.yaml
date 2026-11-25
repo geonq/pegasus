@@ -1,0 +1,11 @@
+# Shared launch: cold start paired to the demo PC. Used by every flow with runFlow.
+appId: dev.geonq.pegasus
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      PegasusPairingLink: "pegasus://pair?v=1&url=http%3A%2F%2Fdemo.pegasus%3A47219&token=demo-token-0123456789abcdefghijklmnopqrstuv&name=Studio%20PC"
+- extendedWaitUntil:
+    visible: "Studio PC"
+    timeout: 15000

@@ -1,0 +1,24 @@
+# Offline and back: the demo PC drops at 12 s and returns at 30 s after launch. The list keeps the
+# last update, the banner says so with its time and offers Retry now; then it goes live again.
+appId: dev.geonq.pegasus
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      PegasusPairingLink: "pegasus://pair?v=1&url=http%3A%2F%2Fdemo.pegasus%3A47219&token=demo-token-0123456789abcdefghijklmnopqrstuv&name=Studio%20PC"
+      PegasusDemoOffline: "12,30"
+- extendedWaitUntil:
+    visible: "Connected · .*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Offline · last update .*"
+    timeout: 20000
+- assertVisible: "Retry now"
+- assertVisible: "Bank sync retries"
+- takeScreenshot: e2e-offline
+- tapOn: "Retry now"
+- extendedWaitUntil:
+    visible: "Connected · .*"
+    timeout: 40000
+- takeScreenshot: e2e-back-online

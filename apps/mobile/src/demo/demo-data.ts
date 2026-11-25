@@ -91,6 +91,25 @@ export function demoWorkspaces(now: number, busy = false): WorkspaceRecord[] {
           title: "Photo attachments from the phone",
           preview: "Library and camera both send JPEG under 2 MB.",
         }),
+        // Enough older chats that the project folds behind "Show 3 more".
+        session(now, "ota", 60 * 3, {
+          title: "Over-the-air updates from the PC",
+          preview: "Signed manifests publish in 4 s; the phone restarts into them.",
+          hasUnseenUpdate: true,
+          ...config("openai", "gpt-6.1"),
+        } as Partial<SessionRecord>),
+        session(now, "old-3", 60 * 24 * 12, {
+          title: "Haptics on swipe actions",
+          preview: "One tick when a full swipe arms, a firmer one when it runs.",
+        }),
+        session(now, "old-4", 60 * 24 * 15, {
+          title: "Reduce Motion everywhere",
+          preview: "Springs fall back to 150 ms fades.",
+        }),
+        session(now, "old-5", 60 * 24 * 20, {
+          title: "VoiceOver on the chat list",
+          preview: "Each row reads title, state, project and time.",
+        }),
       ],
     },
     {
