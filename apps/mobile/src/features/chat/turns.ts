@@ -29,10 +29,7 @@ export function currentRunKey(
   return `${chatKey}:${runningSince ?? latestPromptId ?? "unknown"}`;
 }
 
-export function isStopRequestedForRun(
-  requestedFor: string | null,
-  runKey: string | null,
-): boolean {
+export function isStopRequestedForRun(requestedFor: string | null, runKey: string | null): boolean {
   return runKey !== null && requestedFor === runKey;
 }
 
@@ -157,7 +154,9 @@ export function newTranscriptRows(
 }
 
 function sameArray(left: readonly unknown[], right: readonly unknown[]): boolean {
-  return left.length === right.length && left.every((value, index) => Object.is(value, right[index]));
+  return (
+    left.length === right.length && left.every((value, index) => Object.is(value, right[index]))
+  );
 }
 
 function sameRow(left: ChatRow, right: ChatRow): boolean {

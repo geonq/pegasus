@@ -53,7 +53,10 @@ test("the New divider counts transcript arrivals, not streamed growth or folded 
   const folded = buildChatRows(items, { running: false, expanded: none });
   const marked = newTranscriptRows(folded, items, seen);
   assert.equal(marked.unread, 1);
-  assert.deepEqual(marked.rows.map((row) => row.kind), ["message", "new", "turn"]);
+  assert.deepEqual(
+    marked.rows.map((row) => row.kind),
+    ["message", "new", "turn"],
+  );
 
   const expanded = buildChatRows(items, { running: false, expanded: new Set(["turn:u1"]) });
   assert.equal(newTranscriptRows(expanded, items, new Set(items.map((item) => item.id))).unread, 0);
@@ -77,9 +80,15 @@ test("unchanged transcript rows keep their object identity across a streamed del
   const previous = buildChatRows(previousItems, options);
   const next = reuseChatRowIdentities(buildChatRows(nextItems, options), previous);
   for (const id of ["u1", "turn:u1", "r1", "u2", "turn:u2", "tools:b"]) {
-    assert.equal(next.find((row) => row.id === id), previous.find((row) => row.id === id));
+    assert.equal(
+      next.find((row) => row.id === id),
+      previous.find((row) => row.id === id),
+    );
   }
-  assert.notEqual(next.find((row) => row.id === "r2"), previous.find((row) => row.id === "r2"));
+  assert.notEqual(
+    next.find((row) => row.id === "r2"),
+    previous.find((row) => row.id === "r2"),
+  );
 });
 
 test("streaming into an existing transcript item does not count as a new arrival", () => {
@@ -89,7 +98,10 @@ test("streaming into an existing transcript item does not count as a new arrival
   const rows = buildChatRows([prompt, grown], { running: true, expanded: none });
   const result = newTranscriptRows(rows, [prompt, grown], new Set([prompt.id, answer.id]));
   assert.equal(result.unread, 0);
-  assert.equal(result.rows.some((row) => row.kind === "new"), false);
+  assert.equal(
+    result.rows.some((row) => row.kind === "new"),
+    false,
+  );
 });
 
 test("a finished turn folds its work behind one bar and keeps the final reply", () => {
