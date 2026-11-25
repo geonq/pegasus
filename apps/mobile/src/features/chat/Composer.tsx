@@ -23,6 +23,7 @@ import {
 import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../../theme";
 import { messageOf, type ChatActions } from "./actions";
 import { appendQueuedDraft } from "./queued-draft";
+import { isStopRequestedForRun } from "./turns";
 import { photoName } from "./photo-name";
 import { PhotoCapture } from "./PhotoCapture";
 import {
@@ -40,6 +41,7 @@ import {
 export interface ComposerProps {
   readonly actions: ChatActions;
   readonly running: boolean;
+  readonly runKey: string | null;
   /** The event stream is live; sending needs it so the result can be seen. */
   readonly live: boolean;
   readonly queued: readonly QueuedComposerMessage[];
@@ -66,6 +68,7 @@ export interface ComposerProps {
 export function Composer({
   actions,
   running,
+  runKey,
   live,
   queued,
   onRemoveQueued,
@@ -96,7 +99,8 @@ export function Composer({
   imagesRef.current = images;
   const [editingQueued, setEditingQueued] = useState(false);
   const [sending, setSending] = useState(false);
-  const [stopping, setStopping] = useState(false);
+  const [stoppingFor, setStoppingFor] = useState<string | null>(null);
+  const stopping = isStopRequestedForRun(stoppingFor, runKey);
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
 
@@ -139,17 +143,16 @@ export function Composer({
       });
   };
 
-  // Held until the PC reports the run over (Orca's Stop button): a fast second tap is not a second
-  // stop, and the button does not flip back to Stop while the PC is still stopping.
+  // A new run key makes the Stop button available even if the previous run's end was missed.
   useEffect(() => {
-    if (!running) setStopping(false);
-  }, [running]);
+    if (!runKey) setStoppingFor(null);
+  }, [runKey]);
   const stop = () => {
-    if (stopping) return;
-    setStopping(true);
+    if (stopping || !runKey) return;
+    setStoppingFor(runKey);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
     onStop().catch((reason: unknown) => {
-      setStopping(false);
+      setStoppingFor((current) => (current === runKey ? null : current));
       fail(reason);
     });
   };

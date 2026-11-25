@@ -5,7 +5,9 @@ import type { TranscriptItem } from "../../api/types.ts";
 import {
   buildChatRows,
   canSendToCurrentChat,
+  currentRunKey,
   isLimitFailure,
+  isStopRequestedForRun,
   shouldTickStream,
   toolPatch,
   toolRunSentence,
@@ -28,6 +30,16 @@ test("resending is allowed only when this chat is live and current", () => {
   assert.equal(canSendToCurrentChat(true, false), true);
   assert.equal(canSendToCurrentChat(false, false), false);
   assert.equal(canSendToCurrentChat(true, true), false);
+});
+
+test("Stop is scoped to the chat run, not only the running boolean", () => {
+  const first = currentRunKey("w:s", true, "2026-11-25T10:00:00Z", "u1");
+  const replacement = currentRunKey("w:s", true, "2026-11-25T10:01:00Z", "u2");
+  assert.equal(first, "w:s:2026-11-25T10:00:00Z");
+  assert.equal(isStopRequestedForRun(first, replacement), false);
+  assert.equal(isStopRequestedForRun(first, first), true);
+  assert.equal(currentRunKey("w:s", true, undefined, "u3"), "w:s:u3");
+  assert.equal(currentRunKey("w:s", false, "2026-11-25T10:02:00Z"), null);
 });
 
 test("a finished turn folds its work behind one bar and keeps the final reply", () => {

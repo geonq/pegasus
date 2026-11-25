@@ -10,6 +10,32 @@ export function canSendToCurrentChat(live: boolean, stale: boolean): boolean {
   return live && !stale;
 }
 
+export function latestUserPromptId(items: readonly TranscriptItem[] | null): string | undefined {
+  if (!items) return undefined;
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index];
+    if (item?.kind === "message" && "role" in item && item.role === "user") return item.id;
+  }
+  return undefined;
+}
+
+export function currentRunKey(
+  chatKey: string,
+  running: boolean,
+  runningSince?: string,
+  latestPromptId?: string,
+): string | null {
+  if (!running) return null;
+  return `${chatKey}:${runningSince ?? latestPromptId ?? "unknown"}`;
+}
+
+export function isStopRequestedForRun(
+  requestedFor: string | null,
+  runKey: string | null,
+): boolean {
+  return runKey !== null && requestedFor === runKey;
+}
+
 export type ChatRow =
   | WorkLogRow
   | {

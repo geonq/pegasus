@@ -29,7 +29,10 @@ import { MessageActionsSheet, type MessageAction } from "../features/chat/Messag
 import {
   buildChatRows,
   canSendToCurrentChat,
+  currentRunKey,
   isLimitFailure,
+  isStopRequestedForRun,
+  latestUserPromptId,
   shouldTickStream,
   type ChatRow,
   type StreamMark,
@@ -96,7 +99,7 @@ export function ChatScreen({
   const [awayFromEnd, setAwayFromEnd] = useState(false);
   /** The last row id when the person scrolled away from the end; later rows are "new". */
   const [readUpTo, setReadUpTo] = useState<string | null>(null);
-  const [stopRequested, setStopRequested] = useState(false);
+  const [stopRequestedFor, setStopRequestedFor] = useState<string | null>(null);
   const [viewing, setViewing] = useState<MessageImage | null>(null);
   const [fill, setFill] = useState<{ text: string; nonce: number } | null>(null);
   const list = useRef<LegendListRef>(null);
@@ -151,6 +154,8 @@ export function ChatScreen({
     () => (shown.transcript ? shown.transcript.transcript.filter(isShown) : null),
     [shown.transcript],
   );
+  const runKey = currentRunKey(key, running, session?.runningSince, latestUserPromptId(items));
+  const stopRequested = isStopRequestedForRun(stopRequestedFor, runKey);
   const built = useMemo(
     () =>
       buildChatRows(items ?? [], {
@@ -186,7 +191,7 @@ export function ChatScreen({
   // The run ending is the moment the person was waiting for: a haptic, and VoiceOver hears it.
   const wasRunning = useRef(running);
   useEffect(() => {
-    if (!running) setStopRequested(false);
+    if (!running) setStopRequestedFor(null);
     if (wasRunning.current && !running) {
       const failed = session?.status === "failed";
       Haptics.notificationAsync(
@@ -677,15 +682,17 @@ export function ChatScreen({
               onSteerQueued={steerQueued}
               fill={fill}
               onStop={() => {
-                setStopRequested(true);
+                if (!runKey) return Promise.resolve();
+                setStopRequestedFor(runKey);
                 return stop({ workspaceId, sessionId }).catch((reason: unknown) => {
-                  setStopRequested(false);
+                  setStopRequestedFor((current) => (current === runKey ? null : current));
                   throw reason;
                 });
               }}
               permission={permission}
               queued={stale || items === null ? [] : queued}
               running={running}
+              runKey={runKey}
             />
           </View>
         </KeyboardStickyView>
