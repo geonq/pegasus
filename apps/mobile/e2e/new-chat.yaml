@@ -1,0 +1,38 @@
+# New chat end to end: project, place, model, effort, a photo from the library, text, Start, and
+# the new chat open. Needs one photo in the simulator's library (xcrun simctl addmedia).
+appId: dev.geonq.pegasus
+---
+- runFlow: launch.yaml
+- tapOn: "New chat"
+- assertVisible: "What should Pegasus do?"
+- hideKeyboard
+- tapOn: "Project, .*"
+- tapOn: "seher"
+- tapOn: "New worktree"
+- tapOn: "Model, .*"
+- tapOn: "GPT-6.1"
+- tapOn: "Effort, .*"
+- tapOn: "Medium"
+- tapOn: "Add photos"
+# The system photo picker: pick the first photo, then Add.
+- extendedWaitUntil:
+    visible: "Photos"
+    timeout: 8000
+- tapOn:
+    point: 17%, 30%
+- tapOn: "Add"
+- assertVisible: "1 of 4"
+- takeScreenshot: e2e-newchat-filled
+- tapOn: "First message"
+- inputText: "Retry the bank sync with a longer timeout"
+- tapOn: "Start chat"
+- extendedWaitUntil:
+    visible: "Retry the bank sync with a longer timeout.*"
+    timeout: 10000
+- takeScreenshot: e2e-newchat-landed
+# Back to home: the new chat is under Working.
+- swipe:
+    start: 2%, 50%
+    end: 80%, 50%
+    duration: 300
+- assertVisible: "Working"

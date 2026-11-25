@@ -1,15 +1,15 @@
-# Phone chat flows (Maestro)
+# Phone end-to-end flows (Maestro)
 
-Real taps and typing against the demo PC (bundle built with `EXPO_PUBLIC_PEGASUS_DEMO=1`, see
-`src/demo/install.ts`). Run on the Mac, one simulator of your own:
+Day-to-day use of the app against the dev-only demo PC (`src/demo/install.ts`), driven with real
+taps, typing and swipes. Run on the Mac with a simulator that has the demo bundle installed
+(`EXPO_PUBLIC_PEGASUS_DEMO=1`, see the shot script in the worker notes):
 
 ```sh
-maestro --device <udid> test apps/mobile/e2e/chat
+maestro test --udid <simulator> e2e/            # every flow
+maestro test --udid <simulator> e2e/home.yaml   # one flow
 ```
 
-Each flow pairs through the `-PegasusPairingLink` launch argument and opens the chat with
-`-PegasusDemoScreen`. `real-pc-photo.yaml` instead needs a real pairing link in `PAIR_LINK`
-(Pegasus › Settings › Phone) and a photo added with `xcrun simctl addmedia`.
-
-Status 2026-11-25: written, not run yet. The Mac refused shell sessions ("exec request failed on
-channel 0": its user process limit was full), so no flow has passed on a simulator.
+Each flow launches the app paired to the demo PC (`-PegasusPairingLink`), so no PC is needed.
+`offline.yaml` passes `-PegasusDemoOffline 12,30`: the demo PC drops 12 s after launch and comes
+back at 30 s. Flows use what VoiceOver reads (accessibility labels), never coordinates, except the
+pull-to-refresh and back swipes, which are gestures with no label.

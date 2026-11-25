@@ -1,5 +1,5 @@
 import { Platform, Settings } from "react-native";
-import type { WorkspaceRecord } from "../api/types";
+import type { SelectedTranscript, TranscriptItem, WorkspaceRecord } from "../api/types";
 import {
   DEMO_URL,
   demoAccountLimits,
@@ -23,6 +23,8 @@ import {
  * `-PegasusPairingLink <DEMO_PAIRING_LINK>`; `-PegasusDemoScreen Chat|Review|Settings|NewChat|Usage`
  * opens a screen and `-PegasusDemoOverlay menu|sheet|confirm` shows a floating layer on it.
  * `-PegasusDemoAgents 1` gives the main chat 16 subagents and an hour of history.
+ * `-PegasusDemoOffline <from>,<to>` drops the stand-in PC between those seconds after launch (the
+ * stream breaks and every call fails), so an end-to-end run sees offline and reconnecting.
  */
 export const DEMO_ENABLED = process.env.EXPO_PUBLIC_PEGASUS_DEMO === "1";
 
@@ -46,8 +48,34 @@ function installDemo() {
   let revision = 1;
   let selected = { workspaceId: "pegasus", sessionId: "phone-design" };
   let announced = false;
+  let defaults = { provider: "anthropic", modelId: "claude-opus-5-5", thinkingLevel: "high" };
+  const reviewed = new Set<string>(["f2"]);
+  // Chats started from the phone, with their first message.
+  const newChats = new Map<string, SelectedTranscript>();
+  const transcriptOf = (workspaceId: string, sessionId: string) =>
+    newChats.get(sessionId) ?? demoTranscript(now, workspaceId, sessionId, busy);
   const streams = new Set<Listener>();
-  const state = () => demoState(now, workspaces, revision, selected, busy);
+  const [offFrom, offTo] = String(Settings.get("PegasusDemoOffline") ?? "")
+    .split(",")
+    .map(Number);
+  const offline = () => {
+    if (!offFrom || !offTo) return false;
+    const at = (Date.now() - now) / 1000;
+    return at >= offFrom && at < offTo;
+  };
+  const runtime = () => ({
+    ...demoRuntime(),
+    settings: {
+      defaultProvider: defaults.provider,
+      defaultModelId: defaults.modelId,
+      defaultThinkingLevel: defaults.thinkingLevel,
+    },
+  });
+  const state = () => {
+    const base = demoState(now, workspaces, revision, selected, busy);
+    const runtimes = { pegasus: runtime(), seher: runtime(), uni: runtime() };
+    return { ...base, runtimeByWorkspace: runtimes } as typeof base;
+  };
   const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
   const publish = () => {
     revision += 1;
@@ -90,13 +118,13 @@ function installDemo() {
           send(
             frame({
               type: "selectedTranscriptChanged",
-              transcript: demoTranscript(now, target.workspaceId, target.sessionId, busy),
+              transcript: transcriptOf(target.workspaceId, target.sessionId),
             }),
           );
         }
         return null;
       case "getSelectedTranscript":
-        return demoTranscript(now, selected.workspaceId, selected.sessionId, busy);
+        return transcriptOf(selected.workspaceId, selected.sessionId);
       case "setSessionPinned":
         return editSession(target, { pinnedAt: args[1] ? new Date().toISOString() : undefined });
       case "archiveSession":
@@ -105,10 +133,90 @@ function installDemo() {
         return editSession(target, { archivedAt: undefined });
       case "markSessionRead":
         return editSession(target, { hasUnseenUpdate: false });
-      case "loadWorkspaceRuntime":
       case "setDefaultModel":
+        defaults = { ...defaults, provider: String(args[1]), modelId: String(args[2]) };
+        publish();
+        return state();
       case "setDefaultThinkingLevel":
-        return { ...state(), runtimeByWorkspace: { [String(args[0])]: demoRuntime() } };
+        defaults = { ...defaults, thinkingLevel: String(args[1]) };
+        publish();
+        return state();
+      case "loadWorkspaceRuntime":
+        return state();
+      case "startThread": {
+        // Like the PC: a new chat in the project (or a worktree of it), selected in this view.
+        const input = args[0] as {
+          rootWorkspaceId: string;
+          prompt?: string;
+          provider?: string;
+          modelId?: string;
+          thinkingLevel?: string;
+          attachments?: readonly { name: string }[];
+        };
+        const id = `new-${revision}`;
+        const text = input.prompt || "Photo";
+        const at = new Date().toISOString();
+        workspaces = workspaces.map((workspace) =>
+          workspace.id !== input.rootWorkspaceId
+            ? workspace
+            : {
+                ...workspace,
+                sessions: [
+                  {
+                    id,
+                    title: text.split("\n")[0] ?? text,
+                    updatedAt: at,
+                    lastInteractedAt: at,
+                    preview: "",
+                    status: "running",
+                    runningSince: at,
+                    currentStep: "Reading the project",
+                    hasUnseenUpdate: false,
+                    config: {
+                      provider: input.provider ?? defaults.provider,
+                      modelId: input.modelId ?? defaults.modelId,
+                      thinkingLevel: input.thinkingLevel ?? defaults.thinkingLevel,
+                    },
+                  } as WorkspaceRecord["sessions"][number],
+                  ...workspace.sessions,
+                ],
+              },
+        );
+        selected = { workspaceId: input.rootWorkspaceId, sessionId: id };
+        newChats.set(id, {
+          workspaceId: input.rootWorkspaceId,
+          sessionId: id,
+          transcript: [
+            {
+              kind: "message",
+              id: `${id}-1`,
+              role: "user",
+              text:
+                text +
+                (input.attachments?.length
+                  ? `\n\n${input.attachments.map((file) => `[${file.name}]`).join(" ")}`
+                  : ""),
+              createdAt: at,
+            } as TranscriptItem,
+          ],
+        });
+        publish();
+        for (const send of streams) {
+          send(
+            frame({
+              type: "selectedTranscriptChanged",
+              transcript: transcriptOf(selected.workspaceId, selected.sessionId),
+            }),
+          );
+        }
+        return state();
+      }
+      case "setReviewFileReviewed": {
+        const input = args[0] as { reviewId: string; fileId: string; reviewed: boolean };
+        if (input.reviewed) reviewed.add(input.fileId);
+        else reviewed.delete(input.fileId);
+        return { state: "available", ...input };
+      }
       case "getAccountLimits":
         return demoAccountLimits(now);
       case "getUsageReport":
@@ -120,8 +228,13 @@ function installDemo() {
         ];
       case "getTurnChanges":
         return demoTurns;
-      case "getReview":
-        return demoReview((args[0] as { scope: { kind: string } }).scope.kind);
+      case "getReview": {
+        const review = demoReview((args[0] as { scope: { kind: string } }).scope.kind);
+        return {
+          ...review,
+          files: review.files.map((file) => ({ ...file, reviewed: reviewed.has(file.id) })),
+        };
+      }
       case "getReviewFile":
         return {
           state: "available",
@@ -142,6 +255,7 @@ function installDemo() {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (!url.startsWith(DEMO_URL)) return realFetch(input, init);
+    if (offline()) throw new TypeError("Network request failed");
     const body = JSON.parse(String(init?.body ?? "{}")) as { method: string; args?: unknown[] };
     const result = invoke(body.method, body.args ?? []);
     return new Response(JSON.stringify({ result }), {
@@ -162,7 +276,23 @@ function installDemo() {
     open() {}
     setRequestHeader() {}
     send() {
+      if (offline()) {
+        setTimeout(() => this.onerror?.(), 300);
+        return;
+      }
       this.status = 200;
+      // The PC goes away mid-stream when the offline window opens.
+      if (offFrom) {
+        const dropIn = offFrom * 1000 - (Date.now() - now);
+        if (dropIn > 0) {
+          setTimeout(() => {
+            if (!this.listener) return;
+            streams.delete(this.listener);
+            this.listener = null;
+            this.onerror?.();
+          }, dropIn);
+        }
+      }
       const push: Listener = (chunk) => {
         this.responseText += chunk;
         this.onprogress?.();
@@ -175,7 +305,7 @@ function installDemo() {
         push(
           frame({
             type: "selectedTranscriptChanged",
-            transcript: demoTranscript(now, selected.workspaceId, selected.sessionId, busy),
+            transcript: transcriptOf(selected.workspaceId, selected.sessionId),
           }),
         );
       }, 120);
