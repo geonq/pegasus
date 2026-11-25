@@ -166,6 +166,7 @@ export interface DesktopAppState {
   /** The sidebar's project order and pinned order (`workspaceId:sessionId` keys). */
   readonly workspaceOrder?: readonly string[];
   readonly pinnedSessionOrder?: readonly string[];
+  readonly lastError?: string;
 }
 
 export interface TranscriptMessage {

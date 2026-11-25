@@ -29,6 +29,7 @@ import type {
   StartThreadInput,
 } from "../api/types";
 import { forgetPairing, loadPairing, savePairing } from "../storage/pairing-store";
+import { startThreadFailure } from "../features/home/new-chat";
 
 export interface ChatTarget {
   readonly workspaceId: string;
@@ -285,9 +286,12 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
       },
       startThread: async (input) => {
         const state = await act("startThread", input);
-        // A foreground start selects the new chat in this phone's view (app-store-worktree.ts).
-        if (!state?.selectedSessionId) {
-          throw new PegasusError("The PC started the chat but did not open it.", "no_session");
+        const failure = startThreadFailure(state);
+        if (!state || failure) {
+          throw new PegasusError(
+            failure ?? "The PC started the chat but did not open it.",
+            state?.lastError ? "start_failed" : "no_session",
+          );
         }
         return { workspaceId: state.selectedWorkspaceId, sessionId: state.selectedSessionId };
       },

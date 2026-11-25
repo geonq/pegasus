@@ -21,6 +21,19 @@ export interface NewChatRuntime {
   readonly defaultThinkingLevel?: string;
 }
 
+export function startPrompt(text: string): string | undefined {
+  const trimmed = text.trim();
+  return trimmed || undefined;
+}
+
+export function startThreadFailure(state: {
+  readonly selectedSessionId?: string;
+  readonly lastError?: string;
+} | null): string | undefined {
+  if (state?.lastError) return state.lastError;
+  return state?.selectedSessionId ? undefined : "The PC started the chat but did not open it.";
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
