@@ -21,7 +21,7 @@ import {
 } from "../../ui";
 import { photoName } from "../chat/photo-name";
 import { attachmentProblem, IMAGES_MAX_COUNT, type ImageAttachment } from "../chat/wire";
-import { newChatRuntime, thinkingOptions, type NewChatModel } from "./new-chat";
+import { newChatRuntime, startPrompt, thinkingOptions, type NewChatModel } from "./new-chat";
 
 const LEVEL_LABELS: Record<string, string> = {
   off: "Off",
@@ -77,7 +77,8 @@ export default function NewChatScreen({
   const shownModel = model ?? runtime.defaultModel;
   const levels = thinkingOptions(shownModel);
   const shownLevel = level ?? runtime.defaultThinkingLevel;
-  const ready = Boolean(project && (prompt.trim() || images.length > 0)) && !starting;
+  const promptForStart = startPrompt(prompt);
+  const ready = Boolean(project && (promptForStart || images.length > 0)) && !starting;
 
   const start = () => {
     if (!project || !ready) return;
@@ -86,14 +87,14 @@ export default function NewChatScreen({
     startThread({
       rootWorkspaceId: project.id,
       environment: place,
-      prompt: prompt.trim(),
+      ...(promptForStart ? { prompt: promptForStart } : {}),
       ...(images.length > 0 ? { attachments: images } : {}),
       ...(model ? { provider: model.provider, modelId: model.modelId } : {}),
       ...(level && levels.includes(level) ? { thinkingLevel: level } : {}),
     })
       .then((target) => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-        navigation.replace("Chat", { ...target, title: prompt.trim().split("\n")[0] ?? "" });
+        navigation.replace("Chat", { ...target, title: promptForStart?.split("\n")[0] ?? "" });
       })
       .catch((reason: unknown) => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
