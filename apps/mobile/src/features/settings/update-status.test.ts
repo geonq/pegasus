@@ -10,10 +10,29 @@ const base: UpdateStatusInput = {
   checking: false,
   downloading: false,
   downloadError: false,
+  downloadErrorAtCheck: null,
+  lastCheckAt: null,
   checkError: false,
   available: false,
   checked: true,
 };
+
+test("a successful later check supersedes an earlier download error", () => {
+  const failedDownload = {
+    ...base,
+    downloadError: true,
+    downloadErrorAtCheck: 1_000,
+  };
+  assert.equal(updateStatusLabel({ ...failedDownload, lastCheckAt: 2_000 }), "Up to date");
+  assert.equal(
+    updateStatusLabel({ ...failedDownload, lastCheckAt: 2_000, available: true }),
+    "Update available",
+  );
+  assert.equal(
+    updateStatusLabel({ ...failedDownload, lastCheckAt: 2_000, checkError: true }),
+    "Could not download",
+  );
+});
 
 test("update status keeps download failures distinct from an up-to-date check", () => {
   assert.equal(

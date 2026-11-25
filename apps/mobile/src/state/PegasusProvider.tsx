@@ -1,3 +1,4 @@
+import * as Updates from "expo-updates";
 import {
   createContext,
   useCallback,
@@ -42,6 +43,7 @@ interface PegasusContextValue {
   /** Why the last pegasus://pair link could not pair this phone. */
   readonly linkError: string | null;
   readonly status: StreamStatus;
+  readonly downloadErrorAtCheck: number | null;
   readonly state: DesktopAppState | null;
   readonly transcript: SelectedTranscript | null;
   /** The last transcript seen for a chat this session, drawn while the live one loads. */
@@ -96,6 +98,20 @@ let launchLinkUsed = false;
 
 export function PegasusProvider({ children }: { readonly children: ReactNode }) {
   const [pairing, setPairing] = useState<Pairing | null | undefined>(undefined);
+  const updates = Updates.useUpdates();
+  const lastCheckAt = updates.lastCheckForUpdateTimeSinceRestart?.getTime() ?? null;
+  const [downloadErrorAtCheck, setDownloadErrorAtCheck] = useState<number | null>(null);
+  const wasDownloading = useRef(false);
+  useEffect(() => {
+    if (!updates.downloadError) {
+      setDownloadErrorAtCheck(null);
+    } else if (updates.isDownloading && !wasDownloading.current) {
+      setDownloadErrorAtCheck(lastCheckAt ?? 0);
+    } else {
+      setDownloadErrorAtCheck((current) => current ?? lastCheckAt ?? 0);
+    }
+    wasDownloading.current = updates.isDownloading;
+  }, [lastCheckAt, updates.downloadError, updates.isDownloading]);
   const [status, setStatus] = useState<StreamStatus>({ state: "connecting" });
   const [live, setLive] = useState<LiveState>(initialLiveState);
   const liveRef = useRef<LiveState>(initialLiveState);
@@ -234,6 +250,7 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
       pairing,
       linkError,
       status,
+      downloadErrorAtCheck,
       state: live.state,
       transcript: live.transcript,
       cachedTranscript: (target) => cacheRef.current.get(target.workspaceId, target.sessionId),
@@ -311,7 +328,7 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
         return limits;
       },
     }),
-    [pairing, linkError, status, live, client, act],
+    [pairing, linkError, status, downloadErrorAtCheck, live, client, act],
   );
 
   return <PegasusContext.Provider value={value}>{children}</PegasusContext.Provider>;

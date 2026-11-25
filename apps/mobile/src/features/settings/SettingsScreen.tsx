@@ -40,7 +40,7 @@ import {
   type UsageReport,
 } from "./settings-api";
 import { AccountCard } from "./UsageParts";
-import { updateStatusLabel } from "./update-status";
+import { isDownloadErrorCurrent, updateStatusLabel } from "./update-status";
 
 function message(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
@@ -55,7 +55,7 @@ function message(reason: unknown): string {
  */
 export default function SettingsScreen() {
   const palette = usePalette();
-  const { pairing, status, state, forget, refresh } = usePegasus();
+  const { pairing, status, state, forget, refresh, downloadErrorAtCheck } = usePegasus();
   const overlay = useOverlay();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
@@ -206,6 +206,14 @@ export default function SettingsScreen() {
   } = Updates.useUpdates();
   const [checkError, setCheckError] = useState<string | null>(null);
   const updatesOn = Updates.isEnabled && !__DEV__;
+  const lastCheckAt = lastCheckForUpdateTimeSinceRestart?.getTime() ?? null;
+  const downloadErrorCurrent = isDownloadErrorCurrent({
+    downloadError: Boolean(downloadError),
+    downloadErrorAtCheck,
+    lastCheckAt,
+    checking: isChecking,
+    checkError: Boolean(updateCheckError || checkError),
+  });
   const checkNow = () => {
     setCheckError(null);
     Updates.checkForUpdateAsync()
@@ -218,7 +226,9 @@ export default function SettingsScreen() {
     downloaded: Boolean(downloadedUpdate),
     checking: isChecking,
     downloading: isDownloading,
-    downloadError: Boolean(downloadError),
+    downloadError: downloadErrorCurrent,
+    downloadErrorAtCheck,
+    lastCheckAt,
     checkError: Boolean(updateCheckError || checkError),
     available: isUpdateAvailable,
     checked: Boolean(lastCheckForUpdateTimeSinceRestart),
@@ -361,7 +371,7 @@ export default function SettingsScreen() {
           title="This iPhone"
           footer={
             checkError ??
-            downloadError?.message ??
+            (downloadErrorCurrent ? downloadError?.message : undefined) ??
             updateCheckError?.message ??
             "Updates come from your PC over Tailscale and start the next time the app opens."
           }
