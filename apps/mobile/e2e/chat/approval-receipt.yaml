@@ -1,12 +1,21 @@
 appId: dev.geonq.pegasus
 ---
+# The waiting chat asks two things in turn: an approval, then a question. Each answer leaves a
+# receipt above the next card.
 - runFlow:
     file: _launch.yaml
     env:
       SCREEN: ChatWaiting
 - assertVisible: "Run the database migration?"
+- takeScreenshot: approval-card
 - tapOn: "Allow once"
 - extendedWaitUntil:
-    visible: "Allowed"
+    visible: "Run the database migration\\?: Allowed"
     timeout: 5000
-- takeScreenshot: approval-receipt
+- assertVisible: "Which backoff should retries use?"
+- tapOn: "5, 10, 20 minutes"
+- extendedWaitUntil:
+    visible: "Which backoff should retries use\\?: Chose 5, 10, 20 minutes"
+    timeout: 5000
+- assertVisible: "Run the database migration\\?: Allowed"
+- takeScreenshot: approval-receipts

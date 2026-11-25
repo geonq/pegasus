@@ -232,6 +232,12 @@ export function demoState(
             message:
               "pnpm --filter server db:migrate\n\nAdds the retry_count column to bank_syncs.",
           },
+          {
+            kind: "select",
+            requestId: "dialog-2",
+            title: "Which backoff should retries use?",
+            options: ["1, 4, 16 minutes", "5, 10, 20 minutes"],
+          },
         ],
         statuses: [{ key: "pi-permission", text: "ask" }],
       },
