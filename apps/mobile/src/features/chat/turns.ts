@@ -111,6 +111,80 @@ export function buildChatRows(
   return out;
 }
 
+export function newTranscriptRows(
+  rows: readonly ChatRow[],
+  items: readonly TranscriptItem[],
+  seenIds: ReadonlySet<string> | null,
+): { readonly rows: readonly ChatRow[]; readonly unread: number } {
+  if (!seenIds) return { rows, unread: 0 };
+  const incoming = items.filter((item) => !seenIds.has(item.id));
+  if (incoming.length === 0) return { rows, unread: 0 };
+
+  const incomingIds = new Set(incoming.map((item) => item.id));
+  const rowIndexByItemId = new Map<string, number>();
+  const turnIndexByPromptId = new Map<string, number>();
+  rows.forEach((row, index) => {
+    rowIndexByItemId.set(row.id, index);
+    if (row.kind === "turn") turnIndexByPromptId.set(row.id.slice("turn:".length), index);
+    if (row.kind === "tools") {
+      for (const tool of row.tools) rowIndexByItemId.set(tool.id, index);
+    }
+  });
+
+  let activeTurnIndex: number | undefined;
+  let dividerIndex: number | undefined;
+  for (const item of items) {
+    if (item.kind === "message" && "role" in item && item.role === "user") {
+      activeTurnIndex = turnIndexByPromptId.get(item.id);
+    }
+    if (!incomingIds.has(item.id)) continue;
+    const visibleIndex = rowIndexByItemId.get(item.id);
+    const index = visibleIndex ?? activeTurnIndex;
+    if (index !== undefined && (dividerIndex === undefined || index < dividerIndex)) {
+      dividerIndex = index;
+    }
+  }
+
+  if (dividerIndex === undefined) return { rows, unread: incoming.length };
+  const firstIncoming = incoming[0];
+  if (!firstIncoming) return { rows, unread: 0 };
+  const marked = [
+    ...rows.slice(0, dividerIndex),
+    { kind: "new" as const, id: `new:${firstIncoming.id}` },
+    ...rows.slice(dividerIndex),
+  ];
+  return { rows: marked, unread: incoming.length };
+}
+
+function sameArray(left: readonly unknown[], right: readonly unknown[]): boolean {
+  return left.length === right.length && left.every((value, index) => Object.is(value, right[index]));
+}
+
+function sameRow(left: ChatRow, right: ChatRow): boolean {
+  const a = left as unknown as Record<string, unknown>;
+  const b = right as unknown as Record<string, unknown>;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => {
+    const before = a[key];
+    const after = b[key];
+    return Array.isArray(before) && Array.isArray(after)
+      ? sameArray(before, after)
+      : Object.is(before, after);
+  });
+}
+
+export function reuseChatRowIdentities(
+  rows: readonly ChatRow[],
+  previousRows: readonly ChatRow[],
+): ChatRow[] {
+  const previousById = new Map(previousRows.map((row) => [row.id, row]));
+  return rows.map((row) => {
+    const previous = previousById.get(row.id);
+    return previous && sameRow(previous, row) ? previous : row;
+  });
+}
+
 function isPrompt(row: WorkLogRow | undefined): boolean {
   return row?.kind === "message" && row.item.role === "user";
 }

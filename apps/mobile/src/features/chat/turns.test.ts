@@ -8,6 +8,8 @@ import {
   currentRunKey,
   isLimitFailure,
   isStopRequestedForRun,
+  newTranscriptRows,
+  reuseChatRowIdentities,
   shouldTickStream,
   toolPatch,
   toolRunSentence,
@@ -40,6 +42,54 @@ test("Stop is scoped to the chat run, not only the running boolean", () => {
   assert.equal(isStopRequestedForRun(first, first), true);
   assert.equal(currentRunKey("w:s", true, undefined, "u3"), "w:s:u3");
   assert.equal(currentRunKey("w:s", false, "2026-11-25T10:02:00Z"), null);
+});
+
+test("the New divider counts transcript arrivals, not streamed growth or folded rows", () => {
+  const prompt = user("u1", 0);
+  const oldTool = tool("a", 1);
+  const newTool = tool("b", 2);
+  const items = [prompt, oldTool, newTool];
+  const seen = new Set([prompt.id, oldTool.id]);
+  const folded = buildChatRows(items, { running: false, expanded: none });
+  const marked = newTranscriptRows(folded, items, seen);
+  assert.equal(marked.unread, 1);
+  assert.deepEqual(marked.rows.map((row) => row.kind), ["message", "new", "turn"]);
+
+  const expanded = buildChatRows(items, { running: false, expanded: new Set(["turn:u1"]) });
+  assert.equal(newTranscriptRows(expanded, items, new Set(items.map((item) => item.id))).unread, 0);
+
+  const streamed = { ...reply("r1", 3), text: "r1 with more streamed text" };
+  const streamRows = buildChatRows([prompt, streamed], { running: true, expanded: none });
+  assert.equal(newTranscriptRows(streamRows, [prompt, streamed], new Set(["u1", "r1"])).unread, 0);
+});
+
+test("unchanged transcript rows keep their object identity across a streamed delta", () => {
+  const previousItems = [
+    user("u1", 0),
+    tool("a", 1),
+    reply("r1", 2),
+    user("u2", 3),
+    tool("b", 4),
+    reply("r2", 5),
+  ];
+  const nextItems = [...previousItems.slice(0, -1), { ...reply("r2", 5), text: "r2 growing" }];
+  const options = { running: true, runningSince: t(3), expanded: none };
+  const previous = buildChatRows(previousItems, options);
+  const next = reuseChatRowIdentities(buildChatRows(nextItems, options), previous);
+  for (const id of ["u1", "turn:u1", "r1", "u2", "turn:u2", "tools:b"]) {
+    assert.equal(next.find((row) => row.id === id), previous.find((row) => row.id === id));
+  }
+  assert.notEqual(next.find((row) => row.id === "r2"), previous.find((row) => row.id === "r2"));
+});
+
+test("streaming into an existing transcript item does not count as a new arrival", () => {
+  const prompt = user("u1", 0);
+  const answer = reply("r1", 1);
+  const grown = { ...answer, text: "streamed more text" };
+  const rows = buildChatRows([prompt, grown], { running: true, expanded: none });
+  const result = newTranscriptRows(rows, [prompt, grown], new Set([prompt.id, answer.id]));
+  assert.equal(result.unread, 0);
+  assert.equal(result.rows.some((row) => row.kind === "new"), false);
 });
 
 test("a finished turn folds its work behind one bar and keeps the final reply", () => {

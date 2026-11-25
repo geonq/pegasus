@@ -33,6 +33,8 @@ import {
   isLimitFailure,
   isStopRequestedForRun,
   latestUserPromptId,
+  newTranscriptRows,
+  reuseChatRowIdentities,
   shouldTickStream,
   type ChatRow,
   type StreamMark,
@@ -97,8 +99,8 @@ export function ChatScreen({
   const [opening, setOpening] = useState(0);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [awayFromEnd, setAwayFromEnd] = useState(false);
-  /** The last row id when the person scrolled away from the end; later rows are "new". */
-  const [readUpTo, setReadUpTo] = useState<string | null>(null);
+  /** Transcript item ids present when the person scrolled away from the end. */
+  const [readItemIds, setReadItemIds] = useState<ReadonlySet<string> | null>(null);
   const [stopRequestedFor, setStopRequestedFor] = useState<string | null>(null);
   const [viewing, setViewing] = useState<MessageImage | null>(null);
   const [fill, setFill] = useState<{ text: string; nonce: number } | null>(null);
@@ -156,7 +158,15 @@ export function ChatScreen({
   );
   const runKey = currentRunKey(key, running, session?.runningSince, latestUserPromptId(items));
   const stopRequested = isStopRequestedForRun(stopRequestedFor, runKey);
-  const built = useMemo(
+  const itemIds = useMemo(() => new Set(items?.map((item) => item.id) ?? []), [items]);
+  const itemIdsRef = useRef<ReadonlySet<string> | null>(null);
+  itemIdsRef.current = items === null ? null : itemIds;
+  useEffect(() => {
+    if (awayFromEnd && readItemIds === null && itemIdsRef.current) {
+      setReadItemIds(itemIdsRef.current);
+    }
+  }, [awayFromEnd, items, readItemIds]);
+  const computedRows = useMemo(
     () =>
       buildChatRows(items ?? [], {
         running,
@@ -165,21 +175,17 @@ export function ChatScreen({
       }),
     [items, running, session?.runningSince, expanded],
   );
-  // Orca's "New" divider: rows after the one that ended the chat when the person scrolled up.
-  const { rows, unread } = useMemo(() => {
-    if (!readUpTo) return { rows: built, unread: 0 };
-    const at = built.findIndex((row) => row.id === readUpTo);
-    if (at < 0 || at === built.length - 1) return { rows: built, unread: 0 };
-    const fresh = built.length - at - 1;
-    const marked: ChatRow[] = [
-      ...built.slice(0, at + 1),
-      { kind: "new", id: `new:${readUpTo}` },
-      ...built.slice(at + 1),
-    ];
-    return { rows: marked, unread: fresh };
-  }, [built, readUpTo]);
+  const previousRows = useRef<readonly ChatRow[]>([]);
+  const built = useMemo(() => {
+    const stableRows = reuseChatRowIdentities(computedRows, previousRows.current);
+    previousRows.current = stableRows;
+    return stableRows;
+  }, [computedRows]);
+  const { rows, unread } = useMemo(
+    () => newTranscriptRows(built, items ?? [], readItemIds),
+    [built, items, readItemIds],
+  );
   const lastRowId = rows[rows.length - 1]?.id;
-  const lastBuiltId = built[built.length - 1]?.id;
 
   // A new approval or question is news even when the phone is in hand: a warning tap.
   const askedId = asked?.dialog.requestId;
@@ -226,22 +232,17 @@ export function ChatScreen({
 
   const jumpToLatest = useCallback(() => {
     setAwayFromEnd(false);
-    setReadUpTo(null);
+    setReadItemIds(null);
     list.current?.scrollToEnd({ animated: true }).catch(() => undefined);
   }, []);
 
-  const lastBuiltRef = useRef(lastBuiltId);
-  lastBuiltRef.current = lastBuiltId;
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent;
     const distance =
       contentSize.height + (contentInset?.bottom ?? 0) - layoutMeasurement.height - contentOffset.y;
     const away = distance > FOLLOW_THRESHOLD;
     setAwayFromEnd((current) => (current === away ? current : away));
-    // Back at the end, everything has been seen; leaving it marks where reading stopped.
-    setReadUpTo((current) =>
-      away ? (current ?? lastBuiltRef.current ?? null) : current === null ? current : null,
-    );
+    setReadItemIds((current) => (away ? (current ?? itemIdsRef.current) : null));
   }, []);
 
   const toggle = useCallback((id: string) => {
@@ -328,7 +329,7 @@ export function ChatScreen({
                   if (!canSendRef.current) {
                     overlay.toast({
                       message: "Wait for this chat to connect before sending again.",
-                      tone: "warning",
+                      tone: "neutral",
                     });
                     return;
                   }
