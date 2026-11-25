@@ -91,6 +91,9 @@ function isState(value: unknown): value is DesktopAppState {
   );
 }
 
+/** The launch link and `-PegasusPairingLink` have been tried this launch (see the link effect). */
+let launchLinkUsed = false;
+
 export function PegasusProvider({ children }: { readonly children: ReactNode }) {
   const [pairing, setPairing] = useState<Pairing | null | undefined>(undefined);
   const [status, setStatus] = useState<StreamStatus>({ state: "connecting" });
@@ -112,7 +115,12 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
   // phone directly. A paired phone ignores them: unpair first, so a stray link cannot repoint it.
   const [linkError, setLinkError] = useState<string | null>(null);
   useEffect(() => {
-    if (pairing !== null) return;
+    if (pairing === undefined) return;
+    // Launched already paired: the launch link is spent, so Unpair later does not reuse it.
+    if (pairing !== null) {
+      launchLinkUsed = true;
+      return;
+    }
     const handle = (url: string | null | undefined) => {
       if (!url?.startsWith("pegasus://pair")) return;
       let next: Pairing;
@@ -130,15 +138,18 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
           setLinkError(reason instanceof Error ? reason.message : String(reason)),
         );
     };
-    Linking.getInitialURL()
-      .then(handle)
-      .catch(() => undefined);
-    // `-PegasusPairingLink <link>` at launch (iOS puts launch arguments in user defaults): how a
-    // headless simulator test pairs, since opening a link there needs a tap. Only simctl or a
-    // debugger can pass launch arguments.
-    if (Platform.OS === "ios") {
-      const fromLaunch: unknown = Settings.get("PegasusPairingLink");
-      if (typeof fromLaunch === "string") handle(fromLaunch);
+    // The link that launched the app, and `-PegasusPairingLink <link>` (iOS puts launch arguments
+    // in user defaults: how a headless simulator test pairs). Both once per launch: after Unpair
+    // this effect reruns, and must not pair straight back with the same link.
+    if (!launchLinkUsed) {
+      launchLinkUsed = true;
+      Linking.getInitialURL()
+        .then(handle)
+        .catch(() => undefined);
+      if (Platform.OS === "ios") {
+        const fromLaunch: unknown = Settings.get("PegasusPairingLink");
+        if (typeof fromLaunch === "string") handle(fromLaunch);
+      }
     }
     const subscription = Linking.addEventListener("url", (event) => handle(event.url));
     return () => subscription.remove();
