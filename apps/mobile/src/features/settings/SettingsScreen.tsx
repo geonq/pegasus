@@ -219,7 +219,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <TopBar back scrollY={scrollY} />
+      <TopBar back collapsedTitle="Settings" scrollY={scrollY} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
         onScroll={(event) => {

@@ -60,10 +60,18 @@ export function PairScreen() {
         <Text accessibilityRole="header" style={[text.largeTitle, { color: palette.textStrong }]}>
           Pair with your PC
         </Text>
-        <Text style={[text.callout, { color: palette.textMuted }]}>
-          On your PC, open Pegasus › Settings › Phone and choose Show QR code. Both devices need
-          Tailscale turned on.
-        </Text>
+        <View style={styles.steps}>
+          {STEPS.map((step, index) => (
+            <View accessible key={step} style={styles.step}>
+              <View style={[styles.stepNumber, { backgroundColor: palette.surface }]}>
+                <Text style={[text.footnote, styles.stepDigit, { color: palette.textStrong }]}>
+                  {index + 1}
+                </Text>
+              </View>
+              <Text style={[text.callout, styles.flex, { color: palette.textMuted }]}>{step}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
       <View
@@ -73,16 +81,31 @@ export function PairScreen() {
         ]}
       >
         {permission?.granted ? (
-          <CameraView
-            accessibilityLabel="Camera, point it at the QR code on your PC"
-            style={StyleSheet.absoluteFill}
-            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-            onBarcodeScanned={(result) => {
-              if (handled.current) return;
-              handled.current = true;
-              tryPair(result.data).catch(() => undefined);
-            }}
-          />
+          <>
+            <CameraView
+              accessibilityLabel="Camera, point it at the QR code on your PC"
+              style={StyleSheet.absoluteFill}
+              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+              onBarcodeScanned={(result) => {
+                if (handled.current) return;
+                handled.current = true;
+                tryPair(result.data).catch(() => undefined);
+              }}
+            />
+            {/* Orca's scan reticle (pair-scan.tsx:234): four corners where the code goes. */}
+            <View pointerEvents="none" style={styles.reticle}>
+              {(["tl", "tr", "bl", "br"] as const).map((corner) => (
+                <View
+                  key={corner}
+                  style={[
+                    styles.corner,
+                    corner[0] === "t" ? styles.cornerTop : styles.cornerBottom,
+                    corner[1] === "l" ? styles.cornerLeft : styles.cornerRight,
+                  ]}
+                />
+              ))}
+            </View>
+          </>
         ) : (
           <View style={styles.cameraAsk}>
             <Icon name="qrcode.viewfinder" color={palette.textSoft} size={44} weight="regular" />
@@ -167,8 +190,39 @@ export function PairScreen() {
   );
 }
 
+// Orca's numbered onboarding steps (MobileHomeEmptyState.tsx:14-40), in Pegasus's words.
+const STEPS = [
+  "On your PC, open Pegasus › Settings › Phone and choose Show QR code.",
+  "Point this camera at the code, or paste the link under it.",
+  "Keep Tailscale on for both devices. Your chats show up here.",
+] as const;
+
+const RETICLE = 180;
+const CORNER = 28;
+
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.xl, gap: spacing.md },
+  steps: { gap: spacing.md },
+  step: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  stepNumber: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepDigit: { fontWeight: "600", fontVariant: ["tabular-nums"] },
+  reticle: { width: RETICLE, height: RETICLE },
+  corner: { position: "absolute", width: CORNER, height: CORNER, borderColor: "#ffffff" },
+  cornerTop: { top: 0, borderTopWidth: 3 },
+  cornerBottom: { bottom: 0, borderBottomWidth: 3 },
+  cornerLeft: { left: 0, borderLeftWidth: 3, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 },
+  cornerRight: {
+    right: 0,
+    borderRightWidth: 3,
+    borderTopRightRadius: 6,
+    borderBottomRightRadius: 6,
+  },
   hero: { gap: spacing.md, marginBottom: spacing.sm },
   mark: {
     width: 56,
