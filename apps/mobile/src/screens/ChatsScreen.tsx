@@ -20,7 +20,13 @@ import { ChatListRow, ShowMoreRow, type ChatRowActions } from "../features/home/
 import { ConnectionBanner } from "../features/home/ConnectionBanner";
 import { homeItems, type HomeItem } from "../features/home/home-items";
 import { clockTime, homeSummary, modelName } from "../features/home/home-text";
-import { filterHome, homeCounts, unreadRows, type HomeFilter } from "../features/home/home-view";
+import {
+  filterHome,
+  homeCounts,
+  scopedHomeCounts,
+  unreadRows,
+  type HomeFilter,
+} from "../features/home/home-view";
 import type { RootStackParamList } from "../navigation";
 import { usePegasus } from "../state/PegasusProvider";
 import {
@@ -76,6 +82,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
   const scope = projects.find((project) => project.id === projectId) ?? null;
   const full = useMemo(() => (state ? buildHome(state) : []), [state]);
   const counts = useMemo(() => homeCounts(full), [full]);
+  const chipCounts = useMemo(() => scopedHomeCounts(full, scope?.id), [full, scope?.id]);
   const sections = useMemo(
     () => (state ? filterHome(buildHome(state, query), query ? "all" : filter, scope?.id) : []),
     [state, query, filter, scope?.id],
@@ -223,9 +230,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
       ? palette.statusNeutral
       : palette.danger;
   const title = pairing?.hostName ?? "Pegasus";
-  const unreadInScope = scope
-    ? unreadRows(filterHome(full, "all", scope.id)).length
-    : counts.unread;
+  const unreadInScope = chipCounts.unread;
 
   const header = (
     <View>
@@ -281,7 +286,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             selected={!query && filter === "all"}
           />
           <Chip
-            count={counts.needsYou}
+            count={chipCounts.needsYou}
             disabled={Boolean(query)}
             icon="exclamationmark.circle.fill"
             label="Needs you"
@@ -289,7 +294,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             selected={!query && filter === "needs-you"}
           />
           <Chip
-            count={counts.unread}
+            count={chipCounts.unread}
             disabled={Boolean(query)}
             icon="circle.fill"
             label="Unread"
