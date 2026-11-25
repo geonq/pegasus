@@ -21,6 +21,10 @@ export interface NewChatRuntime {
   readonly defaultThinkingLevel?: string;
 }
 
+export function canOfferNewWorktree(isGitRepo: boolean | undefined): boolean {
+  return isGitRepo === true;
+}
+
 export function startPrompt(text: string): string | undefined {
   const trimmed = text.trim();
   return trimmed || undefined;

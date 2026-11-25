@@ -29,6 +29,8 @@ export interface WorkspaceRecord {
   readonly kind: string;
   /** A worktree's project; the desktop lists its chats under that project. */
   readonly rootWorkspaceId?: string;
+  /** The desktop's cached worktree inventory identifies this folder as a Git checkout. */
+  readonly isGitRepo?: boolean;
   readonly sessions: readonly SessionRecord[];
 }
 

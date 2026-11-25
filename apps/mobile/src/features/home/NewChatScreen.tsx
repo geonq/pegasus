@@ -21,7 +21,13 @@ import {
 } from "../../ui";
 import { photoName } from "../chat/photo-name";
 import { attachmentProblem, IMAGES_MAX_COUNT, type ImageAttachment } from "../chat/wire";
-import { newChatRuntime, startPrompt, thinkingOptions, type NewChatModel } from "./new-chat";
+import {
+  canOfferNewWorktree,
+  newChatRuntime,
+  startPrompt,
+  thinkingOptions,
+  type NewChatModel,
+} from "./new-chat";
 
 const LEVEL_LABELS: Record<string, string> = {
   off: "Off",
@@ -77,6 +83,9 @@ export default function NewChatScreen({
   const shownModel = model ?? runtime.defaultModel;
   const levels = thinkingOptions(shownModel);
   const shownLevel = level ?? runtime.defaultThinkingLevel;
+  const worktreeAvailable = canOfferNewWorktree(project?.isGitRepo);
+  const placeOptions = worktreeAvailable ? PLACES : [PLACES[0]];
+  const shownPlace = worktreeAvailable ? place : "local";
   const promptForStart = startPrompt(prompt);
   const ready = Boolean(project && (promptForStart || images.length > 0)) && !starting;
 
@@ -86,7 +95,7 @@ export default function NewChatScreen({
     setError(null);
     startThread({
       rootWorkspaceId: project.id,
-      environment: place,
+      environment: shownPlace,
       ...(promptForStart ? { prompt: promptForStart } : {}),
       ...(images.length > 0 ? { attachments: images } : {}),
       ...(model ? { provider: model.provider, modelId: model.modelId } : {}),
@@ -339,7 +348,7 @@ export default function NewChatScreen({
 
         <ListGroup
           footer={
-            place === "worktree"
+            shownPlace === "worktree"
               ? "Pegasus makes a new git branch and folder for this chat, so its changes stay apart from your work."
               : "Runs in the project's own folder, next to your other chats."
           }
@@ -356,7 +365,7 @@ export default function NewChatScreen({
             <Icon name="arrow.triangle.branch" color={palette.textMuted} />
             <Text style={[text.body, { color: palette.text }]}>Run in</Text>
             <View style={styles.flex}>
-              <SegmentedControl onChange={setPlace} options={PLACES} value={place} />
+              <SegmentedControl onChange={setPlace} options={placeOptions} value={shownPlace} />
             </View>
           </View>
         </ListGroup>
