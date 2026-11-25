@@ -357,7 +357,6 @@ export function Composer({
                   accessibilityRole="button"
                   disabled={editingQueued}
                   hitSlop={10}
-                  disabled={editingQueued}
                   onPress={() =>
                     setImages((current) => current.filter((entry) => entry.id !== image.id))
                   }
