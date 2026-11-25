@@ -72,7 +72,7 @@ export function FloatingStatus({
         <View style={styles.shrink} />
       )}
       {showJump ? (
-        <Animated.View entering={ENTER} exiting={EXIT}>
+        <Animated.View entering={ENTER} exiting={EXIT} style={styles.keep}>
           <GlassCard padded={false} style={styles.jump}>
             <PressableScale
               accessibilityLabel={unread > 0 ? `Jump to latest, ${unread} new` : "Jump to latest"}
@@ -85,6 +85,7 @@ export function FloatingStatus({
               {unread > 0 ? (
                 <Text
                   maxFontSizeMultiplier={maxFontScale.chrome}
+                  numberOfLines={1}
                   style={[
                     text.footnote,
                     styles.semibold,
@@ -112,6 +113,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   shrink: { flexShrink: 1, flexGrow: 1, alignItems: "flex-start" },
+  // The jump button keeps its label's width; the Working pill gives way instead.
+  keep: { flexShrink: 0 },
   pill: { borderRadius: radius.pill, maxWidth: "100%" },
   pillInner: {
     minHeight: 36,
@@ -123,15 +126,15 @@ const styles = StyleSheet.create({
   flexText: { flexShrink: 1 },
   semibold: { fontWeight: "600" },
   tabular: { fontVariant: ["tabular-nums"] },
+  // With a count the button grows to its label ("7 new"); a fixed width clipped it to "7 nev".
   jumpWide: {
-    width: undefined,
     flexDirection: "row",
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
   },
   jump: { borderRadius: radius.pill },
   jumpInner: {
-    width: hitSize.min,
+    minWidth: hitSize.min,
     height: hitSize.min,
     borderRadius: radius.pill,
     alignItems: "center",
