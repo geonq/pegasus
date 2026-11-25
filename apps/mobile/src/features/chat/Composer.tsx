@@ -23,7 +23,7 @@ import {
 import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../../theme";
 import { messageOf, type ChatActions } from "./actions";
 import { appendQueuedDraft } from "./queued-draft";
-import { isStopRequestedForRun } from "./turns";
+import { canSendComposer, isStopRequestedForRun } from "./turns";
 import { photoName } from "./photo-name";
 import { PhotoCapture } from "./PhotoCapture";
 import {
@@ -108,7 +108,7 @@ export function Composer({
     (entry) => entry.providerId === config.provider && entry.modelId === config.modelId,
   );
   const hasContent = draft.trim().length > 0 || images.length > 0;
-  const canSend = live && !sending && hasContent;
+  const canSend = canSendComposer({ live, sending, editingQueued, hasContent });
 
   const fail = (reason: unknown) => {
     setError(messageOf(reason));
@@ -289,7 +289,7 @@ export function Composer({
           </Text>
           {queued.map((message) => (
             <QueuedRow
-              disabled={!live || editingQueued}
+              disabled={!live || editingQueued || sending}
               key={message.id}
               message={message}
               onEdit={() => {

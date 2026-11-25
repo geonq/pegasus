@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { TranscriptItem } from "../../api/types.ts";
 import {
   buildChatRows,
+  canSendComposer,
   canSendToCurrentChat,
   currentRunKey,
   isLimitFailure,
@@ -32,6 +33,15 @@ test("resending is allowed only when this chat is live and current", () => {
   assert.equal(canSendToCurrentChat(true, false), true);
   assert.equal(canSendToCurrentChat(false, false), false);
   assert.equal(canSendToCurrentChat(true, true), false);
+});
+
+test("Send waits for queued-message removal and another send to settle", () => {
+  const ready = { live: true, sending: false, editingQueued: false, hasContent: true };
+  assert.equal(canSendComposer(ready), true);
+  assert.equal(canSendComposer({ ...ready, editingQueued: true }), false);
+  assert.equal(canSendComposer({ ...ready, sending: true }), false);
+  assert.equal(canSendComposer({ ...ready, hasContent: false }), false);
+  assert.equal(canSendComposer({ ...ready, live: false }), false);
 });
 
 test("Stop is scoped to the chat run, not only the running boolean", () => {
