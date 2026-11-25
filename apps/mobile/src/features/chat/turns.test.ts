@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { TranscriptItem } from "../../api/types.ts";
 import {
   buildChatRows,
+  canSendToCurrentChat,
   isLimitFailure,
   shouldTickStream,
   toolPatch,
@@ -22,6 +23,12 @@ const activity = (id: string, s: number, label: string, tone?: string): Transcri
   ({ kind: "activity", id, label, createdAt: t(s), ...(tone ? { tone } : {}) }) as TranscriptItem;
 
 const none = new Set<string>();
+
+test("resending is allowed only when this chat is live and current", () => {
+  assert.equal(canSendToCurrentChat(true, false), true);
+  assert.equal(canSendToCurrentChat(false, false), false);
+  assert.equal(canSendToCurrentChat(true, true), false);
+});
 
 test("a finished turn folds its work behind one bar and keeps the final reply", () => {
   const rows = buildChatRows(
