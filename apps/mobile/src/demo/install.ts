@@ -50,10 +50,20 @@ function installDemo() {
   let announced = false;
   let defaults = { provider: "anthropic", modelId: "claude-opus-5-5", thinkingLevel: "high" };
   const reviewed = new Set<string>(["f2"]);
-  // Chats started from the phone, with their first message.
+  // Chats started from the phone, and every chat the phone has written to since launch.
   const newChats = new Map<string, SelectedTranscript>();
   const transcriptOf = (workspaceId: string, sessionId: string) =>
     newChats.get(sessionId) ?? demoTranscript(now, workspaceId, sessionId, busy);
+  // What the PC holds for a running chat: queued messages, and dialogs answered from the phone.
+  let queued: {
+    id: string;
+    mode: "followUp";
+    text: string;
+    attachments?: object[];
+    createdAt: string;
+  }[] = [];
+  const answered = new Set<string>();
+  let ids = 0;
   const streams = new Set<Listener>();
   const [offFrom, offTo] = String(Settings.get("PegasusDemoOffline") ?? "")
     .split(",")
@@ -74,7 +84,18 @@ function installDemo() {
   const state = () => {
     const base = demoState(now, workspaces, revision, selected, busy);
     const runtimes = { pegasus: runtime(), seher: runtime(), uni: runtime() };
-    return { ...base, runtimeByWorkspace: runtimes } as typeof base;
+    const dialogs = Object.fromEntries(
+      Object.entries(base.sessionExtensionUiBySession ?? {}).map(([key, ui]) => [
+        key,
+        { ...ui, pendingDialogs: ui.pendingDialogs.filter((d) => !answered.has(d.requestId)) },
+      ]),
+    );
+    return {
+      ...base,
+      runtimeByWorkspace: runtimes,
+      queuedComposerMessages: queued,
+      sessionExtensionUiBySession: dialogs,
+    } as typeof base;
   };
   const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
   const publish = () => {
@@ -94,6 +115,63 @@ function installDemo() {
     );
     publish();
     return state();
+  };
+
+  const sessionOf = (target: { workspaceId: string; sessionId: string }) =>
+    workspaces
+      .find((workspace) => workspace.id === target.workspaceId)
+      ?.sessions.find((session) => session.id === target.sessionId);
+  const announce = (target: { workspaceId: string; sessionId: string }) => {
+    if (target.sessionId !== selected.sessionId) return;
+    for (const send of streams) {
+      send(
+        frame({
+          type: "selectedTranscriptChanged",
+          transcript: transcriptOf(target.workspaceId, target.sessionId),
+        }),
+      );
+    }
+  };
+  const appendItem = (target: { workspaceId: string; sessionId: string }, item: object) => {
+    const current = transcriptOf(target.workspaceId, target.sessionId);
+    newChats.set(target.sessionId, {
+      ...current,
+      transcript: [...current.transcript, item as TranscriptItem],
+    });
+    publish();
+    announce(target);
+  };
+  const finishRun = (
+    target: { workspaceId: string; sessionId: string },
+    how: "done" | "interrupted",
+  ) => {
+    if (sessionOf(target)?.status !== "running") return;
+    if (how === "done") {
+      appendItem(target, {
+        kind: "message",
+        id: `a-${++ids}`,
+        role: "assistant",
+        text: "Done. The change is in, and the tests pass.",
+        createdAt: new Date().toISOString(),
+      });
+    } else {
+      appendItem(target, {
+        kind: "activity",
+        id: `s-${++ids}`,
+        label: "Stopped",
+        createdAt: new Date().toISOString(),
+      });
+    }
+    editSession(target, { status: "idle", runningSince: undefined, currentStep: "" });
+    announce(target);
+  };
+  const startRun = (target: { workspaceId: string; sessionId: string }) => {
+    editSession(target, {
+      status: "running",
+      runningSince: new Date().toISOString(),
+      currentStep: "Reading the project",
+    });
+    setTimeout(() => finishRun(target, "done"), 2500);
   };
 
   const invoke = (method: string, args: readonly unknown[]): unknown => {
@@ -123,6 +201,65 @@ function installDemo() {
           );
         }
         return null;
+      case "sendText": {
+        // Like the PC: a follow-up during a run waits in the queue; a steer or an idle chat's message
+        // goes into the transcript, and an idle chat starts a run that answers after 2.5 s.
+        const text = String(args[0] ?? "");
+        const options = (args[1] ?? {}) as { deliverAs?: string; attachments?: object[] };
+        const at = new Date().toISOString();
+        const chat = sessionOf(selected);
+        if (chat?.status === "running" && options.deliverAs !== "steer") {
+          queued = [
+            ...queued,
+            {
+              id: `q-${++ids}`,
+              mode: "followUp",
+              text,
+              ...(options.attachments ? { attachments: options.attachments } : {}),
+              createdAt: at,
+            },
+          ];
+          publish();
+          return null;
+        }
+        appendItem(selected, {
+          kind: "message",
+          id: `u-${++ids}`,
+          role: "user",
+          text,
+          ...(options.attachments ? { attachments: options.attachments } : {}),
+          createdAt: at,
+        });
+        if (chat?.status !== "running") startRun(selected);
+        return null;
+      }
+      case "cancelCurrentRun":
+        // The PC confirms a stop a moment later.
+        setTimeout(() => finishRun(target, "interrupted"), 1200);
+        return null;
+      case "removeQueuedComposerMessage":
+        queued = queued.filter((message) => message.id !== args[0]);
+        publish();
+        return null;
+      case "steerQueuedComposerMessage": {
+        const message = queued.find((entry) => entry.id === args[0]);
+        queued = queued.filter((entry) => entry.id !== args[0]);
+        if (message) {
+          appendItem(selected, {
+            kind: "message",
+            id: `u-${++ids}`,
+            role: "user",
+            text: message.text,
+            createdAt: new Date().toISOString(),
+          });
+        } else publish();
+        return null;
+      }
+      case "respondToHostUiRequest": {
+        answered.add((args[2] as { requestId: string }).requestId);
+        publish();
+        return null;
+      }
       case "getSelectedTranscript":
         return transcriptOf(selected.workspaceId, selected.sessionId);
       case "setSessionPinned":
