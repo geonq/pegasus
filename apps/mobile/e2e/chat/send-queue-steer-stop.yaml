@@ -1,15 +1,44 @@
 appId: dev.geonq.pegasus
 ---
-# The demo's main chat is running: typing offers Queue and Steer; an empty field offers Stop.
+# The demo's main chat is running: typing offers Queue and Steer; Edit pulls a queued message back
+# into the field; an empty field offers Stop, which holds at Stopping until the PC confirms.
 - runFlow: _launch.yaml
-- tapOn: "Message"
+- tapOn:
+    text: "Message.*"
 - inputText: "Also check the dark theme"
 - tapOn: "Queue"
-- assertVisible: "1 message queued"
+- assertVisible: ".*1 .*queued.*"
+- takeScreenshot: queued
+# Edit takes the message out of the queue and back into the field (the field's text is not in its
+# label, so: the placeholder is gone and the send button reads Steer).
 - tapOn: "Edit"
-- assertVisible: "Also check the dark theme"
+- assertNotVisible: ".*1 .*queued.*"
+- assertVisible: "Message"
 - tapOn: "Steer"
+- assertVisible: "Also check the dark theme"
+- takeScreenshot: steered
 - hideKeyboard
-- tapOn: "Stop"
-- assertVisible: "Stopping…"
+# Stop: the button holds at Stopping until the PC confirms (1.2 s in the demo), then the turn bar
+# says Stopped after.
+- tapOn:
+    text: "Stop"
+    waitToSettleTimeoutMs: 200
+- extendedWaitUntil:
+    visible: "Stopped after .*"
+    timeout: 8000
 - takeScreenshot: stop
+
+# A new run after the stop: Send (not Steer), then its reply; Stop is not stuck at Stopping from
+# the last run.
+- tapOn:
+    text: "Message.*"
+- inputText: "Now the light theme"
+- tapOn:
+    text: "Send"
+    waitToSettleTimeoutMs: 200
+- assertNotVisible: "Stopping"
+- extendedWaitUntil:
+    visible: "Worked for \\d+s"
+    timeout: 10000
+- assertVisible: "Copy reply"
+- takeScreenshot: new-run

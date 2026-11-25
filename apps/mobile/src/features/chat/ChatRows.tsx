@@ -106,7 +106,7 @@ export function TurnBar({
   return (
     <PressableScale
       accessibilityHint={row.expanded ? "Folds the turn's work" : "Shows the turn's work"}
-      accessibilityLabel={`${label}, ${row.folded} steps`}
+      accessibilityLabel={`${label}, ${row.folded} ${row.folded === 1 ? "step" : "steps"}`}
       accessibilityRole="button"
       accessibilityState={{ expanded: row.expanded }}
       hitSlop={{ top: 6, bottom: 6 }}
