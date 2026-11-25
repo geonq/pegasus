@@ -291,9 +291,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
-  barRule: { flex: 1, minWidth: spacing.md },
+  barRule: { flex: 1, minWidth: spacing.md, justifyContent: "center" },
   barLabel: { flexDirection: "row", alignItems: "center", gap: spacing.sm2, flexShrink: 1 },
-  rule: { height: StyleSheet.hairlineWidth, flex: 1 },
+  // No flex here: in the column-direction barRule it would fill the bar's height.
+  rule: { height: StyleSheet.hairlineWidth },
   live: {
     minHeight: hitSize.compact,
     flexDirection: "row",
