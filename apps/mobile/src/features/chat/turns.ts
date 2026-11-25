@@ -10,6 +10,15 @@ export function canSendToCurrentChat(live: boolean, stale: boolean): boolean {
   return live && !stale;
 }
 
+export function canSendComposer(input: {
+  readonly live: boolean;
+  readonly sending: boolean;
+  readonly editingQueued: boolean;
+  readonly hasContent: boolean;
+}): boolean {
+  return input.live && !input.sending && !input.editingQueued && input.hasContent;
+}
+
 export function latestUserPromptId(items: readonly TranscriptItem[] | null): string | undefined {
   if (!items) return undefined;
   for (let index = items.length - 1; index >= 0; index -= 1) {
