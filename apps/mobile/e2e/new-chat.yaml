@@ -4,7 +4,8 @@ appId: dev.geonq.pegasus
 ---
 - runFlow: launch.yaml
 - tapOn: "New chat"
-- assertVisible: "What should Pegasus do?"
+- assertVisible:
+    text: "First message.*"
 - hideKeyboard
 - tapOn: "Project, .*"
 - tapOn: "seher"
@@ -19,11 +20,15 @@ appId: dev.geonq.pegasus
     visible: "Photos"
     timeout: 8000
 - tapOn:
-    point: 17%, 30%
-- tapOn: "Add"
-- assertVisible: "1 of 4"
+    id: "PXGGridLayout-Info"
+    index: 0
+# The picker's confirm button: id Add, label Done.
+- tapOn:
+    id: "Add"
+- assertVisible: "Remove .*\\.jpg"
 - takeScreenshot: e2e-newchat-filled
-- tapOn: "First message"
+- tapOn:
+    text: "First message.*"
 - inputText: "Retry the bank sync with a longer timeout"
 - tapOn: "Start chat"
 - extendedWaitUntil:

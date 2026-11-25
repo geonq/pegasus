@@ -151,7 +151,7 @@ function installDemo() {
           provider?: string;
           modelId?: string;
           thinkingLevel?: string;
-          attachments?: readonly { name: string }[];
+          attachments?: readonly object[];
         };
         const id = `new-${revision}`;
         const text = input.prompt || "Photo";
@@ -191,11 +191,9 @@ function installDemo() {
               kind: "message",
               id: `${id}-1`,
               role: "user",
-              text:
-                text +
-                (input.attachments?.length
-                  ? `\n\n${input.attachments.map((file) => `[${file.name}]`).join(" ")}`
-                  : ""),
+              // Like the PC: the photos stay on the message, so the chat shows them.
+              text: input.prompt ?? "",
+              ...(input.attachments?.length ? { attachments: input.attachments } : {}),
               createdAt: at,
             } as TranscriptItem,
           ],
