@@ -25,6 +25,7 @@ import {
  * `-PegasusDemoAgents 1` gives the main chat 16 subagents and an hour of history.
  * `-PegasusDemoOffline <from>,<to>` drops the stand-in PC between those seconds after launch (the
  * stream breaks and every call fails), so an end-to-end run sees offline and reconnecting.
+ * `-PegasusDemoStream <s>` adds a line to the running chat every <s> seconds.
  */
 export const DEMO_ENABLED = process.env.EXPO_PUBLIC_PEGASUS_DEMO === "1";
 
@@ -173,6 +174,25 @@ function installDemo() {
     });
     setTimeout(() => finishRun(target, "done"), 2500);
   };
+
+  // `-PegasusDemoStream <s>`: the running chat says one more thing every <s> seconds (a reply
+  // streaming in), so the jump button's "N new" and the New divider can be tried.
+  const streamEvery = Number(Settings.get("PegasusDemoStream") ?? 0);
+  if (streamEvery > 0) {
+    let line = 0;
+    setInterval(() => {
+      const target = { workspaceId: "pegasus", sessionId: "phone-design" };
+      if (sessionOf(target)?.status !== "running") return;
+      line += 1;
+      appendItem(target, {
+        kind: "message",
+        id: `stream-${line}`,
+        role: "assistant",
+        text: `Progress note ${line}: another part of the overlay is done.`,
+        createdAt: new Date().toISOString(),
+      });
+    }, streamEvery * 1000);
+  }
 
   const invoke = (method: string, args: readonly unknown[]): unknown => {
     const target = args[0] as { workspaceId: string; sessionId: string };

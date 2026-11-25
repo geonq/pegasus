@@ -56,6 +56,8 @@ export const TranscriptRow = memo(function TranscriptRow({
       const streaming = isLast && sessionRunning;
       return (
         <PressableScale
+          // The markdown is a native view VoiceOver cannot read through the pressable: say the text.
+          accessibilityLabel={item.text.replace(/[`*_~#>]+/gu, "")}
           accessibilityHint="Long-press for copy and more"
           delayLongPress={350}
           onLongPress={() => actions.onLongPress(item)}
