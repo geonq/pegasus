@@ -40,6 +40,7 @@ import {
   type UsageReport,
 } from "./settings-api";
 import { AccountCard } from "./UsageParts";
+import { updateStatusLabel } from "./update-status";
 
 function message(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
@@ -193,8 +194,16 @@ export default function SettingsScreen() {
 
   const signedInSlots = slots?.filter((slot) => slot.signedIn) ?? [];
   const appVersion = Constants.expoConfig?.version ?? "unknown";
-  const { isUpdatePending, isChecking, isDownloading, lastCheckForUpdateTimeSinceRestart } =
-    Updates.useUpdates();
+  const {
+    isUpdatePending,
+    isUpdateAvailable,
+    isChecking,
+    isDownloading,
+    checkError: updateCheckError,
+    downloadError,
+    downloadedUpdate,
+    lastCheckForUpdateTimeSinceRestart,
+  } = Updates.useUpdates();
   const [checkError, setCheckError] = useState<string | null>(null);
   const updatesOn = Updates.isEnabled && !__DEV__;
   const checkNow = () => {
@@ -203,19 +212,17 @@ export default function SettingsScreen() {
       .then((result) => (result.isAvailable ? Updates.fetchUpdateAsync() : undefined))
       .catch((reason: unknown) => setCheckError(message(reason)));
   };
-  const updateDetail = !updatesOn
-    ? "Off in this build"
-    : isUpdatePending
-      ? "Ready"
-      : isChecking
-        ? "Checking…"
-        : isDownloading
-          ? "Downloading…"
-          : checkError
-            ? "Could not check"
-            : lastCheckForUpdateTimeSinceRestart
-              ? "Up to date"
-              : "Not checked yet";
+  const updateDetail = updateStatusLabel({
+    enabled: updatesOn,
+    pending: isUpdatePending,
+    downloaded: Boolean(downloadedUpdate),
+    checking: isChecking,
+    downloading: isDownloading,
+    downloadError: Boolean(downloadError),
+    checkError: Boolean(updateCheckError || checkError),
+    available: isUpdateAvailable,
+    checked: Boolean(lastCheckForUpdateTimeSinceRestart),
+  });
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
@@ -354,6 +361,8 @@ export default function SettingsScreen() {
           title="This iPhone"
           footer={
             checkError ??
+            downloadError?.message ??
+            updateCheckError?.message ??
             "Updates come from your PC over Tailscale and start the next time the app opens."
           }
         >
