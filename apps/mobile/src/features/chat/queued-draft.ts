@@ -21,6 +21,10 @@ export function appendQueuedDraft(
     queuedImages.push(attachment);
   }
 
-  const text = !draft ? queued.text : !queued.text ? draft : `${draft}${draft.endsWith("\n") ? "" : "\n"}${queued.text}`;
+  const text = !draft
+    ? queued.text
+    : !queued.text
+      ? draft
+      : `${draft}${draft.endsWith("\n") ? "" : "\n"}${queued.text}`;
   return { ok: true, text, images: [...images, ...queuedImages] };
 }

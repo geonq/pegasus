@@ -26,10 +26,12 @@ export function startPrompt(text: string): string | undefined {
   return trimmed || undefined;
 }
 
-export function startThreadFailure(state: {
-  readonly selectedSessionId?: string;
-  readonly lastError?: string;
-} | null): string | undefined {
+export function startThreadFailure(
+  state: {
+    readonly selectedSessionId?: string;
+    readonly lastError?: string;
+  } | null,
+): string | undefined {
   if (state?.lastError) return state.lastError;
   return state?.selectedSessionId ? undefined : "The PC started the chat but did not open it.";
 }

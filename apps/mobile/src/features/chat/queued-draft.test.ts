@@ -54,7 +54,13 @@ test("queued edit leaves over-limit or PC-file messages in the queue", () => {
       "draft",
       [],
       queued("queued", [
-        { id: "file", kind: "file", name: "notes.txt", mimeType: "text/plain", fsPath: "C:/notes.txt" },
+        {
+          id: "file",
+          kind: "file",
+          name: "notes.txt",
+          mimeType: "text/plain",
+          fsPath: "C:/notes.txt",
+        },
       ]),
     ),
     { ok: false, error: "Files from the PC can't be edited on this phone." },
