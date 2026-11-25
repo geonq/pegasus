@@ -6,6 +6,10 @@ import { formatDuration, groupTranscript, type WorkLogRow } from "../../api/work
 
 export type TurnVerdict = "working" | "worked" | "stopped" | "failed";
 
+export function canSendToCurrentChat(live: boolean, stale: boolean): boolean {
+  return live && !stale;
+}
+
 export type ChatRow =
   | WorkLogRow
   | {

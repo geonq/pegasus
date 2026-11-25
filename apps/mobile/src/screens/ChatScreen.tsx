@@ -28,6 +28,7 @@ import { LimitCard } from "../features/chat/LimitCard";
 import { MessageActionsSheet, type MessageAction } from "../features/chat/MessageActionsSheet";
 import {
   buildChatRows,
+  canSendToCurrentChat,
   isLimitFailure,
   shouldTickStream,
   type ChatRow,
@@ -143,6 +144,9 @@ export function ChatScreen({
     sessionId,
   );
   const stale = shown.stale;
+  const canSend = canSendToCurrentChat(live, stale);
+  const canSendRef = useRef(canSend);
+  canSendRef.current = canSend;
   const items = useMemo(
     () => (shown.transcript ? shown.transcript.transcript.filter(isShown) : null),
     [shown.transcript],
@@ -316,6 +320,13 @@ export function ChatScreen({
                 icon: "arrow.clockwise",
                 onPress: () => {
                   close();
+                  if (!canSendRef.current) {
+                    overlay.toast({
+                      message: "Wait for this chat to connect before sending again.",
+                      tone: "warning",
+                    });
+                    return;
+                  }
                   actions
                     .send(message.text, "followUp", [], newSendId())
                     .then(() => list.current?.scrollToEnd({ animated: true }))
@@ -454,8 +465,6 @@ export function ChatScreen({
   const sessionGone = Boolean(state) && !session;
   const since = running && session?.runningSince ? Date.parse(session.runningSince) : NaN;
   // Until the PC has this chat selected, a send would land in whichever chat it had open.
-  const canSend = live && !stale;
-
   let body: ReactNode;
   if (sessionGone) {
     body = (
