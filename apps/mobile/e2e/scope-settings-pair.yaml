@@ -1,0 +1,86 @@
+# Filter chips follow the project scope; Settings shows the update row; back swipes on Settings,
+# Review and a chat; the pairing screen in dark; the photo viewer opens and closes.
+appId: dev.geonq.pegasus
+---
+- runFlow: launch.yaml
+
+# Scope to pegasus: the chips count only pegasus chats (the header still counts the whole PC).
+- assertVisible: "Needs you, 2"
+- assertVisible: "Unread, 3"
+- tapOn: "Project: all projects"
+- tapOn: "pegasus"
+- assertVisible: "Needs you, 1"
+- assertVisible: "Unread, 3"
+- assertVisible: "Studio PC, connected, 2 need you.*"
+- tapOn: "Unread.*"
+- assertVisible:
+    text: "Local CI on the Mac.*"
+- assertNotVisible:
+    text: "Bank sync retries.*"
+- takeScreenshot: scope-unread
+- tapOn: "All"
+- tapOn: "Project: pegasus"
+- tapOn: "All projects"
+
+# Settings: the update row, and back by edge swipe.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Check for update.*"
+    direction: DOWN
+- assertVisible: "Pegasus for iPhone.*"
+- takeScreenshot: settings-update-row
+- swipe:
+    start: 1%, 50%
+    end: 80%, 50%
+    duration: 300
+- assertVisible: "Studio PC"
+
+# A chat: back by edge swipe.
+- tapOn:
+    text: "Draft 1.1.3 release notes.*"
+- assertVisible: "Message.*"
+- takeScreenshot: chat-plain
+- swipe:
+    start: 1%, 50%
+    end: 80%, 50%
+    duration: 300
+- assertVisible: "Studio PC"
+
+# The photo viewer: a new chat with a photo, tap the photo, close it.
+- tapOn: "New chat"
+- tapOn: "Where"
+- tapOn: "Add photos"
+- extendedWaitUntil:
+    visible: "Photos"
+    timeout: 8000
+- tapOn:
+    id: "PXGGridLayout-Info"
+    index: 0
+- tapOn:
+    id: "Add"
+- tapOn:
+    text: "First message.*"
+- inputText: "What is in this picture?"
+- tapOn: "Start chat"
+- extendedWaitUntil:
+    visible: "Message.*"
+    timeout: 10000
+- tapOn: ".*\\.jpg"
+- assertVisible: "Close photo"
+- takeScreenshot: photo-viewer
+- tapOn: "Close photo"
+- assertNotVisible: "Close photo"
+- swipe:
+    start: 1%, 50%
+    end: 80%, 50%
+    duration: 300
+
+# Pairing: unpair shows the pairing screen.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Unpair this phone"
+    direction: DOWN
+- tapOn: "Unpair this phone"
+- tapOn: "Unpair"
+- assertVisible: "Pair with your PC"
+- takeScreenshot: pairing

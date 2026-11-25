@@ -1,0 +1,18 @@
+# Largest Dynamic Type (set with simctl before the run): home, a chat with the composer, new chat.
+appId: dev.geonq.pegasus
+---
+- runFlow: launch.yaml
+- takeScreenshot: xxxl-home
+- scrollUntilVisible:
+    element: "Phone app in Pegasus style.*"
+    direction: DOWN
+    visibilityPercentage: 50
+- takeScreenshot: xxxl-home-rows
+- tapOn:
+    text: "Phone app in Pegasus style.*"
+- assertVisible: "Message.*"
+- takeScreenshot: xxxl-chat
+- tapOn: "Back"
+- tapOn: "New chat"
+- tapOn: "Where"
+- takeScreenshot: xxxl-newchat
