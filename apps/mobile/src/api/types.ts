@@ -72,11 +72,29 @@ export interface SessionExtensionUiState {
   readonly pendingDialogs: readonly PendingDialog[];
 }
 
+export type QueuedComposerAttachment =
+  | {
+      readonly id: string;
+      readonly kind: "image";
+      readonly name: string;
+      readonly mimeType: string;
+      readonly data: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "file";
+      readonly name: string;
+      readonly mimeType: string;
+      readonly fsPath: string;
+      readonly sizeBytes?: number;
+    };
+
 /** A message sent while a run is live and held by the PC until the run reaches it. */
 export interface QueuedComposerMessage {
   readonly id: string;
   readonly mode: "steer" | "followUp";
   readonly text: string;
+  readonly attachments?: readonly QueuedComposerAttachment[];
   readonly createdAt: string;
 }
 

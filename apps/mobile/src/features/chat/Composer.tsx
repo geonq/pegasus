@@ -22,6 +22,7 @@ import {
 } from "../../ui";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../../theme";
 import { messageOf, type ChatActions } from "./actions";
+import { appendQueuedDraft } from "./queued-draft";
 import { photoName } from "./photo-name";
 import { PhotoCapture } from "./PhotoCapture";
 import {
@@ -89,6 +90,11 @@ export function Composer({
     // Only a new nonce refills the field; the text itself is read once.
   }, [fillNonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [images, setImages] = useState<readonly ImageAttachment[]>([]);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  const [editingQueued, setEditingQueued] = useState(false);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -280,18 +286,28 @@ export function Composer({
           </Text>
           {queued.map((message) => (
             <QueuedRow
-              disabled={!live}
+              disabled={!live || editingQueued}
               key={message.id}
               message={message}
               onEdit={() => {
-                // The PC edits queued messages only on its own screen: take it back into the
-                // field and out of the queue, so sending it again replaces it (Orca's fallback).
+                if (editingQueued) return;
+                const restored = appendQueuedDraft(draftRef.current, imagesRef.current, message);
+                if (!restored.ok) {
+                  setError(restored.error);
+                  return;
+                }
+                setEditingQueued(true);
+                setCamera(false);
                 onRemoveQueued(message.id)
                   .then(() => {
-                    setDraft(message.text);
+                    draftRef.current = restored.text;
+                    setDraft(restored.text);
+                    imagesRef.current = restored.images;
+                    setImages(restored.images);
                     input.current?.focus();
                   })
-                  .catch(fail);
+                  .catch(fail)
+                  .finally(() => setEditingQueued(false));
               }}
               onRemove={() => {
                 onRemoveQueued(message.id).catch(fail);
@@ -336,7 +352,9 @@ export function Composer({
                 <PressableScale
                   accessibilityLabel={`Remove ${image.name}`}
                   accessibilityRole="button"
+                  disabled={editingQueued}
                   hitSlop={10}
+                  disabled={editingQueued}
                   onPress={() =>
                     setImages((current) => current.filter((entry) => entry.id !== image.id))
                   }
@@ -352,7 +370,7 @@ export function Composer({
         <TextInput
           ref={input}
           accessibilityLabel="Message"
-          editable={!sending}
+          editable={!sending && !editingQueued}
           multiline
           onChangeText={setDraft}
           placeholder={placeholder}
@@ -364,7 +382,7 @@ export function Composer({
         <View style={styles.toolbar}>
           <MenuPill
             accessibilityLabel="Attach a photo"
-            disabled={!live || sending}
+            disabled={!live || sending || editingQueued}
             icon="plus"
             round
             sections={photoMenu}
