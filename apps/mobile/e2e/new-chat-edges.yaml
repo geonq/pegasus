@@ -1,0 +1,52 @@
+# New chat edge cases: a project that is not a git repo has no "New worktree"; a worktree start the
+# PC refuses keeps the draft and shows the PC's error; a chat started with only a photo opens.
+appId: dev.geonq.pegasus
+---
+- runFlow: launch.yaml
+- tapOn: "New chat"
+- assertVisible:
+    text: "First message.*"
+- tapOn: "Where"
+
+# uni-notes is not a git repo: no Run in choice.
+- tapOn: "Project, .*"
+- tapOn: "uni-notes"
+- assertVisible: "Project, uni-notes"
+- assertNotVisible: "New worktree"
+- takeScreenshot: newchat-non-git
+
+# seher is a git repo: a worktree start the PC refuses leaves the draft and shows why.
+- tapOn: "Project, .*"
+- tapOn: "seher"
+- tapOn: "New worktree"
+- tapOn:
+    text: "First message.*"
+- inputText: "Please fail worktree creation"
+- tapOn: "Where"
+- tapOn: "Start chat"
+- assertVisible: ".*already checked out.*"
+- assertVisible:
+    text: "First message.*"
+- assertVisible: "Start chat"
+- takeScreenshot: newchat-failed-worktree
+- tapOn: "Cancel"
+
+# A photo and no text: Start works, and the chat opens with the photo.
+- tapOn: "New chat"
+- tapOn: "Where"
+- tapOn: "Add photos"
+- extendedWaitUntil:
+    visible: "Photos"
+    timeout: 8000
+- tapOn:
+    id: "PXGGridLayout-Info"
+    index: 1
+- tapOn:
+    id: "Add"
+- assertVisible: "Remove .*\\.jpg"
+- tapOn: "Start chat"
+- extendedWaitUntil:
+    visible: "Message.*"
+    timeout: 10000
+- assertVisible: ".*\\.jpg|Attached photo"
+- takeScreenshot: newchat-photo-only

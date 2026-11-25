@@ -40,5 +40,5 @@ appId: dev.geonq.pegasus
 - extendedWaitUntil:
     visible: "Worked for \\d+s"
     timeout: 10000
-- assertVisible: "Copy reply"
+- assertVisible: "Done. The change is in, and the tests pass."
 - takeScreenshot: new-run

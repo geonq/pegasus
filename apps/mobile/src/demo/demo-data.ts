@@ -42,6 +42,7 @@ export function demoWorkspaces(now: number, busy = false): WorkspaceRecord[] {
       name: "pegasus",
       path: "D:/Pi/pi-gui",
       kind: "primary",
+      isGitRepo: true,
       sessions: [
         session(now, "phone-design", 1, {
           title: "Phone app in Pegasus style",
@@ -117,6 +118,7 @@ export function demoWorkspaces(now: number, busy = false): WorkspaceRecord[] {
       name: "seher",
       path: "D:/Pi/projects/Seher",
       kind: "primary",
+      isGitRepo: true,
       sessions: [
         session(now, "finance-sync", 12, {
           title: "Bank sync retries",

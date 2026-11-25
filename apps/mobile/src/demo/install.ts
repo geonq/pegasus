@@ -310,6 +310,15 @@ function installDemo() {
           thinkingLevel?: string;
           attachments?: readonly object[];
         };
+        // A worktree start whose first message mentions "fail worktree" fails the way the PC does:
+        // it answers with the old selection and lastError, so the phone keeps the draft.
+        const environment = (args[0] as { environment?: string }).environment;
+        if (environment === "worktree" && /fail worktree/iu.test(input.prompt ?? "")) {
+          return {
+            ...state(),
+            lastError: "git worktree add failed: 'main' is already checked out",
+          };
+        }
         const id = `new-${revision}`;
         const text = input.prompt || "Photo";
         const at = new Date().toISOString();
