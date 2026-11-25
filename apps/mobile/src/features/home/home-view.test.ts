@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { buildHome } from "../../api/chats.ts";
 import type { SessionRecord, WorkspaceRecord } from "../../api/types.ts";
 import { homeItems, PROJECT_FOLD } from "./home-items.ts";
-import { filterHome, homeCounts, unreadRows } from "./home-view.ts";
+import { filterHome, homeCounts, scopedHomeCounts, unreadRows } from "./home-view.ts";
 
 const s = (id: string, extra: Partial<SessionRecord> = {}): SessionRecord => ({
   id,
@@ -76,6 +76,11 @@ test("counts come from unique rows, and a subagent never counts as its own chat"
       .sort(),
     ["a-fail", "a-news", "b-news"],
   );
+});
+
+test("chip counts follow project scope while global counts remain global", () => {
+  assert.deepEqual(scopedHomeCounts(home, "a"), { needsYou: 1, working: 1, unread: 2 });
+  assert.deepEqual(scopedHomeCounts(home), { needsYou: 1, working: 1, unread: 3 });
 });
 
 test("the Needs you and Unread filters are one flat section each; empty filters leave nothing", () => {

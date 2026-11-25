@@ -86,3 +86,10 @@ export function filterHome(
       : { key: "unread", title: "Unread", rows },
   ];
 }
+
+export function scopedHomeCounts(
+  sections: readonly HomeSection[],
+  projectId?: string | null,
+): HomeCounts {
+  return homeCounts(projectId ? filterHome(sections, "all", projectId) : sections);
+}
