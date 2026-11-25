@@ -18,6 +18,7 @@ import {
 } from "./remote-desktop-protocol";
 import {
   assertRemoteJsonSize,
+  assertRemoteSendTarget,
   filterRemoteState,
   projectRemoteResult,
   validateRemoteDesktopInvocation,
@@ -291,11 +292,14 @@ export class RemoteDesktopBroker {
       if (!this.workspaceIds.has(sessionRef.workspaceId) || !sessionRef.sessionId) {
         throw new Error("Select an authorized thread before sending a message.");
       }
+      const [text, sendOptions] = invocation.args;
+      assertRemoteSendTarget(sendOptions?.sessionId, sessionRef.sessionId);
       await this.options.sendText({
         clientId: this.options.clientId,
         sessionRef,
-        text: invocation.args[0],
-        ...invocation.args[1],
+        text,
+        ...(sendOptions?.deliverAs ? { deliverAs: sendOptions.deliverAs } : {}),
+        ...(sendOptions?.attachments ? { attachments: sendOptions.attachments } : {}),
       });
       return { accepted: true };
     }
