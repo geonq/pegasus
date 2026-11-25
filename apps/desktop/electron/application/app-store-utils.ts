@@ -44,6 +44,12 @@ export function buildWorkspaceRecords(
 
   return workspaces.map((workspace) => {
     const rootWorkspaceId = workspaceRoots.get(workspace.workspaceId);
+    const isGitRepo = worktrees.some(
+      (worktree) =>
+        worktree.workspaceId === workspace.workspaceId &&
+        worktree.path === workspace.path &&
+        worktree.kind === "primary",
+    );
 
     return {
       id: workspace.workspaceId,
@@ -51,6 +57,7 @@ export function buildWorkspaceRecords(
       path: workspace.path,
       lastOpenedAt: workspace.lastOpenedAt,
       kind: rootWorkspaceId ? "worktree" : "primary",
+      isGitRepo,
       ...(rootWorkspaceId
         ? {
             rootWorkspaceId,

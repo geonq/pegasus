@@ -313,6 +313,8 @@ export interface WorkspaceRecord {
   readonly kind: WorkspaceKind;
   readonly rootWorkspaceId?: string;
   readonly branchName?: string;
+  /** Whether the cached worktree inventory recognizes this folder as a Git checkout. */
+  readonly isGitRepo?: boolean;
   readonly sessions: readonly SessionRecord[];
 }
 
