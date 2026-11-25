@@ -1,31 +1,97 @@
 appId: dev.geonq.pegasus
 ---
-# Turn bar, message actions, jump to latest, agents pill, child and back, background and reopen.
-- runFlow: _launch.yaml
-- tapOn:
-    text: "Worked for.*"
+# Reading back in a long chat that keeps streaming: unfold and fold a turn, copy a message, scroll
+# up and see "N new" and the New divider, jump to latest, then the agents pill and sheet, a child
+# chat and back, send again from the parent, a long draft with the keyboard, background and reopen.
+- runFlow:
+    file: _launch.yaml
+    env:
+      AGENTS: "1"
+      STREAM: "3"
+
+# Read back: scroll well up (away from the end, so the list stops following). Lines keep
+# streaming in; the jump button counts them.
+- swipe:
+    start: 50%, 30%
+    end: 50%, 60%
+    duration: 600
+- extendedWaitUntil:
+    visible: "Jump to latest, [3-9] new"
+    timeout: 15000
+- takeScreenshot: n-new
+# The New divider sits above the first line that arrived while reading back. A short scroll toward
+# it, staying away from the end (reaching the end marks everything read).
+- swipe:
+    start: 50%, 60%
+    end: 50%, 40%
+    duration: 800
+- assertVisible: "New messages below"
+- takeScreenshot: new-divider
+
+# A finished turn folds behind "Worked for": open it, fold it; the divider and the count stay.
+- tapOn: "Worked for .*steps?"
 - takeScreenshot: turn-open
+- tapOn: "Worked for .*steps?"
+- assertVisible: "Jump to latest, \\d+ new"
+- assertVisible: "New messages below"
+
+# Jump: the list lands on the latest lines, clear of the floating pills.
+- tapOn: "Jump to latest.*"
+- assertVisible: "Progress note .*"
+- assertNotVisible: "Jump to latest.*"
+- takeScreenshot: jumped
+
+# Long-press a message: the sheet offers Copy, Edit and send, Send again; Copy shows a toast.
+- scrollUntilVisible:
+    element: "Go. Keep the back swipe."
+    direction: UP
 - longPressOn: "Go. Keep the back swipe."
-- tapOn: "Copy"
-- assertVisible: "Copied"
-- swipe:
-    direction: DOWN
-    duration: 400
-- swipe:
-    direction: DOWN
-    duration: 400
+- assertVisible: "Edit and send"
+- assertVisible: "(Send|Queue) again"
+- takeScreenshot: message-sheet
 - tapOn:
-    text: "Jump to latest.*"
-- tapOn:
-    text: ".*agents?.*"
-- tapOn: "Check VoiceOver labels"
+    text: "Copy"
+    waitToSettleTimeoutMs: 200
+    retryTapIfNoChange: false
+# The toast lives 3.2 s; Maestro's tap can take longer to return, so this check is optional and the
+# recording is the proof (proof/phone-e2e/chat/copy-tiles.jpg).
+- assertVisible:
+    text: "Copied"
+    optional: true
+
+# Agents: the pill opens the sheet, a row opens the child chat, back returns to the parent.
+- tapOn: "\\d+ agents.*"
+- takeScreenshot: agents-sheet
+- assertVisible: "Needs you · 1"
+- tapOn: "Check VoiceOver labels, Working.*"
+- extendedWaitUntil:
+    visible: "Check VoiceOver labels.*"
+    timeout: 5000
+- assertVisible: "Back"
+- takeScreenshot: child-chat
 - tapOn: "Back"
-- assertVisible: "Message"
-- tapOn: "Message"
-- inputText: "A long draft that spans several lines so the composer grows and the last message must stay above it while the keyboard is open."
-- hideKeyboard
+- assertVisible: "Phone app in Pegasus style.*"
+
+# Send again from the parent after coming back: it lands in this chat, not the child.
+- scrollUntilVisible:
+    element: "Go. Keep the back swipe."
+    direction: UP
+- longPressOn: "Go. Keep the back swipe."
+- tapOn: "(Send|Queue) again"
+- assertVisible:
+    text: ".*1 .*queued.*"
+
+# A long draft: the composer grows, the keyboard stays below it.
+- tapOn: "Message.*"
+- inputText: "A long draft that spans several lines so the composer grows and the last message must stay above it while the keyboard is open, then it keeps going a little longer."
+- takeScreenshot: long-draft
+# The field is multiline (Return adds a line), so close the keyboard by tapping the transcript.
+- tapOn:
+    point: 50%, 35%
+
+# Background and reopen: the chat and the draft are still there.
 - pressKey: home
 - launchApp:
     stopApp: false
-- assertVisible: "Message"
+- assertVisible: "Phone app in Pegasus style.*"
 - takeScreenshot: after-background

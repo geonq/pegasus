@@ -7,6 +7,7 @@ appId: dev.geonq.pegasus
       PegasusPairingLink: "pegasus://pair?v=1&url=http%3A%2F%2Fdemo.pegasus%3A47219&token=demo-token-0123456789abcdefghijklmnopqrstuv&name=Studio%20PC"
       PegasusDemoScreen: ${SCREEN || "Chat"}
       PegasusDemoAgents: ${AGENTS || "0"}
+      PegasusDemoStream: ${STREAM || "0"}
 # The composer's label carries its placeholder ("Message Queue a follow-up…").
 - extendedWaitUntil:
     visible: "Message.*"
