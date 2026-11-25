@@ -308,6 +308,25 @@ export default function ReviewScreen({ route }: ReviewScreenProps) {
           <Counts added={sum.added} removed={sum.removed} />
         </View>
       ) : null}
+      {review && sum.files > 0 ? (
+        // T3's viewed-file progress (ReviewSheet.tsx:427): how much of the change is read.
+        <View
+          accessibilityLabel={`${sum.reviewed} of ${sum.files} files reviewed`}
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: sum.files, now: sum.reviewed }}
+          style={[styles.progress, { backgroundColor: palette.overlayHover }]}
+        >
+          <View
+            style={[
+              styles.progressFill,
+              {
+                backgroundColor: sum.reviewed === sum.files ? palette.success : palette.accent,
+                width: `${(sum.reviewed / sum.files) * 100}%`,
+              },
+            ]}
+          />
+        </View>
+      ) : null}
       {review?.coverage.state === "partial" && review.coverage.notes.length > 0 ? (
         <Text style={[text.footnote, { color: palette.warningText }]}>
           {review.coverage.notes.join(" ")}
@@ -599,6 +618,13 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
   },
   loading: { alignItems: "center", paddingVertical: spacing.xxl },
+  progress: {
+    height: 4,
+    borderRadius: radius.pill,
+    overflow: "hidden",
+    marginHorizontal: spacing.xs,
+  },
+  progressFill: { height: 4, borderRadius: radius.pill },
   fileCard: {
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderRightWidth: StyleSheet.hairlineWidth,
