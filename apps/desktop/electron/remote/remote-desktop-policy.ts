@@ -48,8 +48,20 @@ const IMAGE_MIME_TYPES = new Set<string>(
 );
 
 export interface RemoteSendTextOptions {
+  readonly sessionId?: string;
   readonly deliverAs?: "steer";
   readonly attachments?: readonly ComposerImageAttachment[];
+}
+
+export function assertRemoteSendTarget(
+  expectedSessionId: string | undefined,
+  selectedSessionId: string,
+): void {
+  if (expectedSessionId !== undefined && expectedSessionId !== selectedSessionId) {
+    throw new Error(
+      "The PC has a different chat selected. Select the intended chat on the PC and try again.",
+    );
+  }
 }
 
 export type RemoteDesktopInvocation =
@@ -283,7 +295,12 @@ export function validateRemoteDesktopInvocation(
         throw new TypeError(`text must be a string of at most ${MAX_TEXT_BYTES} bytes.`);
       }
       const text = args[0];
-      const options = args.length === 1 ? {} : expectRecord(args[1], ["deliverAs", "attachments"]);
+      const options =
+        args.length === 1 ? {} : expectRecord(args[1], ["sessionId", "deliverAs", "attachments"]);
+      const sessionId =
+        options.sessionId === undefined
+          ? undefined
+          : expectString(options.sessionId, "sessionId", 256);
       // Steering reaches a running chat's next turn; anything else stays a follow-up.
       if (options.deliverAs !== undefined && options.deliverAs !== "steer") {
         throw new TypeError("Delivery must be steer.");
@@ -294,6 +311,7 @@ export function validateRemoteDesktopInvocation(
         throw new TypeError("Message text cannot be empty.");
       }
       const safeOptions: RemoteSendTextOptions = {
+        ...(sessionId ? { sessionId } : {}),
         ...(options.deliverAs === "steer" ? { deliverAs: "steer" as const } : {}),
         ...(attachments.length > 0 ? { attachments } : {}),
       };

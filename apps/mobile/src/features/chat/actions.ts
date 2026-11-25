@@ -43,6 +43,7 @@ export function useChatActions(workspaceId: string, sessionId: string): ChatActi
       send: async (text, mode, images, sendId) => {
         if (!pairing) throw new PegasusError("This phone is not paired.", "unpaired");
         const options = {
+          sessionId,
           ...(mode === "steer" ? { deliverAs: "steer" } : {}),
           ...(images.length > 0 ? { attachments: images } : {}),
         };

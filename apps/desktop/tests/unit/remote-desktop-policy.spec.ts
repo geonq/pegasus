@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createEmptyDesktopAppState, type WorkspaceRecord } from "../../contracts/desktop-state";
 import {
+  assertRemoteSendTarget,
   filterRemoteState,
   validateRemoteDesktopInvocation,
 } from "../../electron/remote/remote-desktop-policy";
@@ -149,6 +150,12 @@ test("remote messages carry images as bytes and nothing else", () => {
   expect(validateRemoteDesktopInvocation("sendText", ["hi", {}], workspaceScope).args).toEqual([
     "hi",
   ]);
+  expect(
+    validateRemoteDesktopInvocation("sendText", ["hi", { sessionId: "thread-a" }], workspaceScope),
+  ).toEqual({ method: "sendText", args: ["hi", { sessionId: "thread-a" }] });
+  expect(() =>
+    validateRemoteDesktopInvocation("sendText", ["hi", { sessionId: 42 }], workspaceScope),
+  ).toThrow("sessionId must be a non-empty string of at most 256 bytes");
   for (const bad of [
     { ...image, mimeType: "image/svg+xml" },
     { ...image, data: "<script>" },
@@ -162,6 +169,13 @@ test("remote messages carry images as bytes and nothing else", () => {
   expect(() =>
     validateRemoteDesktopInvocation("sendText", ["x", { attachments: many }], workspaceScope),
   ).toThrow("At most 16");
+});
+
+test("remote send rejects a mismatched selected chat but preserves legacy calls", () => {
+  expect(() => assertRemoteSendTarget("thread-a", "thread-b")).toThrow(
+    "The PC has a different chat selected. Select the intended chat on the PC and try again.",
+  );
+  expect(() => assertRemoteSendTarget(undefined, "thread-b")).not.toThrow();
 });
 
 test("remote usage reads allow only the documented cachedOnly metadata option", () => {
