@@ -115,6 +115,29 @@ export function useNewThreadController(params: UseNewThreadControllerParams) {
   const setExtensionFlag = useCallback((name: string, value: boolean | string) => {
     setExtensionFlagEdits((current) => ({ ...current, [name]: value }));
   }, []);
+  // Models arrive with a project's runtime, and the PC loads it at startup only for the selected
+  // project. Load the chosen project's runtime here, once per project, or New chat in any other
+  // project shows no models or providers.
+  const runtimeRequestedRef = useRef<Set<string>>(new Set());
+  const workspaceRuntimeMissing = Boolean(
+    snapshot && workspace && !snapshot.runtimeByWorkspace[workspace.id],
+  );
+  useEffect(() => {
+    if (!api || !workspace || !workspaceRuntimeMissing) {
+      return;
+    }
+    if (runtimeRequestedRef.current.has(workspace.id)) {
+      return;
+    }
+    runtimeRequestedRef.current.add(workspace.id);
+    const workspaceId = workspace.id;
+    void updateSnapshot(setSnapshot, () => api.loadWorkspaceRuntime(workspaceId)).catch(
+      (error: unknown) => {
+        runtimeRequestedRef.current.delete(workspaceId);
+        console.error("[renderer] loadWorkspaceRuntime failed", error);
+      },
+    );
+  }, [api, setSnapshot, workspace, workspaceRuntimeMissing]);
   const modelOnboarding = deriveModelOnboardingState(runtime, {
     provider: resolvedProvider,
     modelId: resolvedModelId,
