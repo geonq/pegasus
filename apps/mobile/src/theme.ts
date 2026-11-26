@@ -7,6 +7,10 @@ import { useColorScheme, type TextStyle, type ViewStyle } from "react-native";
  * `deriveThemeTokens` (apps/desktop/contracts/theme.ts) from the seeds at its lines 67 and 71, so
  * phone and desktop share one look. The desktop CSS variable each key mirrors is in its comment.
  * Change a value here and the whole app follows.
+ *
+ * Dark departs from the desktop's neutral grays on the owner's request: Vercel-style obsidian (near
+ * black with a faint blue cast), hairline borders and cool near-white text, with the blue as the only
+ * accent. lineStrong stays light enough for 3:1 against every surface (UI edges).
  */
 export interface Palette {
   /** --main: the chat column and every screen's background. */
@@ -190,31 +194,31 @@ const light: Palette = {
 };
 
 const dark: Palette = {
-  background: "#161616",
-  surface: "#222222",
-  surfaceRaised: "#303030",
-  line: "#3a3a3a",
-  text: "#d8d8d8",
-  textMuted: "#a2a2a2",
+  background: "#06070a",
+  surface: "#0c0e13",
+  surfaceRaised: "#161a22",
+  line: "#1c212b",
+  text: "#d6dae2",
+  textMuted: "#a0a7b4",
   accent: "#1560c8",
   accentText: "#80a6dc",
   onAccent: "#ffffff",
   success: "#70b889",
   danger: "#cd8d95",
   warning: "#c49a62",
-  userBubble: "#303030",
+  userBubble: "#11141b",
 
-  window: "#101010",
-  sidebar: "#121212",
-  surfaceElevated: "#2a2a2a",
-  surfaceFloat: "rgba(42, 42, 42, 0.99)",
-  lineStrong: "#7c7c7c",
-  textStrong: "#f5f5f5",
-  textSoft: "#979797",
-  primaryFill: "#f5f5f5",
-  onPrimary: "#161616",
-  primaryDisabledFill: "#626262",
-  onPrimaryDisabled: "#d0d0d0",
+  window: "#050609",
+  sidebar: "#050609",
+  surfaceElevated: "#11141b",
+  surfaceFloat: "rgba(17, 20, 27, 0.99)",
+  lineStrong: "#606879",
+  textStrong: "#f3f5f9",
+  textSoft: "#8a91a0",
+  primaryFill: "#f3f5f9",
+  onPrimary: "#06070a",
+  primaryDisabledFill: "#2a303c",
+  onPrimaryDisabled: "#c9ced8",
   dangerText: "#cd8d95",
   successText: "#70b889",
   warningText: "#c49a62",
@@ -223,16 +227,16 @@ const dark: Palette = {
   dangerTint: "rgba(205, 141, 149, 0.10)",
   dangerTintBorder: "rgba(205, 141, 149, 0.24)",
   warningTint: "rgba(196, 154, 98, 0.12)",
-  overlaySubtle: "rgba(245, 245, 245, 0.04)",
-  overlayHover: "rgba(245, 245, 245, 0.06)",
-  overlayActive: "rgba(245, 245, 245, 0.09)",
-  borderLight: "rgba(245, 245, 245, 0.05)",
-  borderDefault: "rgba(245, 245, 245, 0.08)",
-  borderHeavy: "rgba(245, 245, 245, 0.13)",
-  statusNeutral: "rgba(245, 245, 245, 0.34)",
+  overlaySubtle: "rgba(240, 244, 252, 0.04)",
+  overlayHover: "rgba(240, 244, 252, 0.06)",
+  overlayActive: "rgba(240, 244, 252, 0.09)",
+  borderLight: "rgba(240, 244, 252, 0.05)",
+  borderDefault: "rgba(240, 244, 252, 0.08)",
+  borderHeavy: "rgba(240, 244, 252, 0.13)",
+  statusNeutral: "rgba(240, 244, 252, 0.34)",
   scrim: "rgba(0, 0, 0, 0.5)",
-  codeInline: "rgba(245, 245, 245, 0.08)",
-  codeBlock: "#242424",
+  codeInline: "rgba(240, 244, 252, 0.08)",
+  codeBlock: "#0d1016",
   admonitions: {
     note: { color: "#80a6dc", backgroundColor: "rgba(21, 96, 200, 0.12)" },
     tip: { color: "#70b889", backgroundColor: "rgba(112, 184, 137, 0.12)" },
@@ -242,19 +246,19 @@ const dark: Palette = {
   },
   codeSyntax: {
     keyword: "#d38a88",
-    operator: "#d8d8d8",
-    punctuation: "#a2a2a2",
+    operator: "#d6dae2",
+    punctuation: "#a0a7b4",
     string: "#8bb4d8",
     number: "#8bb4d8",
     constant: "#8bb4d8",
-    comment: "#a2a2a2",
+    comment: "#a0a7b4",
     function: "#b19bc9",
     type: "#cca276",
-    variable: "#d8d8d8",
+    variable: "#d6dae2",
     property: "#8bb4d8",
     tag: "#83b98d",
     attribute: "#8bb4d8",
-    embedded: "#d8d8d8",
+    embedded: "#d6dae2",
   },
   mediaBackground: "#000000",
   mediaForeground: "#ffffff",
@@ -438,8 +442,8 @@ export const material = {
     highlight: "rgba(255, 255, 255, 0.7)",
   },
   dark: {
-    border: "rgba(245, 245, 245, 0.4)",
-    highlight: "rgba(245, 245, 245, 0.1)",
+    border: "rgba(240, 244, 252, 0.4)",
+    highlight: "rgba(240, 244, 252, 0.1)",
   },
 } as const;
 
