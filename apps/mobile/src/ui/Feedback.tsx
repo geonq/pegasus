@@ -8,7 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { radius, spacing, text, usePalette } from "../theme";
+import { maxFontScale, radius, spacing, text, usePalette } from "../theme";
 import { Icon, type IconName } from "./Icon";
 
 /**
@@ -35,13 +35,17 @@ export function EmptyState({
         </View>
       ) : null}
       <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
         accessibilityRole="header"
         style={[text.headline, styles.center, { color: palette.textStrong }]}
       >
         {title}
       </Text>
       {message ? (
-        <Text style={[text.subheadline, styles.center, { color: palette.textMuted }]}>
+        <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.subheadline, styles.center, { color: palette.textMuted }]}
+        >
           {message}
         </Text>
       ) : null}

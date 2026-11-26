@@ -19,7 +19,7 @@ import {
   type SwipeAction,
 } from "../../ui";
 import { cleanPreview, cleanTitle, elapsed } from "./home-text";
-import { isAccessibilityFontScale, scaledLineHeight } from "../../ui/accessibility-layout";
+import { scaledLineHeight } from "../../ui/accessibility-layout";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../../theme";
 
 export interface ChatRowActions {
@@ -70,6 +70,7 @@ function RunClock({ since, color }: { readonly since: string; readonly color: st
   if (!value) return null;
   return (
     <Text
+      maxFontSizeMultiplier={maxFontScale.chrome}
       style={[
         styles.tabular,
         { lineHeight: scaledLineHeight(text.subheadline.lineHeight, fontScale), color },
@@ -110,7 +111,6 @@ export const ChatListRow = memo(function ChatListRow({
 }) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
-  const largeText = isAccessibilityFontScale(fontScale);
   const { openMenu } = useOverlay();
   const face = useRef<HostInstance>(null);
   const { session } = row;
@@ -302,12 +302,12 @@ export const ChatListRow = memo(function ChatListRow({
           <View style={styles.body}>
             <View style={styles.titleLine}>
               <Text
-                numberOfLines={largeText ? 2 : undefined}
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                numberOfLines={1}
                 style={[
                   text.subheadline,
                   styles.flex,
                   {
-                    lineHeight: scaledLineHeight(text.subheadline.lineHeight, fontScale),
                     color: palette.textStrong,
                     fontWeight: unread || waiting ? weight.semibold : weight.medium,
                   },
@@ -316,65 +316,40 @@ export const ChatListRow = memo(function ChatListRow({
                 {title}
               </Text>
               {pinned ? <Icon color={palette.textSoft} name="pin.fill" size={10} /> : null}
-              {!largeText ? (
-                <Text style={[text.caption, styles.tabular, { color: palette.textSoft }]}>
-                  {when}
-                </Text>
-              ) : null}
-            </View>
-            {state.word ? (
               <Text
-                numberOfLines={largeText ? undefined : 2}
-                style={[
-                  text.footnote,
-                  {
-                    lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
-                    color: stateColor,
-                    fontWeight: weight.semibold,
-                  },
-                ]}
-              >
-                {state.word}
-                {running && session.runningSince ? (
-                  <RunClock color={stateColor} since={session.runningSince} />
-                ) : null}
-              </Text>
-            ) : null}
-            {state.rest ? (
-              <Text
-                numberOfLines={largeText ? undefined : 2}
-                style={[
-                  text.footnote,
-                  {
-                    lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
-                    color: palette.textMuted,
-                  },
-                ]}
-              >
-                {state.rest}
-              </Text>
-            ) : null}
-            {largeText ? (
-              <Text
-                style={[
-                  text.caption,
-                  styles.tabular,
-                  {
-                    lineHeight: scaledLineHeight(text.caption.lineHeight, fontScale),
-                    color: palette.textSoft,
-                  },
-                ]}
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.caption, styles.tabular, { color: palette.textSoft }]}
               >
                 {when}
               </Text>
-            ) : null}
+            </View>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              numberOfLines={2}
+              style={[text.footnote, { color: palette.textMuted }]}
+            >
+              {state.word ? (
+                <Text
+                  maxFontSizeMultiplier={maxFontScale.chrome}
+                  style={{ color: stateColor, fontWeight: weight.semibold }}
+                >
+                  {state.word}
+                  {running && session.runningSince ? (
+                    <RunClock color={stateColor} since={session.runningSince} />
+                  ) : null}
+                </Text>
+              ) : null}
+              {state.word && state.rest ? " · " : ""}
+              {state.rest}
+            </Text>
             {footer.length > 0 ? (
-              <View style={[styles.footer, largeText ? styles.footerLarge : null]}>
+              <View style={styles.footer}>
                 {row.childCount > 0 ? (
                   <Icon color={palette.textSoft} name="person.2.fill" size={10} />
                 ) : null}
                 <Text
-                  numberOfLines={largeText ? undefined : 2}
+                  maxFontSizeMultiplier={maxFontScale.chrome}
+                  numberOfLines={1}
                   style={[
                     text.caption,
                     styles.flex,
@@ -453,6 +428,7 @@ export function ShowMoreRow({
         ]}
       >
         <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
           style={[
             text.footnote,
             {
@@ -488,9 +464,8 @@ const styles = StyleSheet.create({
   // Top-aligned with the title's 20 pt line, so the mark tracks the title as rows grow (Orca).
   lead: { width: STATUS_COLUMN, height: 20, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, minWidth: 0, gap: 3 },
-  titleLine: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm2, minHeight: 20 },
-  footer: { flexDirection: "row", alignItems: "flex-start", gap: spacing.xs, marginTop: 1 },
-  footerLarge: { flexWrap: "wrap" },
+  titleLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm2, minHeight: 20 },
+  footer: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: 1 },
   flex: { flex: 1, minWidth: 0 },
   tabular: { fontVariant: ["tabular-nums"] },
   count: {

@@ -1,10 +1,9 @@
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import type { PendingDialog, PendingDialogAnswer } from "../api/types";
-import { isAccessibilityFontScale } from "../ui/accessibility-layout";
 import { Button, Icon, PressableScale } from "../ui";
-import { hitSize, radius, spacing, text, usePalette, useScheme } from "../theme";
+import { hitSize, maxFontScale, radius, spacing, text, usePalette, useScheme } from "../theme";
 
 const KIND_LABELS: Record<PendingDialog["kind"], string> = {
   confirm: "Approval needed",
@@ -31,8 +30,6 @@ export function ApprovalCard({
 }) {
   const palette = usePalette();
   const scheme = useScheme();
-  const { fontScale } = useWindowDimensions();
-  const largeText = isAccessibilityFontScale(fontScale);
   const [draft, setDraft] = useState(
     dialog.kind === "input" || dialog.kind === "editor" ? (dialog.initialValue ?? "") : "",
   );
@@ -70,7 +67,7 @@ export function ApprovalCard({
         },
       ]}
     >
-      <View style={[styles.head, largeText ? styles.headLarge : null]}>
+      <View style={[styles.head]}>
         <View
           style={[
             styles.badge,
@@ -78,21 +75,32 @@ export function ApprovalCard({
           ]}
         >
           <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
             style={[text.caption2, { color: confirm ? palette.warningText : palette.accentText }]}
           >
             {KIND_LABELS[dialog.kind]}
           </Text>
         </View>
         {waiting && waiting > 1 ? (
-          <Text style={[text.caption, { color: palette.textMuted }]}>{waiting} waiting</Text>
+          <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
+            style={[text.caption, { color: palette.textMuted }]}
+          >
+            {waiting} waiting
+          </Text>
         ) : null}
       </View>
-      <Text accessibilityRole="header" style={[text.headline, { color: palette.textStrong }]}>
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={maxFontScale.chrome}
+        style={[text.headline, { color: palette.textStrong }]}
+      >
         {dialog.title}
       </Text>
 
       {dialog.kind === "confirm" && dialog.message ? (
         <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
           selectable
           style={[
             styles.message,
@@ -126,7 +134,12 @@ export function ApprovalCard({
                 },
               ]}
             >
-              <Text style={[text.callout, styles.flex, { color: palette.text }]}>{option}</Text>
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.callout, styles.flex, { color: palette.text }]}
+              >
+                {option}
+              </Text>
               <Icon name="chevron.right" color={palette.textSoft} size={13} weight="semibold" />
             </PressableScale>
           ))}
@@ -135,6 +148,7 @@ export function ApprovalCard({
 
       {dialog.kind === "input" ? (
         <TextInput
+          maxFontSizeMultiplier={maxFontScale.chrome}
           accessibilityLabel={dialog.title}
           editable={!sending}
           onChangeText={setDraft}
@@ -158,6 +172,7 @@ export function ApprovalCard({
 
       {dialog.kind === "editor" ? (
         <TextInput
+          maxFontSizeMultiplier={maxFontScale.chrome}
           accessibilityLabel={dialog.title}
           editable={!sending}
           multiline
@@ -179,26 +194,30 @@ export function ApprovalCard({
       ) : null}
 
       {error ? (
-        <Text accessibilityRole="alert" style={[text.footnote, { color: palette.dangerText }]}>
+        <Text
+          accessibilityRole="alert"
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.footnote, { color: palette.dangerText }]}
+        >
           {error}
         </Text>
       ) : null}
 
-      <View style={[styles.actions, largeText ? styles.actionsLarge : null]}>
+      <View style={[styles.actions]}>
         {dialog.kind === "confirm" ? (
           <>
             <Button
               busy={sending}
               label="Allow once"
               onPress={() => respond({ requestId: dialog.requestId, confirmed: true })}
-              style={largeText ? styles.full : styles.flex}
+              style={styles.flex}
               variant="primary"
             />
             <Button
               disabled={sending}
               label="Decline"
               onPress={() => respond({ requestId: dialog.requestId, confirmed: false })}
-              style={largeText ? styles.full : styles.flex}
+              style={styles.flex}
               variant="destructive"
             />
           </>
@@ -207,7 +226,7 @@ export function ApprovalCard({
             busy={sending}
             label="Submit"
             onPress={() => answerWith(draft)}
-            style={largeText ? styles.full : styles.flex}
+            style={styles.flex}
             variant="primary"
           />
         )}
@@ -219,7 +238,12 @@ export function ApprovalCard({
         onPress={() => respond({ requestId: dialog.requestId, cancelled: true })}
         style={styles.later}
       >
-        <Text style={[text.subheadline, { color: palette.textMuted }]}>Not now</Text>
+        <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.subheadline, { color: palette.textMuted }]}
+        >
+          Not now
+        </Text>
       </PressableScale>
     </View>
   );
@@ -234,7 +258,6 @@ const styles = StyleSheet.create({
     borderLeftWidth: 3,
   },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headLarge: { flexDirection: "column", alignItems: "flex-start" },
   badge: { paddingHorizontal: spacing.sm2, paddingVertical: spacing.xxs, borderRadius: radius.sm2 },
   message: {
     ...text.footnote,
@@ -272,7 +295,6 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
   },
   actions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  actionsLarge: { flexDirection: "column", alignItems: "stretch" },
   later: {
     minHeight: hitSize.min,
     alignSelf: "center",

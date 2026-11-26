@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { isAccessibilityFontScale, scaledLineHeight } from "./accessibility-layout";
+import { scaledLineHeight } from "./accessibility-layout";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../theme";
 import { Icon, type IconName } from "./Icon";
 import { MenuButton } from "./MenuButton";
@@ -44,7 +44,6 @@ export function TopBar({
 }) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
-  const largeText = isAccessibilityFontScale(fontScale);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const rule = useAnimatedStyle(() => ({
@@ -90,7 +89,7 @@ export function TopBar({
               {title ? (
                 <Text
                   maxFontSizeMultiplier={maxFontScale.chrome}
-                  numberOfLines={largeText ? undefined : 2}
+                  numberOfLines={2}
                   style={[
                     text.headline,
                     {
@@ -108,7 +107,7 @@ export function TopBar({
               {typeof subtitle === "string" ? (
                 <Text
                   maxFontSizeMultiplier={maxFontScale.chrome}
-                  numberOfLines={largeText ? undefined : 2}
+                  numberOfLines={2}
                   style={[
                     text.caption,
                     {
@@ -147,6 +146,7 @@ export function PageTitle({
   return (
     <View style={styles.page}>
       <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
         accessibilityRole="header"
         style={[text.largeTitle, styles.pageText, { color: palette.textStrong }]}
       >

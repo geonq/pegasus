@@ -36,7 +36,7 @@ import {
   TopBar,
   type MenuSection,
 } from "../../ui";
-import { isAccessibilityFontScale, scaledLineHeight } from "../../ui/accessibility-layout";
+import { scaledLineHeight } from "../../ui/accessibility-layout";
 import { photoName } from "../chat/photo-name";
 import { attachmentProblem, IMAGES_MAX_COUNT, type ImageAttachment } from "../chat/wire";
 import {
@@ -81,7 +81,6 @@ export default function NewChatScreen({
   const palette = usePalette();
   const scheme = useScheme();
   const { fontScale } = useWindowDimensions();
-  const largeText = isAccessibilityFontScale(fontScale);
   const { state, loadRuntime, startThread } = usePegasus();
   const projects = useMemo(() => (state ? projectsOf(state) : []), [state]);
   const [picked, setPicked] = useState<string | undefined>();
@@ -297,6 +296,7 @@ export default function NewChatScreen({
           ]}
         >
           <TextInput
+            maxFontSizeMultiplier={maxFontScale.chrome}
             accessibilityLabel="First message"
             autoFocus
             multiline
@@ -343,7 +343,7 @@ export default function NewChatScreen({
               ))}
             </ScrollView>
           ) : null}
-          <View style={[styles.promptFoot, largeText ? styles.promptFootLarge : null]}>
+          <View style={[styles.promptFoot]}>
             <PressableScale
               accessibilityHint={`Up to ${IMAGES_MAX_COUNT} photos`}
               accessibilityLabel="Add photos"
@@ -363,12 +363,7 @@ export default function NewChatScreen({
             </PressableScale>
             <Text
               maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[
-                text.caption,
-                styles.flex,
-                largeText ? styles.summaryLarge : styles.summary,
-                { color: palette.textSoft },
-              ]}
+              style={[text.caption, styles.flex, styles.summary, { color: palette.textSoft }]}
             >
               {project?.name ?? "Choose a project"} · {shownModel?.label ?? "Project default"}
             </Text>
@@ -384,7 +379,12 @@ export default function NewChatScreen({
             ]}
           >
             <Icon name="exclamationmark.triangle.fill" color={palette.dangerText} size={14} />
-            <Text style={[text.footnote, styles.flex, { color: palette.dangerText }]}>{error}</Text>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[text.footnote, styles.flex, { color: palette.dangerText }]}
+            >
+              {error}
+            </Text>
           </View>
         ) : null}
 
@@ -403,10 +403,15 @@ export default function NewChatScreen({
             menu={projectMenu}
             menuTitle="Project"
           />
-          <View style={[styles.place, largeText ? styles.placeLarge : null]}>
+          <View style={[styles.place]}>
             <View style={styles.placeLabel}>
               <Icon name="arrow.triangle.branch" color={palette.textMuted} />
-              <Text style={[text.body, { color: palette.text }]}>Run in</Text>
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.body, { color: palette.text }]}
+              >
+                Run in
+              </Text>
             </View>
             <View style={styles.flex}>
               <SegmentedControl onChange={setPlace} options={placeOptions} value={shownPlace} />
@@ -487,7 +492,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   promptFoot: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  promptFootLarge: { flexDirection: "column", alignItems: "stretch" },
   attach: {
     flexDirection: "row",
     alignItems: "center",
@@ -498,7 +502,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   summary: { textAlign: "right" },
-  summaryLarge: { textAlign: "left" },
   // A ListRow's 24 pt icon column and 16 pt inset, so it lines up with the Project row above.
   place: {
     flexDirection: "row",
@@ -508,7 +511,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  placeLarge: { flexDirection: "column", alignItems: "stretch" },
   placeLabel: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   error: {
     flexDirection: "row",

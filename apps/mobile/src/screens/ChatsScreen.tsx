@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -29,7 +30,7 @@ import {
 } from "../features/home/home-view";
 import type { RootStackParamList } from "../navigation";
 import { usePegasus } from "../state/PegasusProvider";
-import { isAccessibilityFontScale, scaledLineHeight } from "../ui/accessibility-layout";
+import { scaledLineHeight } from "../ui/accessibility-layout";
 import {
   BarButton,
   Button,
@@ -67,7 +68,6 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
   const palette = usePalette();
   const scheme = useScheme();
   const { fontScale } = useWindowDimensions();
-  const largeText = isAccessibilityFontScale(fontScale);
   const insets = useSafeAreaInsets();
   const overlay = useOverlay();
   const { state, status, pairing, refresh, setPinned, archive, unarchive, markRead } = usePegasus();
@@ -260,7 +260,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             <View style={[styles.liveDot, { backgroundColor: dot }]} />
             <Text
               maxFontSizeMultiplier={maxFontScale.chrome}
-              numberOfLines={largeText ? undefined : 2}
+              numberOfLines={2}
               style={[
                 text.footnote,
                 styles.flexShrink,
@@ -284,18 +284,13 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
       <View style={[styles.search, { backgroundColor: palette.overlayHover }]}>
         <Icon color={palette.textSoft} name="magnifyingglass" size={14} />
         <TextInput
+          maxFontSizeMultiplier={maxFontScale.chrome}
           accessibilityLabel={scope ? `Search chats in ${scope.name}` : "Search chats"}
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="while-editing"
           onChangeText={setQuery}
-          placeholder={
-            largeText
-              ? "Search chats"
-              : scope
-                ? `Search ${scope.name}`
-                : "Search chats, steps and projects"
-          }
+          placeholder={scope ? `Search ${scope.name}` : "Search chats, steps and projects"}
           keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           placeholderTextColor={palette.textSoft}
           returnKeyType="search"
@@ -311,12 +306,16 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
         />
       </View>
       {state ? (
-        <View style={styles.chips}>
+        <ScrollView
+          contentContainerStyle={styles.chips}
+          horizontal
+          keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false}
+        >
           <Chip
             label="All"
             onPress={() => pickFilter("all")}
             selected={!query && filter === "all"}
-            allowWrap
           />
           <Chip
             count={chipCounts.needsYou}
@@ -325,7 +324,6 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             label="Needs you"
             onPress={() => pickFilter("needs-you")}
             selected={!query && filter === "needs-you"}
-            allowWrap
           />
           <Chip
             count={chipCounts.unread}
@@ -334,7 +332,6 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             label="Unread"
             onPress={() => pickFilter("unread")}
             selected={!query && filter === "unread"}
-            allowWrap
           />
           <Pressable
             accessibilityHint="Shows the chats of one project"
@@ -345,7 +342,6 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             ref={scopeRef}
             style={({ pressed }) => [
               styles.scope,
-              largeText ? styles.scopeLarge : null,
               {
                 backgroundColor: scope ? palette.accentTint : palette.surface,
                 borderColor: scope ? palette.accentText : palette.borderDefault,
@@ -390,7 +386,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
               <Icon color={palette.textSoft} name="xmark.circle.fill" size={18} />
             </Pressable>
           ) : null}
-        </View>
+        </ScrollView>
       ) : null}
       <ConnectionBanner lastUpdate={stateAt} />
       {!query && filter === "unread" && unreadInScope > 0 ? (
@@ -538,8 +534,9 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
                   />
                 ) : null}
                 <Text
+                  maxFontSizeMultiplier={maxFontScale.chrome}
                   accessibilityRole="header"
-                  numberOfLines={largeText ? undefined : 2}
+                  numberOfLines={2}
                   style={[
                     text.footnote,
                     styles.headerText,
@@ -593,9 +590,15 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
                 ]}
               >
                 <Icon color={palette.textSoft} name="plus.bubble" size={15} />
-                <Text style={[text.footnote, { color: palette.textMuted }]}>
+                <Text
+                  maxFontSizeMultiplier={maxFontScale.chrome}
+                  style={[text.footnote, { color: palette.textMuted }]}
+                >
                   No chats yet ·{" "}
-                  <Text style={{ color: palette.accentText, fontWeight: weight.semibold }}>
+                  <Text
+                    maxFontSizeMultiplier={maxFontScale.chrome}
+                    style={{ color: palette.accentText, fontWeight: weight.semibold }}
+                  >
                     Start one
                   </Text>
                 </Text>
@@ -653,13 +656,11 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, paddingVertical: spacing.sm },
   chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,
-    alignItems: "flex-start",
+    alignItems: "center",
   },
   scope: {
     flexDirection: "row",
@@ -671,7 +672,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  scopeLarge: { maxWidth: "100%" },
   scopeText: { flexShrink: 1 },
   reset: {
     width: hitSize.compact,

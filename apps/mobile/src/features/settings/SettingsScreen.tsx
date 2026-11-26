@@ -10,7 +10,7 @@ import { PegasusClient } from "../../api/client";
 import { accountsByFullest } from "../../api/usage";
 import type { AccountLimits } from "../../api/types";
 import { usePegasus } from "../../state/PegasusProvider";
-import { spacing, text, usePalette } from "../../theme";
+import { maxFontScale, spacing, text, usePalette } from "../../theme";
 import {
   Badge,
   Button,
@@ -321,6 +321,7 @@ export default function SettingsScreen() {
           <SectionHeader title="Plan limits" />
           {usageError ? (
             <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
               accessibilityRole="alert"
               style={[text.subheadline, styles.inset, { color: palette.dangerText }]}
             >
@@ -334,7 +335,10 @@ export default function SettingsScreen() {
               </View>
             </Surface>
           ) : accounts.length === 0 ? (
-            <Text style={[text.subheadline, styles.inset, { color: palette.textMuted }]}>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[text.subheadline, styles.inset, { color: palette.textMuted }]}
+            >
               No signed-in account reports plan limits.
             </Text>
           ) : (

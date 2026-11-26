@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { isAccessibilityFontScale, scaledLineHeight } from "../../ui/accessibility-layout";
+import { scaledLineHeight } from "../../ui/accessibility-layout";
 import { StatusDot, type DotStatus } from "../../ui";
 import { maxFontScale, spacing, text, usePalette } from "../../theme";
 
@@ -25,7 +25,6 @@ export function ChatTitle({
 }) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
-  const largeText = isAccessibilityFontScale(fontScale);
   const label =
     status === "working"
       ? "Working"
@@ -45,7 +44,7 @@ export function ChatTitle({
     >
       <Text
         maxFontSizeMultiplier={maxFontScale.chrome}
-        numberOfLines={largeText ? undefined : 2}
+        numberOfLines={2}
         style={[
           text.headline,
           {
@@ -59,11 +58,11 @@ export function ChatTitle({
       >
         {title}
       </Text>
-      <View style={[styles.subtitle, largeText ? styles.subtitleLarge : null]}>
+      <View style={[styles.subtitle]}>
         {status !== "idle" ? <StatusDot size={6} status={DOTS[status]} /> : null}
         <Text
           maxFontSizeMultiplier={maxFontScale.chrome}
-          numberOfLines={largeText ? undefined : 2}
+          numberOfLines={2}
           style={[
             text.caption,
             styles.subtitleText,
@@ -87,6 +86,5 @@ export function ChatTitle({
 const styles = StyleSheet.create({
   title: { alignItems: "center", maxWidth: "100%" },
   subtitle: { flexDirection: "row", alignItems: "center", gap: spacing.xs, maxWidth: "100%" },
-  subtitleLarge: { alignItems: "flex-start" },
   subtitleText: { flexShrink: 1 },
 });

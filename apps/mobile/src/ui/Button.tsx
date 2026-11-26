@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { Spinner } from "./Controls";
 import { scaledLineHeight } from "./accessibility-layout";
-import { hitSize, radius, spacing, text, usePalette, type Palette } from "../theme";
+import { maxFontScale, hitSize, radius, spacing, text, usePalette, type Palette } from "../theme";
 import { PressableScale } from "./PressableScale";
 
 export interface ButtonProps {
@@ -76,6 +76,7 @@ export function Button({
     >
       {busy ? <Spinner color={ink} size={12} /> : null}
       <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
         style={[
           text.headline,
           { lineHeight: scaledLineHeight(text.headline.lineHeight, fontScale), color: ink },

@@ -8,7 +8,6 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
   type TextInputInstance,
 } from "react-native";
 import { newSendId } from "../../api/client";
@@ -21,7 +20,6 @@ import {
   type IconName,
   type MenuSection,
 } from "../../ui";
-import { isAccessibilityFontScale } from "../../ui/accessibility-layout";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, useScheme } from "../../theme";
 import { messageOf, type ChatActions } from "./actions";
 import { appendQueuedDraft } from "./queued-draft";
@@ -86,8 +84,6 @@ export function Composer({
 }: ComposerProps) {
   const palette = usePalette();
   const scheme = useScheme();
-  const { fontScale } = useWindowDimensions();
-  const largeText = isAccessibilityFontScale(fontScale);
   const [draft, setDraft] = useState("");
   const input = useRef<TextInputInstance>(null);
   const fillNonce = fill?.nonce;
@@ -294,7 +290,6 @@ export function Composer({
           </Text>
           {queued.map((message) => (
             <QueuedRow
-              largeText={largeText}
               disabled={!live || editingQueued || sending}
               key={message.id}
               message={message}
@@ -340,7 +335,12 @@ export function Composer({
             { backgroundColor: palette.dangerTint, borderColor: palette.dangerTintBorder },
           ]}
         >
-          <Text style={[text.footnote, { color: palette.dangerText }]}>{error}</Text>
+          <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
+            style={[text.footnote, { color: palette.dangerText }]}
+          >
+            {error}
+          </Text>
         </PressableScale>
       ) : null}
 
@@ -388,7 +388,7 @@ export function Composer({
           value={draft}
         />
 
-        <View style={[styles.toolbar, largeText ? styles.toolbarLarge : null]}>
+        <View style={[styles.toolbar]}>
           <MenuPill
             accessibilityLabel="Attach a photo"
             disabled={!live || sending || editingQueued}
@@ -396,7 +396,7 @@ export function Composer({
             round
             sections={photoMenu}
           />
-          <View style={[styles.pills, largeText ? styles.pillsLarge : null]}>
+          <View style={[styles.pills]}>
             {modelsLoaded ? (
               <MenuPill
                 accessibilityHint="Changes the model for this chat"
@@ -443,7 +443,10 @@ export function Composer({
               onPress={() => submit("followUp")}
               style={[styles.textAction, { opacity: canSend ? 1 : 0.45 }]}
             >
-              <Text style={[text.subheadline, styles.semibold, { color: palette.accentText }]}>
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.subheadline, styles.semibold, { color: palette.accentText }]}
+              >
                 Queue
               </Text>
             </PressableScale>
@@ -637,14 +640,12 @@ function RoundButton({
 
 function QueuedRow({
   message,
-  largeText,
   disabled,
   onSteer,
   onEdit,
   onRemove,
 }: {
   readonly message: QueuedComposerMessage;
-  readonly largeText: boolean;
   readonly disabled: boolean;
   readonly onSteer: () => void;
   readonly onEdit: () => void;
@@ -652,24 +653,21 @@ function QueuedRow({
 }) {
   const palette = usePalette();
   return (
-    <View
-      style={[
-        styles.queuedRow,
-        largeText ? styles.queuedRowLarge : null,
-        { borderTopColor: palette.borderDefault },
-      ]}
-    >
+    <View style={[styles.queuedRow, { borderTopColor: palette.borderDefault }]}>
       <View style={styles.queuedMessage}>
         <Icon
           color={palette.textSoft}
           name={message.mode === "steer" ? "arrow.turn.down.right" : "clock"}
           size={12}
         />
-        <Text style={[text.subheadline, styles.flex, { color: palette.text }]}>
+        <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.subheadline, styles.flex, { color: palette.text }]}
+        >
           {message.text || "Photo"}
         </Text>
       </View>
-      <View style={[styles.queuedActions, largeText ? styles.queuedActionsLarge : null]}>
+      <View style={[styles.queuedActions]}>
         {message.mode !== "steer" ? (
           <PressableScale
             accessibilityHint="Sends it into the running turn now"
@@ -681,6 +679,7 @@ function QueuedRow({
             style={styles.queuedAction}
           >
             <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
               style={[
                 text.subheadline,
                 styles.semibold,
@@ -738,7 +737,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     minHeight: hitSize.min,
   },
-  queuedRowLarge: { flexDirection: "column", alignItems: "stretch", paddingTop: spacing.sm },
   queuedMessage: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -747,7 +745,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   queuedActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  queuedActionsLarge: { alignSelf: "flex-end" },
   queuedAction: { minHeight: hitSize.min, justifyContent: "center", paddingHorizontal: spacing.sm },
   error: {
     borderRadius: radius.md,
@@ -784,7 +781,6 @@ const styles = StyleSheet.create({
   },
   // Wrap the model, effort and permission controls instead of hiding a partial label in a scroller.
   toolbar: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  toolbarLarge: { flexDirection: "column", alignItems: "stretch" },
   pills: {
     flex: 1,
     minWidth: 0,
@@ -795,7 +791,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxs,
     paddingRight: spacing.sm,
   },
-  pillsLarge: { flex: 0, width: "100%" },
   pressed: { opacity: 0.7 },
   pill: {
     minHeight: 30,

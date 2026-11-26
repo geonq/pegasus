@@ -1,10 +1,9 @@
 import * as Haptics from "expo-haptics";
 import { memo } from "react";
-import { Image, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import type { TranscriptMessage, TranscriptTool } from "../../api/types";
 import { formatDuration, type WorkLogRow } from "../../api/worklog";
 import { Markdown } from "../../components/Markdown";
-import { isAccessibilityFontScale } from "../../ui/accessibility-layout";
 import { Icon, PressableScale, Spinner } from "../../ui";
 import { hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { CopyButton, ErrorRow, InlineDiff, LiveLine, NewDivider, TurnBar } from "./ChatRows";
@@ -45,8 +44,6 @@ export const TranscriptRow = memo(function TranscriptRow({
   readonly isLast: boolean;
 }) {
   const palette = usePalette();
-  const { fontScale } = useWindowDimensions();
-  const largeText = isAccessibilityFontScale(fontScale);
   if (row.kind === "turn") return <TurnBar onToggle={onToggle} row={row} />;
   if (row.kind === "live") return <LiveLine label={row.label} />;
   if (row.kind === "error") {
@@ -184,18 +181,16 @@ export const TranscriptRow = memo(function TranscriptRow({
       </PressableScale>
     );
   }
-  return <ToolRun expanded={expanded} largeText={largeText} onToggle={onToggle} row={row} />;
+  return <ToolRun expanded={expanded} onToggle={onToggle} row={row} />;
 });
 
 function ToolRun({
   row,
   expanded,
-  largeText,
   onToggle,
 }: {
   readonly row: Extract<WorkLogRow, { kind: "tools" }>;
   readonly expanded: boolean;
-  readonly largeText: boolean;
   readonly onToggle: (id: string) => void;
 }) {
   const palette = usePalette();
@@ -223,7 +218,7 @@ function ToolRun({
       >
         <StatusGlyph status={row.running ? "running" : row.failed > 0 ? "error" : "success"} />
         <View style={styles.toolTitles}>
-          <View style={[styles.titleLine, largeText ? styles.titleLineLarge : null]}>
+          <View style={[styles.titleLine]}>
             <Text style={[text.subheadline, styles.shrink, { color: palette.text }]}>{title}</Text>
             {row.failed > 0 ? (
               <Text style={[text.footnote, styles.semibold, { color: palette.dangerText }]}>
@@ -319,7 +314,6 @@ const styles = StyleSheet.create({
   assistant: { paddingVertical: spacing.xs },
   replyActions: { flexDirection: "row", marginLeft: -spacing.sm, marginTop: -spacing.xs },
   titleLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", minWidth: 0 },
-  titleLineLarge: { flexDirection: "column", alignItems: "flex-start" },
   shrink: { flexShrink: 1 },
   semibold: { fontWeight: "600" },
   divider: {
