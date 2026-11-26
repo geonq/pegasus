@@ -42,7 +42,7 @@ export interface Palette {
   readonly sidebar: string;
   /** --surface: elevated cards, sheets and menus when opaque. */
   readonly surfaceElevated: string;
-  /** --surface-float: menus, toasts, dialogs. Translucent; see `material`. */
+  /** --surface-float: menus, toasts, dialogs; near-opaque in dark, see `material`. */
   readonly surfaceFloat: string;
   /** --line-strong */
   readonly lineStrong: string;
@@ -207,7 +207,7 @@ const dark: Palette = {
   window: "#101010",
   sidebar: "#121212",
   surfaceElevated: "#2a2a2a",
-  surfaceFloat: "rgba(42, 42, 42, 0.96)",
+  surfaceFloat: "rgba(42, 42, 42, 0.99)",
   lineStrong: "#7c7c7c",
   textStrong: "#f5f5f5",
   textSoft: "#979797",

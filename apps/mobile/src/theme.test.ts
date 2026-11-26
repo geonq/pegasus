@@ -220,7 +220,12 @@ test("dark text, semantic inks and code syntax meet contrast minimums", () => {
 
   const material = objectBlock(themeSource, "export const material =");
   const darkMaterial = objectBlock(material, "dark:");
-  const floatFill = composite(paletteColor("surfaceFloat"), paletteColor("background"));
+  const surfaceFloat = paletteColor("surfaceFloat");
+  assert.ok(
+    surfaceFloat.a >= 0.99,
+    `dark floating material should be at least 99% opaque, got ${surfaceFloat.a.toFixed(2)}`,
+  );
+  const floatFill = composite(surfaceFloat, paletteColor("background"));
   assertContrast(
     composite(parseColor(stringProperty(darkMaterial, "border")), floatFill),
     floatFill,
