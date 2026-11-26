@@ -55,7 +55,13 @@ export function Switch({
       style={disabled ? styles.disabled : null}
     >
       <Animated.View style={[styles.track, track]}>
-        <Animated.View style={[styles.thumb, { backgroundColor: palette.onAccent }, thumb]} />
+        <Animated.View
+          style={[
+            styles.thumb,
+            { backgroundColor: palette.onAccent, shadowColor: palette.shadow },
+            thumb,
+          ]}
+        />
       </Animated.View>
     </Pressable>
   );
@@ -163,7 +169,7 @@ export function StatusDot({
       : status === "failed"
         ? palette.danger
         : status === "unread"
-          ? palette.accent
+          ? palette.accentText
           : status === "offline"
             ? palette.statusNeutral
             : "transparent";
@@ -220,7 +226,6 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: radius.pill,
-    shadowColor: "#000",
     shadowOpacity: 0.18,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },

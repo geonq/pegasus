@@ -202,7 +202,7 @@ export const ChatListRow = memo(function ChatListRow({
           label: "Read",
           icon: "checkmark.circle.fill",
           fill: palette.success,
-          ink: palette.onAccent,
+          ink: palette.onPrimary,
           onPress: () => actions.markRead(row),
         },
       ]

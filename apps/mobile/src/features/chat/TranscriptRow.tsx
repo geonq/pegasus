@@ -110,7 +110,10 @@ export const TranscriptRow = memo(function TranscriptRow({
             accessibilityHint="Long-press to copy, edit or send again"
             delayLongPress={350}
             onLongPress={() => actions.onLongPress(item)}
-            style={[styles.userBubble, { backgroundColor: palette.userBubble }]}
+            style={[
+              styles.userBubble,
+              { backgroundColor: palette.userBubble, borderColor: palette.lineStrong },
+            ]}
           >
             <Text style={[text.body, { color: palette.text }]}>{item.text}</Text>
           </PressableScale>
@@ -337,6 +340,7 @@ const styles = StyleSheet.create({
     maxWidth: "86%",
     borderRadius: radius.lg,
     borderBottomRightRadius: radius.sm2,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md2,
   },

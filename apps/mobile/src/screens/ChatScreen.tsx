@@ -53,6 +53,7 @@ import {
   BarButton,
   Button,
   EmptyState,
+  GlassCard,
   Icon,
   PressableScale,
   Skeleton,
@@ -651,25 +652,27 @@ export function ChatScreen({
               }
             />
             {plan && plan.usedPercent >= LIMIT_WARNING_PERCENT ? (
-              <PressableScale
-                accessibilityHint="Opens usage"
-                accessibilityRole="button"
-                onPress={() => navigation.navigate("Usage", { workspaceId, sessionId })}
-                style={styles.limit}
-              >
-                <Icon
-                  name="gauge.with.dots.needle.67percent"
-                  color={palette.warningText}
-                  size={12}
-                />
-                <Text
-                  maxFontSizeMultiplier={maxFontScale.chrome}
-                  style={[text.caption, { color: palette.warningText }]}
+              <GlassCard padded={false} style={styles.usageCard}>
+                <PressableScale
+                  accessibilityHint="Opens usage"
+                  accessibilityRole="button"
+                  onPress={() => navigation.navigate("Usage", { workspaceId, sessionId })}
+                  style={styles.limit}
                 >
-                  {plan.provider} usage {Math.round(plan.usedPercent)}%
-                  {limitReset ? ` · ${limitReset}` : ""}
-                </Text>
-              </PressableScale>
+                  <Icon
+                    name="gauge.with.dots.needle.67percent"
+                    color={palette.warningText}
+                    size={12}
+                  />
+                  <Text
+                    maxFontSizeMultiplier={maxFontScale.chrome}
+                    style={[text.caption, { color: palette.warningText }]}
+                  >
+                    {plan.provider} usage {Math.round(plan.usedPercent)}%
+                    {limitReset ? ` · ${limitReset}` : ""}
+                  </Text>
+                </PressableScale>
+              </GlassCard>
             ) : null}
             <Composer
               actions={actions}
@@ -765,6 +768,7 @@ const styles = StyleSheet.create({
   skeleton: { flex: 1, padding: spacing.lg, gap: spacing.md, justifyContent: "flex-end" },
   skeletonUser: { alignItems: "flex-end" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  usageCard: { alignSelf: "center", borderRadius: radius.pill },
   limit: {
     alignSelf: "center",
     flexDirection: "row",

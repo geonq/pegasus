@@ -571,14 +571,7 @@ function Dialog({
               { backgroundColor: state.destructive ? palette.danger : palette.primaryFill },
             ]}
           >
-            <Text
-              style={[
-                text.headline,
-                { color: state.destructive ? palette.onAccent : palette.onPrimary },
-              ]}
-            >
-              {state.confirmLabel}
-            </Text>
+            <Text style={[text.headline, { color: palette.onPrimary }]}>{state.confirmLabel}</Text>
           </PressableScale>
         </View>
       </Animated.View>

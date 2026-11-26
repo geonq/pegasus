@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import type { PendingDialog, PendingDialogAnswer } from "../api/types";
 import { Button, Icon, PressableScale } from "../ui";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../theme";
+import { hitSize, maxFontScale, radius, spacing, text, usePalette, useScheme } from "../theme";
 
 const KIND_LABELS: Record<PendingDialog["kind"], string> = {
   confirm: "Approval needed",
@@ -29,6 +29,7 @@ export function ApprovalCard({
   readonly onAnswer: (answer: PendingDialogAnswer) => Promise<void>;
 }) {
   const palette = usePalette();
+  const scheme = useScheme();
   const [draft, setDraft] = useState(
     dialog.kind === "input" || dialog.kind === "editor" ? (dialog.initialValue ?? "") : "",
   );
@@ -62,7 +63,7 @@ export function ApprovalCard({
         {
           backgroundColor: palette.surfaceElevated,
           borderColor: palette.borderDefault,
-          borderLeftColor: confirm ? palette.warning : palette.accent,
+          borderLeftColor: confirm ? palette.warningText : palette.accentText,
         },
       ]}
     >
@@ -130,6 +131,7 @@ export function ApprovalCard({
           onChangeText={setDraft}
           onSubmitEditing={() => answerWith(draft)}
           placeholder={dialog.placeholder ?? "Enter a value"}
+          keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           placeholderTextColor={palette.textSoft}
           returnKeyType="send"
           style={[
@@ -151,6 +153,7 @@ export function ApprovalCard({
           multiline
           onChangeText={setDraft}
           placeholder="Enter a value"
+          keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           placeholderTextColor={palette.textSoft}
           style={[
             styles.editor,

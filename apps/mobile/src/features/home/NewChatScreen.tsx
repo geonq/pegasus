@@ -7,7 +7,16 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { projectsOf } from "../../api/chats";
 import type { RootStackParamList } from "../../navigation";
 import { usePegasus } from "../../state/PegasusProvider";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../../theme";
+import {
+  hitSize,
+  maxFontScale,
+  radius,
+  spacing,
+  text,
+  usePalette,
+  useScheme,
+  weight,
+} from "../../theme";
 import {
   EmptyState,
   Icon,
@@ -60,6 +69,7 @@ export default function NewChatScreen({
   route,
 }: NativeStackScreenProps<RootStackParamList, "NewChat">) {
   const palette = usePalette();
+  const scheme = useScheme();
   const { state, loadRuntime, startThread } = usePegasus();
   const projects = useMemo(() => (state ? projectsOf(state) : []), [state]);
   const [workspaceId, setWorkspaceId] = useState(
@@ -272,6 +282,7 @@ export default function NewChatScreen({
             multiline
             onChangeText={setPrompt}
             placeholder="What should Pegasus do?"
+            keyboardAppearance={scheme === "dark" ? "dark" : "light"}
             placeholderTextColor={palette.textSoft}
             style={[text.body, styles.input, { color: palette.textStrong }]}
             value={prompt}

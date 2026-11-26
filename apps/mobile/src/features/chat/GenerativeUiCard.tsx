@@ -10,6 +10,7 @@ import {
   spacing,
   text,
   usePalette,
+  useScheme,
   type Palette,
 } from "../../theme";
 import { messageOf, useChatActions } from "./actions";
@@ -87,7 +88,7 @@ export function GenerativeUiCard({
   };
 
   const answered = state.kind === "answered" ? describeAnswer(spec, state.answer) : null;
-  const borderColor = open && asks ? palette.accent : palette.borderDefault;
+  const borderColor = open && asks ? palette.accentText : palette.borderDefault;
 
   return (
     <View
@@ -156,6 +157,7 @@ function Block({
   readonly onChange: (id: string, value: string | readonly string[] | boolean) => void;
   readonly palette: Palette;
 }) {
+  const scheme = useScheme();
   switch (block.type) {
     case "text":
       return <Text style={[text.subheadline, { color: palette.text }]}>{block.text}</Text>;
@@ -244,7 +246,7 @@ function Block({
                   styles.option,
                   {
                     backgroundColor: selected ? palette.accentTint : palette.surface,
-                    borderColor: selected ? palette.accent : palette.borderDefault,
+                    borderColor: selected ? palette.accentText : palette.borderDefault,
                     opacity: disabled && !selected ? 0.6 : 1,
                   },
                 ]}
@@ -283,6 +285,7 @@ function Block({
                 onChange(block.id, block.multiple ? value : next.trim() ? next : (rest[0] ?? ""));
               }}
               placeholder="Other…"
+              keyboardAppearance={scheme === "dark" ? "dark" : "light"}
               placeholderTextColor={palette.textSoft}
               style={[styles.input, inputColors(palette)]}
               value={other}
@@ -332,7 +335,7 @@ function Block({
                             styles.chip,
                             {
                               backgroundColor: selected ? palette.accentTint : palette.surface,
-                              borderColor: selected ? palette.accent : palette.borderDefault,
+                              borderColor: selected ? palette.accentText : palette.borderDefault,
                             },
                           ]}
                         >
@@ -364,6 +367,7 @@ function Block({
                   multiline={entry.multiline}
                   onChangeText={(next) => onChange(entry.id, next)}
                   placeholder={entry.placeholder}
+                  keyboardAppearance={scheme === "dark" ? "dark" : "light"}
                   placeholderTextColor={palette.textSoft}
                   style={[
                     styles.input,

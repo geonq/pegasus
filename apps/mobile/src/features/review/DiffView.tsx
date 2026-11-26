@@ -119,12 +119,11 @@ const Row = memo(function Row({
       </View>
     );
   }
-  // Hex tokens with an alpha suffix: a tint of the theme's own success and danger colours.
   const tint =
     row.kind === "added"
-      ? `${palette.success}22`
+      ? palette.successTint
       : row.kind === "removed"
-        ? `${palette.danger}22`
+        ? palette.dangerTint
         : undefined;
   const signColor =
     row.kind === "added"
