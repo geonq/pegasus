@@ -1,4 +1,9 @@
 import type { PhoneAccessState, PhonePairing } from "../../contracts/phone-access";
+import type {
+  PhoneNotificationSettings,
+  PhoneNotificationSettingsView,
+  PhoneNotificationTestResult,
+} from "../../contracts/phone-notifications";
 import { ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import path from "node:path";
 import type { SessionRef } from "@pi-gui/session-driver";
@@ -238,6 +243,11 @@ export interface DesktopIpcCapabilities {
   readonly getPhoneAccess: () => Promise<PhoneAccessState>;
   readonly pairPhone: (label: string) => Promise<PhonePairing>;
   readonly revokePhone: (phoneId: string) => Promise<void>;
+  readonly getPhoneNotifications: () => Promise<PhoneNotificationSettingsView>;
+  readonly setPhoneNotifications: (
+    patch: Partial<PhoneNotificationSettings> & { readonly newTopic?: boolean },
+  ) => Promise<PhoneNotificationSettingsView>;
+  readonly sendPhoneTestNotification: () => Promise<PhoneNotificationTestResult>;
   readonly restartApp: () => void;
   readonly getSignIns: () => readonly SignInStatus[];
   readonly revealWorkspaceFile: (workspacePath: string, filePath: string) => Promise<void>;
@@ -1314,6 +1324,24 @@ function registerWorkspaceFileIpc(
   ipcMain.handle(desktopIpc.revokePhone, async (event, rawPhoneId: unknown) => {
     windows.windowForSender(event.sender);
     return capabilities.revokePhone(expectNonEmptyString(rawPhoneId, "phoneId"));
+  });
+  ipcMain.handle(desktopIpc.getPhoneNotifications, async (event) => {
+    windows.windowForSender(event.sender);
+    return capabilities.getPhoneNotifications();
+  });
+  ipcMain.handle(desktopIpc.setPhoneNotifications, async (event, rawPatch: unknown) => {
+    windows.windowForSender(event.sender);
+    const patch = expectRecord(rawPatch, "patch");
+    return capabilities.setPhoneNotifications({
+      ...(patch.enabled === undefined ? {} : { enabled: expectBoolean(patch.enabled, "enabled") }),
+      ...(patch.server === undefined ? {} : { server: expectString(patch.server, "server") }),
+      ...(patch.topic === undefined ? {} : { topic: expectString(patch.topic, "topic") }),
+      ...(patch.newTopic === true ? { newTopic: true } : {}),
+    });
+  });
+  ipcMain.handle(desktopIpc.sendPhoneTestNotification, async (event) => {
+    windows.windowForSender(event.sender);
+    return capabilities.sendPhoneTestNotification();
   });
   ipcMain.handle(desktopIpc.restartApp, (event) => {
     windows.windowForSender(event.sender);

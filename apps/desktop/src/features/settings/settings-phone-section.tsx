@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PhoneAccessState, PhonePairing } from "../../../contracts/phone-access";
+import type {
+  PhoneNotificationSettings,
+  PhoneNotificationSettingsView,
+} from "../../../contracts/phone-notifications";
+import { CopyButton } from "../../ui/copy-button";
+import { SettingsSwitch } from "./settings-controls";
 import { SettingsGroup, SettingsRow } from "./settings-utils";
 
 /**
@@ -12,11 +18,19 @@ export function SettingsPhoneSection() {
   const [label, setLabel] = useState("iPhone");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<PhoneNotificationSettingsView | null>(null);
+  const [server, setServer] = useState("");
+  const [testResult, setTestResult] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const api = window.piApp;
     if (!api?.getPhoneAccess) return;
     setAccess(await api.getPhoneAccess());
+    if (api.getPhoneNotifications) {
+      const next = await api.getPhoneNotifications();
+      setAlerts(next);
+      setServer(next.server);
+    }
   }, []);
 
   useEffect(() => {
@@ -48,6 +62,16 @@ export function SettingsPhoneSection() {
       if (pairing?.phone.id === phoneId) setPairing(null);
     });
 
+  const changeAlerts = (patch: Partial<PhoneNotificationSettings> & { newTopic?: boolean }) =>
+    run(async () => {
+      setTestResult(null);
+      const next = await window.piApp?.setPhoneNotifications?.(patch);
+      if (next) {
+        setAlerts(next);
+        setServer(next.server);
+      }
+    });
+
   const tailscale = access?.tailscaleAddress ?? null;
 
   return (
@@ -67,6 +91,95 @@ export function SettingsPhoneSection() {
           <span className="settings-row__value" data-testid="phone-tailscale-status">
             {access === null ? "Checking…" : tailscale ? "Connected" : "Not running"}
           </span>
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Notifications"
+        description="Get an iPhone alert when a chat needs your decision or finishes. Subagents never alert. Nothing is sent while you are looking at that chat."
+      >
+        <SettingsRow
+          title="Notify my iPhone"
+          description="Install ntfy on your iPhone and subscribe to this topic."
+        >
+          <SettingsSwitch
+            label="Notify my iPhone"
+            checked={alerts?.enabled ?? false}
+            disabled={busy || !alerts}
+            onChange={(enabled) => {
+              changeAlerts({ enabled }).catch(reportError);
+            }}
+          />
+        </SettingsRow>
+        <SettingsRow title="ntfy server" description="Leave as is unless you run your own.">
+          <input
+            className="settings-text-input"
+            aria-label="ntfy server"
+            value={server}
+            spellCheck={false}
+            onChange={(event) => setServer(event.target.value)}
+            onBlur={() => {
+              if (alerts && server !== alerts.server) changeAlerts({ server }).catch(reportError);
+            }}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title="Topic"
+          description="Anyone who knows it can read your alerts, so keep it private."
+        >
+          <span className="settings-phone__pair">
+            <input
+              className="settings-text-input"
+              aria-label="ntfy topic"
+              readOnly
+              value={alerts?.topic ?? ""}
+            />
+            <button
+              type="button"
+              className="button button--secondary"
+              disabled={busy || !alerts}
+              onClick={() => {
+                changeAlerts({ newTopic: true }).catch(reportError);
+              }}
+            >
+              New topic
+            </button>
+          </span>
+        </SettingsRow>
+        <SettingsRow
+          title="Subscribe link"
+          description="Paste it in the ntfy app, or open it on the iPhone."
+        >
+          <span className="settings-phone__pair">
+            <input
+              className="settings-text-input"
+              aria-label="ntfy subscribe link"
+              readOnly
+              value={alerts?.subscribeUrl ?? ""}
+            />
+            <CopyButton
+              text={alerts?.subscribeUrl ?? ""}
+              label="Copy subscribe link"
+              className="button button--secondary"
+              showLabel
+            />
+          </span>
+        </SettingsRow>
+        <SettingsRow title="Send test" description={testResult ?? "Sends one alert now."}>
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={busy || !alerts}
+            data-testid="phone-notify-test"
+            onClick={() => {
+              run(async () => {
+                const result = await window.piApp?.sendPhoneTestNotification?.();
+                if (result) setTestResult(result.message);
+              }).catch(reportError);
+            }}
+          >
+            Send test
+          </button>
         </SettingsRow>
       </SettingsGroup>
 

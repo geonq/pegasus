@@ -1,4 +1,9 @@
 import type { PhoneAccessState, PhonePairing } from "./phone-access";
+import type {
+  PhoneNotificationSettings,
+  PhoneNotificationSettingsView,
+  PhoneNotificationTestResult,
+} from "./phone-notifications";
 import type { DesktopStateUpdate } from "./state-patch";
 import type {
   ExtensionViewOpenFile,
@@ -264,6 +269,9 @@ export const desktopIpc = {
   getPhoneAccess: "pi-gui:get-phone-access",
   pairPhone: "pi-gui:pair-phone",
   revokePhone: "pi-gui:revoke-phone",
+  getPhoneNotifications: "pi-gui:get-phone-notifications",
+  setPhoneNotifications: "pi-gui:set-phone-notifications",
+  sendPhoneTestNotification: "pi-gui:send-phone-test-notification",
   restartApp: "pi-gui:restart-app",
   getSignIns: "pi-gui:get-sign-ins",
   revealWorkspaceFile: "pi-gui:reveal-workspace-file",
@@ -1019,6 +1027,12 @@ export interface PiDesktopApi {
   getPhoneAccess?(): Promise<PhoneAccessState>;
   pairPhone?(label: string): Promise<PhonePairing>;
   revokePhone?(phoneId: string): Promise<void>;
+  /** Settings › Phone › Notifications: iPhone alerts through ntfy. */
+  getPhoneNotifications?(): Promise<PhoneNotificationSettingsView>;
+  setPhoneNotifications?(
+    patch: Partial<PhoneNotificationSettings> & { readonly newTopic?: boolean },
+  ): Promise<PhoneNotificationSettingsView>;
+  sendPhoneTestNotification?(): Promise<PhoneNotificationTestResult>;
   /** Relaunch Pegasus (applies phone pairing changes). */
   restartApp?(): Promise<void>;
   /** The latest hourly sign-in check for every provider (a memory read). */
