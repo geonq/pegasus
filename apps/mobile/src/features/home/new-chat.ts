@@ -86,3 +86,16 @@ export function thinkingOptions(model: NewChatModel | undefined): readonly strin
   if (!model || model.thinkingLevels.length === 0) return THINKING_LEVELS;
   return THINKING_LEVELS.filter((level) => model.thinkingLevels.includes(level));
 }
+
+/**
+ * The project a new chat starts in: what the owner picked, else the one the screen was opened for,
+ * else the only project there is. Never the PC's selected workspace and never "the first project":
+ * a guess here starts the chat in the wrong project. "" means none is chosen yet.
+ */
+export function newChatProjectId(
+  picked: string | undefined,
+  routeId: string | undefined,
+  projects: readonly { readonly id: string }[],
+): string {
+  return picked ?? routeId ?? (projects.length === 1 ? (projects[0]?.id ?? "") : "");
+}

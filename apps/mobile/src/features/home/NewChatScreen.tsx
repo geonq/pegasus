@@ -41,6 +41,7 @@ import { photoName } from "../chat/photo-name";
 import { attachmentProblem, IMAGES_MAX_COUNT, type ImageAttachment } from "../chat/wire";
 import {
   canOfferNewWorktree,
+  newChatProjectId,
   newChatRuntime,
   startPrompt,
   thinkingOptions,
@@ -83,10 +84,10 @@ export default function NewChatScreen({
   const largeText = isAccessibilityFontScale(fontScale);
   const { state, loadRuntime, startThread } = usePegasus();
   const projects = useMemo(() => (state ? projectsOf(state) : []), [state]);
-  const [workspaceId, setWorkspaceId] = useState(
-    route.params?.workspaceId ?? state?.selectedWorkspaceId ?? "",
-  );
-  const project = projects.find((entry) => entry.id === workspaceId) ?? projects[0];
+  const [picked, setPicked] = useState<string | undefined>();
+  const workspaceId = newChatProjectId(picked, route.params?.workspaceId, projects);
+  // Exact match only: a chat never silently starts in another project.
+  const project = projects.find((entry) => entry.id === workspaceId);
   const runtime = useMemo(() => newChatRuntime(state, project?.id ?? ""), [state, project?.id]);
   const [model, setModel] = useState<NewChatModel | undefined>();
   const [level, setLevel] = useState<string | undefined>();
@@ -111,7 +112,10 @@ export default function NewChatScreen({
   const ready = Boolean(project && (promptForStart || images.length > 0)) && !starting;
 
   const start = () => {
-    if (!project || !ready) return;
+    if (!project || !ready) {
+      if (!starting) setError("Choose a project first. That project is not on this PC.");
+      return;
+    }
     setStarting(true);
     setError(null);
     startThread({
@@ -184,7 +188,7 @@ export default function NewChatScreen({
         selected: entry.id === project?.id,
         onPress: () => {
           if (entry.id === project?.id) return;
-          setWorkspaceId(entry.id);
+          setPicked(entry.id);
           setModel(undefined);
           setLevel(undefined);
         },
@@ -361,7 +365,7 @@ export default function NewChatScreen({
                 { color: palette.textSoft },
               ]}
             >
-              {project?.name ?? "No project"} · {shownModel?.label ?? "Project default"}
+              {project?.name ?? "Choose a project"} · {shownModel?.label ?? "Project default"}
             </Text>
           </View>
         </View>
@@ -388,7 +392,7 @@ export default function NewChatScreen({
           title="Where"
         >
           <ListRow
-            detail={project?.name ?? "None"}
+            detail={project?.name ?? "Choose a project"}
             label="Project"
             leading={<Icon name="folder" color={palette.textMuted} />}
             menu={projectMenu}
