@@ -29,6 +29,9 @@ appId: dev.geonq.pegasus
 - takeScreenshot: new-divider
 
 # A finished turn folds behind "Worked for": open it, fold it; the divider and the count stay.
+- scrollUntilVisible:
+    element: "Worked for .*steps?"
+    direction: UP
 - tapOn: "Worked for .*steps?"
 - takeScreenshot: turn-open
 - tapOn: "Worked for .*steps?"
