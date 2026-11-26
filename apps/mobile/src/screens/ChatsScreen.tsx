@@ -259,7 +259,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
           >
             <View style={[styles.liveDot, { backgroundColor: dot }]} />
             <Text
-              maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+              maxFontSizeMultiplier={maxFontScale.chrome}
               numberOfLines={largeText ? undefined : 2}
               style={[
                 text.footnote,
@@ -267,7 +267,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
                 {
                   lineHeight: scaledLineHeight(
                     text.footnote.lineHeight,
-                    largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                    Math.min(fontScale, maxFontScale.chrome),
                   ),
                   color: palette.textMuted,
                 },
@@ -360,7 +360,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
               weight="semibold"
             />
             <Text
-              maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+              maxFontSizeMultiplier={maxFontScale.chrome}
               style={[
                 text.subheadline,
                 styles.scopeText,

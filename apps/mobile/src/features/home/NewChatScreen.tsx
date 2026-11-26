@@ -227,7 +227,12 @@ export default function NewChatScreen({
           onPress={() => navigation.goBack()}
           style={styles.textButton}
         >
-          <Text style={[text.body, { color: palette.textMuted }]}>Cancel</Text>
+          <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
+            style={[text.body, { color: palette.textMuted }]}
+          >
+            Cancel
+          </Text>
         </PressableScale>
       }
       sheet
@@ -357,7 +362,7 @@ export default function NewChatScreen({
               </Text>
             </PressableScale>
             <Text
-              maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+              maxFontSizeMultiplier={maxFontScale.chrome}
               style={[
                 text.caption,
                 styles.flex,
