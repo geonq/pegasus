@@ -4,7 +4,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { isAccessibilityFontScale } from "../../ui/accessibility-layout";
 import { GlassCard, Icon, PressableScale, Spinner } from "../../ui";
-import { hitSize, motion, radius, spacing, text, usePalette } from "../../theme";
+import { hitSize, maxFontScale, motion, radius, spacing, text, usePalette } from "../../theme";
 
 const ENTER = FadeIn.duration(motion.slow).reduceMotion(ReduceMotion.System);
 const EXIT = FadeOut.duration(motion.fast).reduceMotion(ReduceMotion.System);
@@ -58,7 +58,10 @@ export function FloatingStatus({
               style={styles.pillInner}
             >
               <Spinner size={12} />
-              <Text style={[text.footnote, styles.flexText, { color: palette.text }]}>
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.footnote, styles.flexText, { color: palette.text }]}
+              >
                 <Text style={styles.semibold}>{stopping ? "Stopping…" : "Working"}</Text>
                 <Text style={[styles.tabular, { color: palette.textMuted }]}>
                   {stopping ? "" : ` · ${elapsed}${working.step ? ` · ${working.step}` : ""}`}

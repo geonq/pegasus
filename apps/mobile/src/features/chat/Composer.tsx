@@ -528,7 +528,12 @@ function PillFace({
       ]}
     >
       <Icon name={icon} color={palette.textMuted} size={12} />
-      <Text style={[text.footnote, styles.pillText, { color: palette.textMuted }]}>{label}</Text>
+      <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
+        style={[text.footnote, styles.pillText, { color: palette.textMuted }]}
+      >
+        {label}
+      </Text>
       <Icon name="chevron.down" color={palette.textSoft} size={8} weight="bold" />
     </View>
   );

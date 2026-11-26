@@ -3,7 +3,7 @@ import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated
 import type { OrchestrationChildThread } from "../../api/types";
 import { usePegasus } from "../../state/PegasusProvider";
 import { GlassCard, Icon, PressableScale, StatusDot, type DotStatus } from "../../ui";
-import { hitSize, motion, radius, spacing, text, usePalette } from "../../theme";
+import { hitSize, maxFontScale, motion, radius, spacing, text, usePalette } from "../../theme";
 import {
   AGENT_STATUS_LABELS,
   agentSummaryParts,
@@ -73,6 +73,7 @@ export function AgentsPill({
             )}
           </View>
           <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
             style={[
               text.footnote,
               styles.shrink,
