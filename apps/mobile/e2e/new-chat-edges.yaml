@@ -34,6 +34,9 @@ appId: dev.geonq.pegasus
 # A photo and no text: Start works, and the chat opens with the photo.
 - tapOn: "New chat"
 - tapOn: "Where"
+# Opened from All projects, no project is chosen (e0d3cb7e): pick one, or Start stays off.
+- tapOn: "Project, .*"
+- tapOn: "seher"
 - tapOn: "Add photos"
 - extendedWaitUntil:
     visible: "Photos"
