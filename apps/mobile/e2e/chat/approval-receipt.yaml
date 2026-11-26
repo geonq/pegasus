@@ -6,13 +6,13 @@ appId: dev.geonq.pegasus
     file: _launch.yaml
     env:
       SCREEN: ChatWaiting
-- assertVisible: "Run the database migration?"
+- assertVisible: "Run the database migration\\?"
 - takeScreenshot: approval-card
 - tapOn: "Allow once"
 - extendedWaitUntil:
     visible: "Run the database migration\\?: Allowed"
     timeout: 5000
-- assertVisible: "Which backoff should retries use?"
+- assertVisible: "Which backoff should retries use\\?"
 - tapOn: "5, 10, 20 minutes"
 - extendedWaitUntil:
     visible: "Which backoff should retries use\\?: Chose 5, 10, 20 minutes"
