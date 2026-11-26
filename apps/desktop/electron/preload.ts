@@ -1,4 +1,9 @@
 import type { PhoneAccessState, PhonePairing } from "../contracts/phone-access";
+import type {
+  PhoneNotificationSettings,
+  PhoneNotificationSettingsView,
+  PhoneNotificationTestResult,
+} from "../contracts/phone-notifications";
 import type { DesktopStateUpdate } from "../contracts/state-patch";
 import type {
   ExtensionViewOpenFile,
@@ -730,6 +735,19 @@ const localPiDesktopApi = {
     ipcRenderer.invoke(desktopIpc.pairPhone, label) as Promise<PhonePairing>,
   revokePhone: (phoneId: string) =>
     ipcRenderer.invoke(desktopIpc.revokePhone, phoneId) as Promise<void>,
+  getPhoneNotifications: () =>
+    ipcRenderer.invoke(desktopIpc.getPhoneNotifications) as Promise<PhoneNotificationSettingsView>,
+  setPhoneNotifications: (
+    patch: Partial<PhoneNotificationSettings> & { readonly newTopic?: boolean },
+  ) =>
+    ipcRenderer.invoke(
+      desktopIpc.setPhoneNotifications,
+      patch,
+    ) as Promise<PhoneNotificationSettingsView>,
+  sendPhoneTestNotification: () =>
+    ipcRenderer.invoke(
+      desktopIpc.sendPhoneTestNotification,
+    ) as Promise<PhoneNotificationTestResult>,
   restartApp: () => ipcRenderer.invoke(desktopIpc.restartApp) as Promise<void>,
   getSignIns: () => ipcRenderer.invoke(desktopIpc.getSignIns) as Promise<readonly SignInStatus[]>,
   readWorkspaceFile: (workspaceId: string, filePath: string) =>

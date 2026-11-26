@@ -90,6 +90,7 @@ import { mapActiveRuns } from "./usage/active-runs";
 import { resolveExistingWorkspacePath } from "./platform/files/workspace-paths";
 import { MAIN_DEV_RELOAD_MARKER } from "./dev-reload-main-probe";
 import { NotificationManager } from "./platform/notification-manager";
+import { PhoneNotifier } from "./remote/phone-notifier";
 import { createRemoteNotificationStore } from "./platform/remote-notification-source";
 import { NotificationPermissionService } from "./platform/notification-permission";
 import { openReleasesPage } from "./platform/update-checker";
@@ -285,6 +286,11 @@ let mainWindow: BrowserWindow | null = null;
 let launchWindow: BrowserWindow | undefined;
 let appTray: Tray | undefined;
 let notificationManager: NotificationManager | undefined;
+let phoneNotifier: PhoneNotifier | undefined;
+function readyPhoneNotifier(): PhoneNotifier {
+  if (!phoneNotifier) throw new Error("Pegasus is still starting.");
+  return phoneNotifier;
+}
 let remoteNotifications: ReturnType<typeof createRemoteNotificationStore> | undefined;
 let notificationPermissionService: NotificationPermissionService | undefined;
 let terminalService: TerminalService | undefined;
@@ -1794,6 +1800,19 @@ app
           },
     );
     stopNotifications = notificationManager.start();
+    phoneNotifier = new PhoneNotifier(
+      path.join(configuredUserDataDir, "phone-notifications.json"),
+      () => mainWindow,
+    );
+    if (!remoteNotifications) {
+      // Chats run on this PC only; a Mac client's phone alerts come from the PC itself.
+      const stopPhone = phoneNotifier.start(store);
+      const stopDesktop = stopNotifications;
+      stopNotifications = () => {
+        stopPhone();
+        stopDesktop();
+      };
+    }
     if (!isDev) {
       stopUpdateChecker = createAppUpdater().start();
     }
@@ -1938,6 +1957,9 @@ app
         getPhoneAccess: () => readPhoneAccess(phoneAccessOptions()),
         pairPhone: (label) => pairPhone(phoneAccessOptions(), label),
         revokePhone: (phoneId) => revokePhone(phoneAccessOptions(), phoneId),
+        getPhoneNotifications: () => readyPhoneNotifier().get(),
+        setPhoneNotifications: (patch) => readyPhoneNotifier().update(patch),
+        sendPhoneTestNotification: () => readyPhoneNotifier().sendTest(),
         restartApp: () => {
           app.relaunch();
           app.quit();
