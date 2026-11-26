@@ -609,6 +609,7 @@ export function ChatScreen({
             <Spinner color={palette.textMuted} size={12} />
           )}
           <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
             style={[
               text.footnote,
               styles.flex,
@@ -618,7 +619,10 @@ export function ChatScreen({
             {banner.line}
           </Text>
           {banner.tone === "warning" ? (
-            <Text style={[text.footnote, styles.semibold, { color: palette.warningText }]}>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[text.footnote, styles.semibold, { color: palette.warningText }]}
+            >
               Try again
             </Text>
           ) : null}

@@ -1,7 +1,7 @@
 import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { isAccessibilityFontScale, scaledLineHeight } from "./accessibility-layout";
-import { hitSize, radius, spacing, text, usePalette } from "../theme";
+import { scaledLineHeight } from "./accessibility-layout";
+import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../theme";
 import { Icon } from "./Icon";
 import { MenuButton } from "./MenuButton";
 import type { MenuSection } from "./menu-model";
@@ -20,6 +20,7 @@ export function SectionHeader({
   return (
     <View style={styles.header}>
       <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
         accessibilityRole="header"
         style={[
           text.footnote,
@@ -73,6 +74,7 @@ export function ListGroup({
       </View>
       {footer ? (
         <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
           style={[
             text.footnote,
             styles.footer,
@@ -92,7 +94,7 @@ export function ListGroup({
 export interface ListRowProps {
   readonly label: string;
   readonly description?: string;
-  /** Short value on the trailing side; stacks under the label at very large text sizes. */
+  /** Short value on the trailing side. */
   readonly detail?: string;
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
@@ -125,7 +127,6 @@ export function ListRow({
 }: ListRowProps) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
-  const stackDetail = isAccessibilityFontScale(fontScale);
   const labelColor =
     tone === "danger" ? palette.danger : tone === "accent" ? palette.accentText : palette.text;
   const content = (
@@ -133,6 +134,7 @@ export function ListRow({
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.body}>
         <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
           style={[
             text.body,
             { lineHeight: scaledLineHeight(text.body.lineHeight, fontScale), color: labelColor },
@@ -142,6 +144,7 @@ export function ListRow({
         </Text>
         {description ? (
           <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
             style={[
               text.footnote,
               {
@@ -153,22 +156,10 @@ export function ListRow({
             {description}
           </Text>
         ) : null}
-        {detail && stackDetail ? (
-          <Text
-            style={[
-              text.footnote,
-              {
-                lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
-                color: palette.textMuted,
-              },
-            ]}
-          >
-            {detail}
-          </Text>
-        ) : null}
       </View>
-      {detail && !stackDetail ? (
+      {detail ? (
         <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
           style={[
             text.body,
             styles.detail,

@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { PressableScale, Icon } from "../../ui";
-import { hitSize, radius, spacing, text, usePalette } from "../../theme";
+import { maxFontScale, hitSize, radius, spacing, text, usePalette } from "../../theme";
 
 /**
  * T3's usage-limit recovery card, for a turn the provider refused for its limit: when the plan
@@ -37,17 +37,28 @@ export function LimitCard({
     >
       <Icon color={palette.warningText} name="hourglass" size={15} />
       <View style={styles.body}>
-        <Text style={[text.subheadline, styles.semibold, { color: palette.textStrong }]}>
+        <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.subheadline, styles.semibold, { color: palette.textStrong }]}
+        >
           {lead}
         </Text>
-        <Text style={[text.footnote, { color: palette.textMuted }]}>{line}</Text>
+        <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.footnote, { color: palette.textMuted }]}
+        >
+          {line}
+        </Text>
         <PressableScale
           accessibilityRole="button"
           hitSlop={{ left: 8, right: 8 }}
           onPress={onUsage}
           style={styles.action}
         >
-          <Text style={[text.footnote, styles.semibold, { color: palette.accentText }]}>
+          <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
+            style={[text.footnote, styles.semibold, { color: palette.accentText }]}
+          >
             See usage
           </Text>
         </PressableScale>

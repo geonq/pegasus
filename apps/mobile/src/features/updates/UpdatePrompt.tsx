@@ -3,7 +3,7 @@ import * as Updates from "expo-updates";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { hitSize, radius, spacing, text, usePalette } from "../../theme";
+import { maxFontScale, hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { GlassCard, Icon } from "../../ui";
 import { shouldCheck } from "./update-check";
 
@@ -40,10 +40,16 @@ export function UpdatePrompt() {
         <View accessibilityRole="summary" accessibilityLiveRegion="polite" style={styles.row}>
           <Icon color={palette.accentText} name="arrow.down.circle.fill" size={18} />
           <View style={styles.line}>
-            <Text style={[text.subheadline, styles.strong, { color: palette.textStrong }]}>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[text.subheadline, styles.strong, { color: palette.textStrong }]}
+            >
               Update ready
             </Text>
-            <Text style={[text.caption, { color: palette.textMuted }]}>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[text.caption, { color: palette.textMuted }]}
+            >
               Restart to use the new version
             </Text>
           </View>
@@ -54,7 +60,12 @@ export function UpdatePrompt() {
             onPress={() => setDismissed(true)}
             style={styles.action}
           >
-            <Text style={[text.subheadline, { color: palette.textMuted }]}>Later</Text>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[text.subheadline, { color: palette.textMuted }]}
+            >
+              Later
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -66,7 +77,10 @@ export function UpdatePrompt() {
             }}
             style={styles.action}
           >
-            <Text style={[text.subheadline, styles.strong, { color: palette.accentText }]}>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[text.subheadline, styles.strong, { color: palette.accentText }]}
+            >
               Restart
             </Text>
           </Pressable>

@@ -80,9 +80,12 @@ export function AgentsPill({
               { lineHeight: text.footnote.lineHeight, color: palette.text },
             ]}
           >
-            <Text style={styles.semibold}>{total}</Text>
+            <Text maxFontSizeMultiplier={maxFontScale.chrome} style={styles.semibold}>
+              {total}
+            </Text>
             {parts.map((part) => (
               <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
                 key={part.text}
                 style={{
                   color:
@@ -123,7 +126,12 @@ export function AgentsSheet({
   const groups = groupAgents(agents);
   if (groups.length === 0) {
     return (
-      <Text style={[text.subheadline, { color: palette.textMuted }]}>No agents in this chat.</Text>
+      <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
+        style={[text.subheadline, { color: palette.textMuted }]}
+      >
+        No agents in this chat.
+      </Text>
     );
   }
   const modelOf = (agent: OrchestrationChildThread) => {
@@ -143,6 +151,7 @@ export function AgentsSheet({
       {groups.map((group) => (
         <View key={group.id} style={styles.group}>
           <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
             accessibilityRole="header"
             style={[
               text.footnote,
@@ -182,6 +191,7 @@ export function AgentsSheet({
                   </View>
                   <View style={styles.body}>
                     <Text
+                      maxFontSizeMultiplier={maxFontScale.chrome}
                       style={[
                         text.subheadline,
                         {
@@ -193,6 +203,7 @@ export function AgentsSheet({
                       {agent.title || "Agent"}
                     </Text>
                     <Text
+                      maxFontSizeMultiplier={maxFontScale.chrome}
                       style={[
                         text.caption,
                         {
@@ -202,6 +213,7 @@ export function AgentsSheet({
                       ]}
                     >
                       <Text
+                        maxFontSizeMultiplier={maxFontScale.chrome}
                         style={[
                           styles.semibold,
                           {
@@ -220,6 +232,7 @@ export function AgentsSheet({
                     </Text>
                     {agent.latestTranscript && agent.status !== "complete" ? (
                       <Text
+                        maxFontSizeMultiplier={maxFontScale.chrome}
                         style={[
                           text.caption,
                           {

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { StreamStatus } from "../../api/client";
 import { usePegasus } from "../../state/PegasusProvider";
-import { hitSize, radius, spacing, text, usePalette } from "../../theme";
+import { maxFontScale, hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { Icon, Spinner, useOverlay } from "../../ui";
 import { clockTime } from "./home-text";
 
@@ -75,6 +75,7 @@ export function ConnectionBanner({ lastUpdate }: { readonly lastUpdate?: number 
         <Spinner color={palette.textMuted} size={12} />
       )}
       <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
         style={[
           text.footnote,
           styles.line,
@@ -94,7 +95,10 @@ export function ConnectionBanner({ lastUpdate }: { readonly lastUpdate?: number 
             { backgroundColor: palette.surfaceElevated, opacity: pressed ? 0.7 : 1 },
           ]}
         >
-          <Text style={[text.footnote, styles.actionText, { color: palette.textStrong }]}>
+          <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
+            style={[text.footnote, styles.actionText, { color: palette.textStrong }]}
+          >
             {action.label}
           </Text>
         </Pressable>

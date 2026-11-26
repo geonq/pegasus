@@ -5,7 +5,7 @@ import { pendingDialogsOf } from "../../api/chats";
 import type { DesktopAppState, PendingDialog, PendingDialogAnswer } from "../../api/types";
 import { ApprovalCard } from "../../components/ApprovalCard";
 import { Icon } from "../../ui";
-import { motion, radius, spacing, text, usePalette } from "../../theme";
+import { maxFontScale, motion, radius, spacing, text, usePalette } from "../../theme";
 import { settle, type Receipt } from "./receipts";
 
 const ENTER = FadeIn.duration(motion.slow).reduceMotion(ReduceMotion.System);
@@ -120,6 +120,7 @@ function FromLine({ name }: { readonly name: string }) {
     <View style={styles.from}>
       <Icon color={palette.textSoft} name="person.2" size={11} />
       <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
         style={[
           text.caption,
           styles.flex,
@@ -154,15 +155,24 @@ function ReceiptRow({ receipt }: { readonly receipt: Receipt }) {
       layout={LAYOUT}
       style={[styles.receipt, { borderLeftColor: palette.lineStrong }]}
     >
-      <Text style={[text.footnote, { lineHeight: text.footnote.lineHeight, color: palette.text }]}>
+      <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
+        style={[text.footnote, { lineHeight: text.footnote.lineHeight, color: palette.text }]}
+      >
         {receipt.title}
       </Text>
       <View style={styles.outcome}>
         <Icon color={color} name={icon} size={12} />
-        <Text style={[text.caption, styles.flex, { lineHeight: text.caption.lineHeight, color }]}>
+        <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.caption, styles.flex, { lineHeight: text.caption.lineHeight, color }]}
+        >
           {receipt.outcome}
           {receipt.from ? (
-            <Text style={{ color: palette.textSoft }}>{` · ${receipt.from}`}</Text>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={{ color: palette.textSoft }}
+            >{` · ${receipt.from}`}</Text>
           ) : null}
         </Text>
       </View>
