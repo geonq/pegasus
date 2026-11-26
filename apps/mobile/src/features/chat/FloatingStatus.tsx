@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { formatDuration } from "../../api/worklog";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import { isAccessibilityFontScale } from "../../ui/accessibility-layout";
 import { GlassCard, Icon, PressableScale, Spinner } from "../../ui";
-import { hitSize, maxFontScale, motion, radius, spacing, text, usePalette } from "../../theme";
+import { hitSize, motion, radius, spacing, text, usePalette } from "../../theme";
 
 const ENTER = FadeIn.duration(motion.slow).reduceMotion(ReduceMotion.System);
 const EXIT = FadeOut.duration(motion.fast).reduceMotion(ReduceMotion.System);
@@ -30,6 +31,8 @@ export function FloatingStatus({
   readonly onJump: () => void;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   // The clock lives here, so only this pill re-renders every second, not the transcript.
   const [now, setNow] = useState(() => Date.now());
   const since = working?.since;
@@ -42,7 +45,7 @@ export function FloatingStatus({
   if (!working && !showJump) return null;
   const elapsed = working ? formatDuration(now - working.since) : "";
   return (
-    <View pointerEvents="box-none" style={styles.row}>
+    <View pointerEvents="box-none" style={[styles.row, largeText ? styles.rowLarge : null]}>
       {working ? (
         <Animated.View entering={ENTER} exiting={EXIT} style={styles.shrink}>
           <GlassCard padded={false} style={styles.pill}>
@@ -55,11 +58,7 @@ export function FloatingStatus({
               style={styles.pillInner}
             >
               <Spinner size={12} />
-              <Text
-                maxFontSizeMultiplier={maxFontScale.chrome}
-                numberOfLines={1}
-                style={[text.footnote, styles.flexText, { color: palette.text }]}
-              >
+              <Text style={[text.footnote, styles.flexText, { color: palette.text }]}>
                 <Text style={styles.semibold}>{stopping ? "Stopping…" : "Working"}</Text>
                 <Text style={[styles.tabular, { color: palette.textMuted }]}>
                   {stopping ? "" : ` · ${elapsed}${working.step ? ` · ${working.step}` : ""}`}
@@ -72,7 +71,11 @@ export function FloatingStatus({
         <View style={styles.shrink} />
       )}
       {showJump ? (
-        <Animated.View entering={ENTER} exiting={EXIT} style={styles.keep}>
+        <Animated.View
+          entering={ENTER}
+          exiting={EXIT}
+          style={[styles.keep, largeText ? styles.keepLarge : null]}
+        >
           <GlassCard padded={false} style={styles.jump}>
             <PressableScale
               accessibilityLabel={unread > 0 ? `Jump to latest, ${unread} new` : "Jump to latest"}
@@ -84,8 +87,6 @@ export function FloatingStatus({
               <Icon name="arrow.down" color={palette.text} size={16} weight="semibold" />
               {unread > 0 ? (
                 <Text
-                  maxFontSizeMultiplier={maxFontScale.chrome}
-                  numberOfLines={1}
                   style={[
                     text.footnote,
                     styles.semibold,
@@ -112,9 +113,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.gutter,
     paddingBottom: spacing.xs,
   },
+  rowLarge: { flexDirection: "column", alignItems: "stretch" },
   shrink: { flexShrink: 1, flexGrow: 1, alignItems: "flex-start" },
   // The jump button keeps its label's width; the Working pill gives way instead.
   keep: { flexShrink: 0 },
+  keepLarge: { alignSelf: "flex-end" },
   pill: { borderRadius: radius.pill, maxWidth: "100%" },
   pillInner: {
     minHeight: 36,

@@ -1,9 +1,9 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import type { OrchestrationChildThread } from "../../api/types";
 import { usePegasus } from "../../state/PegasusProvider";
 import { GlassCard, Icon, PressableScale, StatusDot, type DotStatus } from "../../ui";
-import { hitSize, maxFontScale, motion, radius, spacing, text, usePalette } from "../../theme";
+import { hitSize, motion, radius, spacing, text, usePalette } from "../../theme";
 import {
   AGENT_STATUS_LABELS,
   agentSummaryParts,
@@ -44,6 +44,7 @@ export function AgentsPill({
   readonly onPress: () => void;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const { total, parts } = agentSummaryParts(counts);
   const lead: DotStatus =
     counts.waiting > 0
@@ -73,9 +74,11 @@ export function AgentsPill({
             )}
           </View>
           <Text
-            maxFontSizeMultiplier={maxFontScale.chrome}
-            numberOfLines={1}
-            style={[text.footnote, styles.shrink, { color: palette.text }]}
+            style={[
+              text.footnote,
+              styles.shrink,
+              { lineHeight: text.footnote.lineHeight * fontScale, color: palette.text },
+            ]}
           >
             <Text style={styles.semibold}>{total}</Text>
             {parts.map((part) => (
@@ -115,6 +118,7 @@ export function AgentsSheet({
   readonly onOpen: (agent: OrchestrationChildThread) => void;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const { state } = usePegasus();
   const agents = useChatAgents(workspaceId, sessionId);
   const groups = groupAgents(agents);
@@ -141,8 +145,11 @@ export function AgentsSheet({
         <View key={group.id} style={styles.group}>
           <Text
             accessibilityRole="header"
-            maxFontSizeMultiplier={maxFontScale.chrome}
-            style={[text.footnote, styles.groupTitle, { color: palette.textMuted }]}
+            style={[
+              text.footnote,
+              styles.groupTitle,
+              { lineHeight: text.footnote.lineHeight * fontScale, color: palette.textMuted },
+            ]}
           >
             {group.title} · {group.agents.length}
           </Text>
@@ -175,13 +182,25 @@ export function AgentsSheet({
                     <StatusDot status={DOT[agent.status]} />
                   </View>
                   <View style={styles.body}>
-                    <Text numberOfLines={2} style={[text.subheadline, { color: palette.text }]}>
+                    <Text
+                      style={[
+                        text.subheadline,
+                        {
+                          lineHeight: text.subheadline.lineHeight * fontScale,
+                          color: palette.text,
+                        },
+                      ]}
+                    >
                       {agent.title || "Agent"}
                     </Text>
                     <Text
-                      maxFontSizeMultiplier={maxFontScale.chrome}
-                      numberOfLines={1}
-                      style={[text.caption, { color: palette.textMuted }]}
+                      style={[
+                        text.caption,
+                        {
+                          lineHeight: text.caption.lineHeight * fontScale,
+                          color: palette.textMuted,
+                        },
+                      ]}
                     >
                       <Text
                         style={[
@@ -201,7 +220,15 @@ export function AgentsSheet({
                       {meta ? ` · ${meta}` : ""}
                     </Text>
                     {agent.latestTranscript && agent.status !== "complete" ? (
-                      <Text numberOfLines={1} style={[text.caption, { color: palette.textSoft }]}>
+                      <Text
+                        style={[
+                          text.caption,
+                          {
+                            lineHeight: text.caption.lineHeight * fontScale,
+                            color: palette.textSoft,
+                          },
+                        ]}
+                      >
                         {agent.latestTranscript}
                       </Text>
                     ) : null}

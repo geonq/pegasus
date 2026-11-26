@@ -5,11 +5,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type HostInstance,
 } from "react-native";
 import { LinearTransition, ReduceMotion, useSharedValue } from "react-native-reanimated";
@@ -29,6 +29,7 @@ import {
 } from "../features/home/home-view";
 import type { RootStackParamList } from "../navigation";
 import { usePegasus } from "../state/PegasusProvider";
+import { isAccessibilityFontScale, scaledLineHeight } from "../ui/accessibility-layout";
 import {
   BarButton,
   Button,
@@ -65,6 +66,8 @@ const ROW_LAYOUT = LinearTransition.duration(180).reduceMotion(ReduceMotion.Syst
 export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "Chats">) {
   const palette = usePalette();
   const scheme = useScheme();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const insets = useSafeAreaInsets();
   const overlay = useOverlay();
   const { state, status, pairing, refresh, setPinned, archive, unarchive, markRead } = usePegasus();
@@ -256,9 +259,19 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
           >
             <View style={[styles.liveDot, { backgroundColor: dot }]} />
             <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              numberOfLines={1}
-              style={[text.footnote, styles.flexShrink, { color: palette.textMuted }]}
+              maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+              numberOfLines={largeText ? undefined : 2}
+              style={[
+                text.footnote,
+                styles.flexShrink,
+                {
+                  lineHeight: scaledLineHeight(
+                    text.footnote.lineHeight,
+                    largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                  ),
+                  color: palette.textMuted,
+                },
+              ]}
             >
               {live ? "Connected · " : ""}
               {hostLine}
@@ -276,25 +289,34 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
           autoCorrect={false}
           clearButtonMode="while-editing"
           onChangeText={setQuery}
-          placeholder={scope ? `Search ${scope.name}` : "Search chats, steps and projects"}
+          placeholder={
+            largeText
+              ? "Search chats"
+              : scope
+                ? `Search ${scope.name}`
+                : "Search chats, steps and projects"
+          }
           keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           placeholderTextColor={palette.textSoft}
           returnKeyType="search"
-          style={[text.body, styles.searchInput, { color: palette.textStrong }]}
+          style={[
+            text.body,
+            styles.searchInput,
+            {
+              lineHeight: scaledLineHeight(text.body.lineHeight, fontScale),
+              color: palette.textStrong,
+            },
+          ]}
           value={query}
         />
       </View>
       {state ? (
-        <ScrollView
-          contentContainerStyle={styles.chips}
-          horizontal
-          keyboardShouldPersistTaps="handled"
-          showsHorizontalScrollIndicator={false}
-        >
+        <View style={styles.chips}>
           <Chip
             label="All"
             onPress={() => pickFilter("all")}
             selected={!query && filter === "all"}
+            allowWrap
           />
           <Chip
             count={chipCounts.needsYou}
@@ -303,6 +325,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             label="Needs you"
             onPress={() => pickFilter("needs-you")}
             selected={!query && filter === "needs-you"}
+            allowWrap
           />
           <Chip
             count={chipCounts.unread}
@@ -311,6 +334,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             label="Unread"
             onPress={() => pickFilter("unread")}
             selected={!query && filter === "unread"}
+            allowWrap
           />
           <Pressable
             accessibilityHint="Shows the chats of one project"
@@ -321,6 +345,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
             ref={scopeRef}
             style={({ pressed }) => [
               styles.scope,
+              largeText ? styles.scopeLarge : null,
               {
                 backgroundColor: scope ? palette.accentTint : palette.surface,
                 borderColor: scope ? palette.accentText : palette.borderDefault,
@@ -335,8 +360,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
               weight="semibold"
             />
             <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              numberOfLines={1}
+              maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
               style={[
                 text.subheadline,
                 styles.scopeText,
@@ -366,7 +390,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
               <Icon color={palette.textSoft} name="xmark.circle.fill" size={18} />
             </Pressable>
           ) : null}
-        </ScrollView>
+        </View>
       ) : null}
       <ConnectionBanner lastUpdate={stateAt} />
       {!query && filter === "unread" && unreadInScope > 0 ? (
@@ -515,8 +539,15 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
                 ) : null}
                 <Text
                   accessibilityRole="header"
-                  numberOfLines={1}
-                  style={[text.footnote, styles.headerText, { color: palette.textMuted }]}
+                  numberOfLines={largeText ? undefined : 2}
+                  style={[
+                    text.footnote,
+                    styles.headerText,
+                    {
+                      lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
+                      color: palette.textMuted,
+                    },
+                  ]}
                 >
                   {item.title}
                 </Text>
@@ -600,7 +631,13 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  host: { flexDirection: "row", alignItems: "center", gap: spacing.sm2, alignSelf: "flex-start" },
+  host: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
+    gap: spacing.sm2,
+    alignSelf: "flex-start",
+  },
   pressed: { opacity: 0.6 },
   flexShrink: { flexShrink: 1 },
   liveDot: { width: 7, height: 7, borderRadius: 4 },
@@ -616,11 +653,13 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, paddingVertical: spacing.sm },
   chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,
-    alignItems: "center",
+    alignItems: "flex-start",
   },
   scope: {
     flexDirection: "row",
@@ -632,6 +671,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  scopeLarge: { maxWidth: "100%" },
   scopeText: { flexShrink: 1 },
   reset: {
     width: hitSize.compact,
@@ -645,6 +685,7 @@ const styles = StyleSheet.create({
   skeletonText: { flex: 1, gap: spacing.sm },
   header: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: spacing.sm2,
     paddingLeft: spacing.xl,

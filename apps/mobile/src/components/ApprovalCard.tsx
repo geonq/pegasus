@@ -1,9 +1,10 @@
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import type { PendingDialog, PendingDialogAnswer } from "../api/types";
+import { isAccessibilityFontScale } from "../ui/accessibility-layout";
 import { Button, Icon, PressableScale } from "../ui";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette, useScheme } from "../theme";
+import { hitSize, radius, spacing, text, usePalette, useScheme } from "../theme";
 
 const KIND_LABELS: Record<PendingDialog["kind"], string> = {
   confirm: "Approval needed",
@@ -30,6 +31,8 @@ export function ApprovalCard({
 }) {
   const palette = usePalette();
   const scheme = useScheme();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const [draft, setDraft] = useState(
     dialog.kind === "input" || dialog.kind === "editor" ? (dialog.initialValue ?? "") : "",
   );
@@ -67,7 +70,7 @@ export function ApprovalCard({
         },
       ]}
     >
-      <View style={styles.head}>
+      <View style={[styles.head, largeText ? styles.headLarge : null]}>
         <View
           style={[
             styles.badge,
@@ -75,7 +78,6 @@ export function ApprovalCard({
           ]}
         >
           <Text
-            maxFontSizeMultiplier={maxFontScale.chrome}
             style={[text.caption2, { color: confirm ? palette.warningText : palette.accentText }]}
           >
             {KIND_LABELS[dialog.kind]}
@@ -92,7 +94,14 @@ export function ApprovalCard({
       {dialog.kind === "confirm" && dialog.message ? (
         <Text
           selectable
-          style={[styles.message, { color: palette.text, backgroundColor: palette.codeBlock }]}
+          style={[
+            styles.message,
+            {
+              lineHeight: text.footnote.lineHeight * fontScale,
+              color: palette.text,
+              backgroundColor: palette.codeBlock,
+            },
+          ]}
         >
           {dialog.message}
         </Text>
@@ -137,6 +146,7 @@ export function ApprovalCard({
           style={[
             styles.input,
             {
+              lineHeight: text.callout.lineHeight * fontScale,
               backgroundColor: palette.background,
               borderColor: palette.borderDefault,
               color: palette.text,
@@ -158,6 +168,7 @@ export function ApprovalCard({
           style={[
             styles.editor,
             {
+              lineHeight: text.footnote.lineHeight * fontScale,
               backgroundColor: palette.background,
               borderColor: palette.borderDefault,
               color: palette.text,
@@ -173,21 +184,21 @@ export function ApprovalCard({
         </Text>
       ) : null}
 
-      <View style={styles.actions}>
+      <View style={[styles.actions, largeText ? styles.actionsLarge : null]}>
         {dialog.kind === "confirm" ? (
           <>
             <Button
               busy={sending}
               label="Allow once"
               onPress={() => respond({ requestId: dialog.requestId, confirmed: true })}
-              style={styles.flex}
+              style={largeText ? styles.full : styles.flex}
               variant="primary"
             />
             <Button
               disabled={sending}
               label="Decline"
               onPress={() => respond({ requestId: dialog.requestId, confirmed: false })}
-              style={styles.flex}
+              style={largeText ? styles.full : styles.flex}
               variant="destructive"
             />
           </>
@@ -196,7 +207,7 @@ export function ApprovalCard({
             busy={sending}
             label="Submit"
             onPress={() => answerWith(draft)}
-            style={styles.flex}
+            style={largeText ? styles.full : styles.flex}
             variant="primary"
           />
         )}
@@ -223,6 +234,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 3,
   },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  headLarge: { flexDirection: "column", alignItems: "flex-start" },
   badge: { paddingHorizontal: spacing.sm2, paddingVertical: spacing.xxs, borderRadius: radius.sm2 },
   message: {
     ...text.footnote,
@@ -242,6 +254,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   flex: { flex: 1 },
+  full: { width: "100%" },
   input: {
     minHeight: hitSize.min,
     paddingHorizontal: spacing.md,
@@ -259,6 +272,7 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
   },
   actions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  actionsLarge: { flexDirection: "column", alignItems: "stretch" },
   later: {
     minHeight: hitSize.min,
     alignSelf: "center",

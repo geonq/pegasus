@@ -1,6 +1,13 @@
 import * as Haptics from "expo-haptics";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, type HostInstance } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type HostInstance,
+} from "react-native";
 import { relativeTime, waitingLabel, type ChatRow } from "../../api/chats";
 import {
   Icon,
@@ -12,6 +19,7 @@ import {
   type SwipeAction,
 } from "../../ui";
 import { cleanPreview, cleanTitle, elapsed } from "./home-text";
+import { isAccessibilityFontScale, scaledLineHeight } from "../../ui/accessibility-layout";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../../theme";
 
 export interface ChatRowActions {
@@ -52,6 +60,7 @@ function stateOf(row: ChatRow): {
 
 /** The run's clock, ticking on its own so the list does not re-render every few seconds. */
 function RunClock({ since, color }: { readonly since: string; readonly color: string }) {
+  const { fontScale } = useWindowDimensions();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5_000);
@@ -59,7 +68,17 @@ function RunClock({ since, color }: { readonly since: string; readonly color: st
   }, []);
   const value = elapsed(since, now);
   if (!value) return null;
-  return <Text style={[styles.tabular, { color }]}> {value}</Text>;
+  return (
+    <Text
+      style={[
+        styles.tabular,
+        { lineHeight: scaledLineHeight(text.subheadline.lineHeight, fontScale), color },
+      ]}
+    >
+      {" "}
+      {value}
+    </Text>
+  );
 }
 
 /**
@@ -90,6 +109,8 @@ export const ChatListRow = memo(function ChatListRow({
   readonly last: boolean;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const { openMenu } = useOverlay();
   const face = useRef<HostInstance>(null);
   const { session } = row;
@@ -281,11 +302,12 @@ export const ChatListRow = memo(function ChatListRow({
           <View style={styles.body}>
             <View style={styles.titleLine}>
               <Text
-                numberOfLines={1}
+                numberOfLines={largeText ? 2 : undefined}
                 style={[
                   text.subheadline,
                   styles.flex,
                   {
+                    lineHeight: scaledLineHeight(text.subheadline.lineHeight, fontScale),
                     color: palette.textStrong,
                     fontWeight: unread || waiting ? weight.semibold : weight.medium,
                   },
@@ -294,34 +316,73 @@ export const ChatListRow = memo(function ChatListRow({
                 {title}
               </Text>
               {pinned ? <Icon color={palette.textSoft} name="pin.fill" size={10} /> : null}
+              {!largeText ? (
+                <Text style={[text.caption, styles.tabular, { color: palette.textSoft }]}>
+                  {when}
+                </Text>
+              ) : null}
+            </View>
+            {state.word ? (
               <Text
-                maxFontSizeMultiplier={maxFontScale.chrome}
-                style={[text.caption, styles.tabular, { color: palette.textSoft }]}
+                numberOfLines={largeText ? undefined : 2}
+                style={[
+                  text.footnote,
+                  {
+                    lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
+                    color: stateColor,
+                    fontWeight: weight.semibold,
+                  },
+                ]}
+              >
+                {state.word}
+                {running && session.runningSince ? (
+                  <RunClock color={stateColor} since={session.runningSince} />
+                ) : null}
+              </Text>
+            ) : null}
+            {state.rest ? (
+              <Text
+                numberOfLines={largeText ? undefined : 2}
+                style={[
+                  text.footnote,
+                  {
+                    lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
+                    color: palette.textMuted,
+                  },
+                ]}
+              >
+                {state.rest}
+              </Text>
+            ) : null}
+            {largeText ? (
+              <Text
+                style={[
+                  text.caption,
+                  styles.tabular,
+                  {
+                    lineHeight: scaledLineHeight(text.caption.lineHeight, fontScale),
+                    color: palette.textSoft,
+                  },
+                ]}
               >
                 {when}
               </Text>
-            </View>
-            <Text numberOfLines={2} style={[text.footnote, { color: palette.textMuted }]}>
-              {state.word ? (
-                <Text style={{ color: stateColor, fontWeight: weight.semibold }}>
-                  {state.word}
-                  {running && session.runningSince ? (
-                    <RunClock color={stateColor} since={session.runningSince} />
-                  ) : null}
-                </Text>
-              ) : null}
-              {state.word && state.rest ? " · " : ""}
-              {state.rest}
-            </Text>
+            ) : null}
             {footer.length > 0 ? (
-              <View style={styles.footer}>
+              <View style={[styles.footer, largeText ? styles.footerLarge : null]}>
                 {row.childCount > 0 ? (
                   <Icon color={palette.textSoft} name="person.2.fill" size={10} />
                 ) : null}
                 <Text
-                  maxFontSizeMultiplier={maxFontScale.chrome}
-                  numberOfLines={1}
-                  style={[text.caption, styles.flex, { color: palette.textSoft }]}
+                  numberOfLines={largeText ? undefined : 2}
+                  style={[
+                    text.caption,
+                    styles.flex,
+                    {
+                      lineHeight: scaledLineHeight(text.caption.lineHeight, fontScale),
+                      color: palette.textSoft,
+                    },
+                  ]}
                 >
                   {footer.join(" · ")}
                 </Text>
@@ -329,7 +390,17 @@ export const ChatListRow = memo(function ChatListRow({
                   <View style={[styles.count, { backgroundColor: palette.warningTint }]}>
                     <Text
                       maxFontSizeMultiplier={maxFontScale.chrome}
-                      style={[text.caption2, styles.tabular, { color: palette.warningText }]}
+                      style={[
+                        text.caption2,
+                        styles.tabular,
+                        {
+                          lineHeight: scaledLineHeight(
+                            text.caption2.lineHeight,
+                            Math.min(fontScale, maxFontScale.chrome),
+                          ),
+                          color: palette.warningText,
+                        },
+                      ]}
                     >
                       {row.pendingDialogs.length}
                     </Text>
@@ -362,6 +433,7 @@ export function ShowMoreRow({
   readonly onPress: () => void;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   return (
     <View
       style={[
@@ -380,7 +452,16 @@ export function ShowMoreRow({
           { backgroundColor: pressed ? palette.surface : "transparent" },
         ]}
       >
-        <Text style={[text.footnote, { color: palette.accentText, fontWeight: weight.semibold }]}>
+        <Text
+          style={[
+            text.footnote,
+            {
+              lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
+              color: palette.accentText,
+              fontWeight: weight.semibold,
+            },
+          ]}
+        >
           Show {hidden} more
         </Text>
         <Icon color={palette.accentText} name="chevron.down" size={11} weight="semibold" />
@@ -407,8 +488,9 @@ const styles = StyleSheet.create({
   // Top-aligned with the title's 20 pt line, so the mark tracks the title as rows grow (Orca).
   lead: { width: STATUS_COLUMN, height: 20, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, minWidth: 0, gap: 3 },
-  titleLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm2, minHeight: 20 },
-  footer: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: 1 },
+  titleLine: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm2, minHeight: 20 },
+  footer: { flexDirection: "row", alignItems: "flex-start", gap: spacing.xs, marginTop: 1 },
+  footerLarge: { flexWrap: "wrap" },
   flex: { flex: 1, minWidth: 0 },
   tabular: { fontVariant: ["tabular-nums"] },
   count: {

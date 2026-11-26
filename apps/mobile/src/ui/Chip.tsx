@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { scaledLineHeight } from "./accessibility-layout";
 import {
   hitSize,
   maxFontScale,
@@ -38,10 +39,23 @@ export function Badge({
   readonly tone?: Tone;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const { fill, ink } = toneColors(palette, tone);
   return (
     <View style={[styles.badge, { backgroundColor: fill }]}>
-      <Text maxFontSizeMultiplier={maxFontScale.chrome} style={[text.caption2, { color: ink }]}>
+      <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
+        style={[
+          text.caption2,
+          {
+            lineHeight: scaledLineHeight(
+              text.caption2.lineHeight,
+              Math.min(fontScale, maxFontScale.chrome),
+            ),
+            color: ink,
+          },
+        ]}
+      >
         {label}
       </Text>
     </View>
@@ -61,6 +75,7 @@ export function Chip({
   count,
   icon,
   accessibilityLabel,
+  allowWrap = false,
 }: {
   readonly label: string;
   readonly selected?: boolean;
@@ -69,8 +84,11 @@ export function Chip({
   readonly count?: number;
   readonly icon?: IconName;
   readonly accessibilityLabel?: string;
+  readonly allowWrap?: boolean;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const scale = allowWrap ? fontScale : Math.min(fontScale, maxFontScale.chrome);
   const { fill, ink } = toneColors(palette, selected ? "accent" : "neutral");
   const color = selected ? ink : palette.text;
   return (
@@ -95,19 +113,31 @@ export function Chip({
     >
       {icon ? <Icon color={color} name={icon} size={12} weight="semibold" /> : null}
       <Text
-        maxFontSizeMultiplier={maxFontScale.chrome}
-        numberOfLines={1}
+        maxFontSizeMultiplier={allowWrap ? undefined : maxFontScale.chrome}
+        numberOfLines={allowWrap ? undefined : 1}
         style={[
           text.subheadline,
-          { color, fontWeight: selected ? weight.semibold : weight.normal, flexShrink: 1 },
+          {
+            lineHeight: scaledLineHeight(text.subheadline.lineHeight, scale),
+            color,
+            fontWeight: selected ? weight.semibold : weight.normal,
+            flexShrink: 1,
+          },
         ]}
       >
         {label}
       </Text>
       {count !== undefined ? (
         <Text
-          maxFontSizeMultiplier={maxFontScale.chrome}
-          style={[text.subheadline, styles.count, { color: selected ? ink : palette.textSoft }]}
+          maxFontSizeMultiplier={allowWrap ? undefined : maxFontScale.chrome}
+          style={[
+            text.subheadline,
+            styles.count,
+            {
+              lineHeight: scaledLineHeight(text.subheadline.lineHeight, scale),
+              color: selected ? ink : palette.textSoft,
+            },
+          ]}
         >
           {count}
         </Text>
@@ -131,6 +161,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    maxWidth: "100%",
     gap: spacing.sm2,
   },
   count: { fontVariant: ["tabular-nums"] },

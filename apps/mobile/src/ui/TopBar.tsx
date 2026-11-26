@@ -1,8 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { isAccessibilityFontScale, scaledLineHeight } from "./accessibility-layout";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../theme";
 import { Icon, type IconName } from "./Icon";
 import { MenuButton } from "./MenuButton";
@@ -42,6 +43,8 @@ export function TopBar({
   readonly collapsedTitle?: string;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const rule = useAnimatedStyle(() => ({
@@ -86,18 +89,36 @@ export function TopBar({
             <>
               {title ? (
                 <Text
-                  maxFontSizeMultiplier={maxFontScale.chrome}
-                  numberOfLines={1}
-                  style={[text.headline, { color: palette.textStrong }]}
+                  maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+                  numberOfLines={largeText ? undefined : 2}
+                  style={[
+                    text.headline,
+                    {
+                      lineHeight: scaledLineHeight(
+                        text.headline.lineHeight,
+                        largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                      ),
+                      color: palette.textStrong,
+                    },
+                  ]}
                 >
                   {title}
                 </Text>
               ) : null}
               {typeof subtitle === "string" ? (
                 <Text
-                  maxFontSizeMultiplier={maxFontScale.chrome}
-                  numberOfLines={1}
-                  style={[text.caption, { color: palette.textMuted }]}
+                  maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+                  numberOfLines={largeText ? undefined : 2}
+                  style={[
+                    text.caption,
+                    {
+                      lineHeight: scaledLineHeight(
+                        text.caption.lineHeight,
+                        largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                      ),
+                      color: palette.textMuted,
+                    },
+                  ]}
                 >
                   {subtitle}
                 </Text>

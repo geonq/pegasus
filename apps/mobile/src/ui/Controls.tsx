@@ -1,6 +1,13 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -12,6 +19,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { isAccessibilityFontScale, scaledLineHeight } from "./accessibility-layout";
 import { hitSize, maxFontScale, motion, radius, spacing, text, usePalette, weight } from "../theme";
 
 /**
@@ -81,13 +89,15 @@ export function SegmentedControl<T extends string>({
   readonly onChange: (next: T) => void;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const stacked = isAccessibilityFontScale(fontScale);
   const reduceMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
   const index = Math.max(
     0,
     options.findIndex((option) => option.id === value),
   );
-  const segment = width > 0 ? (width - 4) / options.length : 0;
+  const segment = !stacked && width > 0 ? (width - 4) / options.length : 0;
   const x = useSharedValue(0);
   useEffect(() => {
     x.value = reduceMotion ? index * segment : withSpring(index * segment, motion.spring);
@@ -97,9 +107,13 @@ export function SegmentedControl<T extends string>({
     <View
       accessibilityRole="tablist"
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
-      style={[styles.segments, { backgroundColor: palette.overlayHover }]}
+      style={[
+        styles.segments,
+        stacked ? styles.segmentsStacked : null,
+        { backgroundColor: palette.overlayHover },
+      ]}
     >
-      {segment > 0 ? (
+      {!stacked && segment > 0 ? (
         <Animated.View
           style={[
             styles.segmentPill,
@@ -125,14 +139,23 @@ export function SegmentedControl<T extends string>({
               Haptics.selectionAsync().catch(() => undefined);
               onChange(option.id);
             }}
-            style={styles.segment}
+            style={[
+              styles.segment,
+              stacked ? styles.segmentStacked : null,
+              stacked && selected
+                ? { backgroundColor: palette.surfaceElevated, borderColor: palette.borderDefault }
+                : null,
+            ]}
           >
             <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              numberOfLines={1}
+              maxFontSizeMultiplier={stacked ? undefined : maxFontScale.chrome}
               style={[
                 text.footnote,
                 {
+                  lineHeight: scaledLineHeight(
+                    text.footnote.lineHeight,
+                    stacked ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                  ),
                   color: selected ? palette.textStrong : palette.textMuted,
                   fontWeight: selected ? weight.semibold : weight.medium,
                 },
@@ -231,6 +254,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
   },
   segments: { flexDirection: "row", padding: 2, borderRadius: radius.md2 },
+  segmentsStacked: { flexDirection: "column", alignItems: "stretch", gap: spacing.xs },
   segmentPill: {
     position: "absolute",
     top: 2,
@@ -248,5 +272,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.sm,
+  },
+  segmentStacked: {
+    flex: 0,
+    width: "100%",
+    minHeight: hitSize.min,
+    justifyContent: "flex-start",
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.sm,
   },
 });
