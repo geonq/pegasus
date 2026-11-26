@@ -97,7 +97,7 @@ export function ApprovalCard({
           style={[
             styles.message,
             {
-              lineHeight: text.footnote.lineHeight * fontScale,
+              lineHeight: text.footnote.lineHeight,
               color: palette.text,
               backgroundColor: palette.codeBlock,
             },
@@ -146,7 +146,7 @@ export function ApprovalCard({
           style={[
             styles.input,
             {
-              lineHeight: text.callout.lineHeight * fontScale,
+              lineHeight: text.callout.lineHeight,
               backgroundColor: palette.background,
               borderColor: palette.borderDefault,
               color: palette.text,
@@ -168,7 +168,7 @@ export function ApprovalCard({
           style={[
             styles.editor,
             {
-              lineHeight: text.footnote.lineHeight * fontScale,
+              lineHeight: text.footnote.lineHeight,
               backgroundColor: palette.background,
               borderColor: palette.borderDefault,
               color: palette.text,

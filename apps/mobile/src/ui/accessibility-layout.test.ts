@@ -19,10 +19,11 @@ test("invalid font scales keep the compact layout", () => {
   assert.equal(isAccessibilityFontScale(-1), false);
 });
 
-test("line height scales with Dynamic Type without shrinking the default leading", () => {
+// iOS scales lineHeight natively with the font; scaling it in JS as well doubled the factor.
+test("line height is left for the native text layout to scale", () => {
   assert.equal(scaledLineHeight(18, 1), 18);
-  assert.equal(scaledLineHeight(18, 1.5), 27);
-  assert.equal(scaledLineHeight(18, 2.5), 45);
+  assert.equal(scaledLineHeight(18, 1.5), 18);
+  assert.equal(scaledLineHeight(18, 2.5), 18);
   assert.equal(scaledLineHeight(18, 0.8), 18);
   assert.equal(scaledLineHeight(18, Number.NaN), 18);
 });

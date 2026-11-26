@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { Clipboard, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Clipboard, Platform, StyleSheet, Text, View } from "react-native";
 import { Icon, PressableScale, Spinner, useOverlay } from "../../ui";
 import { hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { parsePatch } from "../review/review-logic";
@@ -171,7 +171,6 @@ export function NewDivider() {
 /** An edit call's change, tinted, as the agent made it; long patches stop at 40 lines. */
 export function InlineDiff({ patch }: { readonly patch: string }) {
   const palette = usePalette();
-  const { fontScale } = useWindowDimensions();
   const rows = parsePatch(patch);
   const shown = rows.slice(0, DIFF_ROWS);
   return (
@@ -187,7 +186,7 @@ export function InlineDiff({ patch }: { readonly patch: string }) {
           return (
             <Text
               key={index}
-              style={[styles.diffLine, { lineHeight: 16 * fontScale, color: palette.textSoft }]}
+              style={[styles.diffLine, { lineHeight: 16, color: palette.textSoft }]}
             >
               {row.kind === "gap" ? `⋯ ${row.count} unchanged lines` : row.text}
             </Text>
@@ -201,7 +200,7 @@ export function InlineDiff({ patch }: { readonly patch: string }) {
             selectable
             style={[
               styles.diffLine,
-              { lineHeight: 16 * fontScale },
+              { lineHeight: 16 },
               {
                 color: added
                   ? palette.successText
