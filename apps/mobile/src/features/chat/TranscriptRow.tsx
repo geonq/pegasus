@@ -261,7 +261,6 @@ function ToolLine({
   readonly duration?: number;
 }) {
   const palette = usePalette();
-  const { fontScale } = useWindowDimensions();
   const patch = toolPatch(tool);
   return (
     <View style={styles.toolLine}>
@@ -275,10 +274,7 @@ function ToolLine({
         ) : tool.detail ? (
           <Text
             selectable
-            style={[
-              styles.mono,
-              { lineHeight: text.caption.lineHeight * fontScale, color: palette.textMuted },
-            ]}
+            style={[styles.mono, { lineHeight: text.caption.lineHeight, color: palette.textMuted }]}
           >
             {tool.detail}
           </Text>

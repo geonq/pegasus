@@ -322,7 +322,7 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                 text.footnote,
                 styles.menuTitle,
                 {
-                  lineHeight: text.footnote.lineHeight * screen.fontScale,
+                  lineHeight: text.footnote.lineHeight,
                   color: palette.textMuted,
                 },
               ]}
@@ -348,7 +348,7 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                     text.caption,
                     styles.menuSection,
                     {
-                      lineHeight: text.caption.lineHeight * screen.fontScale,
+                      lineHeight: text.caption.lineHeight,
                       color: palette.textSoft,
                     },
                   ]}
@@ -391,7 +391,7 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                     style={[
                       text.subheadline,
                       {
-                        lineHeight: text.subheadline.lineHeight * screen.fontScale,
+                        lineHeight: text.subheadline.lineHeight,
                         color: ink,
                         fontWeight: item.selected ? weight.semibold : weight.normal,
                       },
@@ -404,7 +404,7 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                       style={[
                         text.caption,
                         {
-                          lineHeight: text.caption.lineHeight * screen.fontScale,
+                          lineHeight: text.caption.lineHeight,
                           color: palette.textMuted,
                         },
                       ]}
@@ -499,7 +499,7 @@ function Sheet({ state, onClosed }: { readonly state: SheetState; readonly onClo
                   style={[
                     text.headline,
                     styles.flex,
-                    { lineHeight: text.headline.lineHeight * fontScale, color: palette.textStrong },
+                    { lineHeight: text.headline.lineHeight, color: palette.textStrong },
                   ]}
                 >
                   {state.title}
@@ -575,7 +575,7 @@ function Dialog({
           style={[
             text.headline,
             styles.centerText,
-            { lineHeight: text.headline.lineHeight * fontScale, color: palette.textStrong },
+            { lineHeight: text.headline.lineHeight, color: palette.textStrong },
           ]}
         >
           {state.title}
@@ -585,7 +585,7 @@ function Dialog({
             style={[
               text.subheadline,
               styles.centerText,
-              { lineHeight: text.subheadline.lineHeight * fontScale, color: palette.textMuted },
+              { lineHeight: text.subheadline.lineHeight, color: palette.textMuted },
             ]}
           >
             {state.message}
@@ -603,10 +603,7 @@ function Dialog({
             ]}
           >
             <Text
-              style={[
-                text.headline,
-                { lineHeight: text.headline.lineHeight * fontScale, color: palette.text },
-              ]}
+              style={[text.headline, { lineHeight: text.headline.lineHeight, color: palette.text }]}
             >
               {state.cancelLabel ?? "Cancel"}
             </Text>
@@ -624,7 +621,7 @@ function Dialog({
             <Text
               style={[
                 text.headline,
-                { lineHeight: text.headline.lineHeight * fontScale, color: palette.onPrimary },
+                { lineHeight: text.headline.lineHeight, color: palette.onPrimary },
               ]}
             >
               {state.confirmLabel}
@@ -688,7 +685,7 @@ function Toast({ state, onClosed }: { readonly state: ToastState; readonly onClo
           style={[
             text.subheadline,
             styles.flex,
-            { lineHeight: text.subheadline.lineHeight * fontScale, color: palette.textStrong },
+            { lineHeight: text.subheadline.lineHeight, color: palette.textStrong },
           ]}
         >
           {state.message}
@@ -707,7 +704,7 @@ function Toast({ state, onClosed }: { readonly state: ToastState; readonly onClo
             style={[
               text.subheadline,
               styles.semibold,
-              { lineHeight: text.subheadline.lineHeight * fontScale, color: palette.accentText },
+              { lineHeight: text.subheadline.lineHeight, color: palette.accentText },
             ]}
           >
             {state.action.label}

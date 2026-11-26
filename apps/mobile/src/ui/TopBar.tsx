@@ -89,14 +89,14 @@ export function TopBar({
             <>
               {title ? (
                 <Text
-                  maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+                  maxFontSizeMultiplier={maxFontScale.chrome}
                   numberOfLines={largeText ? undefined : 2}
                   style={[
                     text.headline,
                     {
                       lineHeight: scaledLineHeight(
                         text.headline.lineHeight,
-                        largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                        Math.min(fontScale, maxFontScale.chrome),
                       ),
                       color: palette.textStrong,
                     },
@@ -107,14 +107,14 @@ export function TopBar({
               ) : null}
               {typeof subtitle === "string" ? (
                 <Text
-                  maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+                  maxFontSizeMultiplier={maxFontScale.chrome}
                   numberOfLines={largeText ? undefined : 2}
                   style={[
                     text.caption,
                     {
                       lineHeight: scaledLineHeight(
                         text.caption.lineHeight,
-                        largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                        Math.min(fontScale, maxFontScale.chrome),
                       ),
                       color: palette.textMuted,
                     },

@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import type { OrchestrationChildThread } from "../../api/types";
 import { usePegasus } from "../../state/PegasusProvider";
@@ -44,7 +44,6 @@ export function AgentsPill({
   readonly onPress: () => void;
 }) {
   const palette = usePalette();
-  const { fontScale } = useWindowDimensions();
   const { total, parts } = agentSummaryParts(counts);
   const lead: DotStatus =
     counts.waiting > 0
@@ -77,7 +76,7 @@ export function AgentsPill({
             style={[
               text.footnote,
               styles.shrink,
-              { lineHeight: text.footnote.lineHeight * fontScale, color: palette.text },
+              { lineHeight: text.footnote.lineHeight, color: palette.text },
             ]}
           >
             <Text style={styles.semibold}>{total}</Text>
@@ -118,7 +117,6 @@ export function AgentsSheet({
   readonly onOpen: (agent: OrchestrationChildThread) => void;
 }) {
   const palette = usePalette();
-  const { fontScale } = useWindowDimensions();
   const { state } = usePegasus();
   const agents = useChatAgents(workspaceId, sessionId);
   const groups = groupAgents(agents);
@@ -148,7 +146,7 @@ export function AgentsSheet({
             style={[
               text.footnote,
               styles.groupTitle,
-              { lineHeight: text.footnote.lineHeight * fontScale, color: palette.textMuted },
+              { lineHeight: text.footnote.lineHeight, color: palette.textMuted },
             ]}
           >
             {group.title} · {group.agents.length}
@@ -186,7 +184,7 @@ export function AgentsSheet({
                       style={[
                         text.subheadline,
                         {
-                          lineHeight: text.subheadline.lineHeight * fontScale,
+                          lineHeight: text.subheadline.lineHeight,
                           color: palette.text,
                         },
                       ]}
@@ -197,7 +195,7 @@ export function AgentsSheet({
                       style={[
                         text.caption,
                         {
-                          lineHeight: text.caption.lineHeight * fontScale,
+                          lineHeight: text.caption.lineHeight,
                           color: palette.textMuted,
                         },
                       ]}
@@ -224,7 +222,7 @@ export function AgentsSheet({
                         style={[
                           text.caption,
                           {
-                            lineHeight: text.caption.lineHeight * fontScale,
+                            lineHeight: text.caption.lineHeight,
                             color: palette.textSoft,
                           },
                         ]}

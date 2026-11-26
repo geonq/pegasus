@@ -44,14 +44,14 @@ export function ChatTitle({
       style={styles.title}
     >
       <Text
-        maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+        maxFontSizeMultiplier={maxFontScale.chrome}
         numberOfLines={largeText ? undefined : 2}
         style={[
           text.headline,
           {
             lineHeight: scaledLineHeight(
               text.headline.lineHeight,
-              largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+              Math.min(fontScale, maxFontScale.chrome),
             ),
             color: palette.textStrong,
           },
@@ -62,7 +62,7 @@ export function ChatTitle({
       <View style={[styles.subtitle, largeText ? styles.subtitleLarge : null]}>
         {status !== "idle" ? <StatusDot size={6} status={DOTS[status]} /> : null}
         <Text
-          maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+          maxFontSizeMultiplier={maxFontScale.chrome}
           numberOfLines={largeText ? undefined : 2}
           style={[
             text.caption,
@@ -70,7 +70,7 @@ export function ChatTitle({
             {
               lineHeight: scaledLineHeight(
                 text.caption.lineHeight,
-                largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                Math.min(fontScale, maxFontScale.chrome),
               ),
               color: palette.textMuted,
             },
