@@ -148,13 +148,13 @@ export function SegmentedControl<T extends string>({
             ]}
           >
             <Text
-              maxFontSizeMultiplier={stacked ? undefined : maxFontScale.chrome}
+              maxFontSizeMultiplier={maxFontScale.chrome}
               style={[
                 text.footnote,
                 {
                   lineHeight: scaledLineHeight(
                     text.footnote.lineHeight,
-                    stacked ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+                    Math.min(fontScale, maxFontScale.chrome),
                   ),
                   color: selected ? palette.textStrong : palette.textMuted,
                   fontWeight: selected ? weight.semibold : weight.medium,

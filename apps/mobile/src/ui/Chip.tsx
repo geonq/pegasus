@@ -88,7 +88,7 @@ export function Chip({
 }) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
-  const scale = allowWrap ? fontScale : Math.min(fontScale, maxFontScale.chrome);
+  const scale = Math.min(fontScale, maxFontScale.chrome);
   const { fill, ink } = toneColors(palette, selected ? "accent" : "neutral");
   const color = selected ? ink : palette.text;
   return (
@@ -113,7 +113,7 @@ export function Chip({
     >
       {icon ? <Icon color={color} name={icon} size={12} weight="semibold" /> : null}
       <Text
-        maxFontSizeMultiplier={allowWrap ? undefined : maxFontScale.chrome}
+        maxFontSizeMultiplier={maxFontScale.chrome}
         numberOfLines={allowWrap ? undefined : 1}
         style={[
           text.subheadline,
@@ -129,7 +129,7 @@ export function Chip({
       </Text>
       {count !== undefined ? (
         <Text
-          maxFontSizeMultiplier={allowWrap ? undefined : maxFontScale.chrome}
+          maxFontSizeMultiplier={maxFontScale.chrome}
           style={[
             text.subheadline,
             styles.count,
