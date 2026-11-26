@@ -24,7 +24,7 @@ export function Layer({
 }: {
   readonly visible: boolean;
   readonly children: ReactNode;
-  /** A black page in both schemes (the camera). */
+  /** A media page that stays dark in both schemes (the camera). */
   readonly dark?: boolean;
 }) {
   const palette = usePalette();
@@ -57,7 +57,7 @@ export function Layer({
       accessibilityViewIsModal
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: dark ? "#000" : palette.background },
+        { backgroundColor: dark ? palette.mediaBackground : palette.background },
         style,
       ]}
     >

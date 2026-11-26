@@ -81,6 +81,35 @@ export interface Palette {
   /** --code-inline-bg, --code-block-bg */
   readonly codeInline: string;
   readonly codeBlock: string;
+  /** GitHub-flavored markdown alert colors, derived from the semantic tokens. */
+  readonly admonitions: {
+    readonly note: { readonly color: string; readonly backgroundColor: string };
+    readonly tip: { readonly color: string; readonly backgroundColor: string };
+    readonly important: { readonly color: string; readonly backgroundColor: string };
+    readonly warning: { readonly color: string; readonly backgroundColor: string };
+    readonly caution: { readonly color: string; readonly backgroundColor: string };
+  };
+  /** Tree-sitter highlight roles for fenced code. */
+  readonly codeSyntax: {
+    readonly keyword: string;
+    readonly operator: string;
+    readonly punctuation: string;
+    readonly string: string;
+    readonly number: string;
+    readonly constant: string;
+    readonly comment: string;
+    readonly function: string;
+    readonly type: string;
+    readonly variable: string;
+    readonly property: string;
+    readonly tag: string;
+    readonly attribute: string;
+    readonly embedded: string;
+  };
+  /** Photo preview surfaces stay black so the image edge disappears. */
+  readonly mediaBackground: string;
+  readonly mediaForeground: string;
+  readonly mediaForegroundMuted: string;
   /** The color shadows are cast in (--shadow-* use ink in light, black in dark). */
   readonly shadow: string;
 }
@@ -105,7 +134,7 @@ const light: Palette = {
   window: "#e9e9e9",
   sidebar: "#f0f0f0",
   surfaceElevated: "#fcfcfc",
-  surfaceFloat: "rgba(252, 252, 252, 0.78)",
+  surfaceFloat: "rgba(252, 252, 252, 0.72)",
   lineStrong: "#cccccc",
   textStrong: "#0a0a0a",
   textSoft: "#6c6c6c",
@@ -131,44 +160,69 @@ const light: Palette = {
   scrim: "rgba(10, 10, 10, 0.22)",
   codeInline: "#eeeeee",
   codeBlock: "#f2f2f2",
+  admonitions: {
+    note: { color: "#0253c4", backgroundColor: "rgba(2, 83, 196, 0.12)" },
+    tip: { color: "#20523a", backgroundColor: "rgba(47, 130, 90, 0.14)" },
+    important: { color: "#0253c4", backgroundColor: "rgba(2, 83, 196, 0.12)" },
+    warning: { color: "#7b5217", backgroundColor: "rgba(172, 113, 28, 0.14)" },
+    caution: { color: "#7b363d", backgroundColor: "rgba(184, 78, 89, 0.10)" },
+  },
+  codeSyntax: {
+    keyword: "#87383d",
+    operator: "#0a0a0a",
+    punctuation: "#0a0a0a",
+    string: "#254f78",
+    number: "#295b84",
+    constant: "#295b84",
+    comment: "#626262",
+    function: "#5a4980",
+    type: "#76522e",
+    variable: "#0a0a0a",
+    property: "#295b84",
+    tag: "#315e3e",
+    attribute: "#295b84",
+    embedded: "#0a0a0a",
+  },
+  mediaBackground: "#000000",
+  mediaForeground: "#ffffff",
+  mediaForegroundMuted: "rgba(255, 255, 255, 0.8)",
   shadow: "#0a0a0a",
 };
 
 const dark: Palette = {
   background: "#161616",
   surface: "#222222",
-  // Desktop tint step: mix(--main, --text-strong, 0.09); the desktop has no named token for it.
-  surfaceRaised: "#2a2a2a",
-  line: "#2f2f2f",
+  surfaceRaised: "#303030",
+  line: "#3a3a3a",
   text: "#d8d8d8",
   textMuted: "#a2a2a2",
   accent: "#1560c8",
-  accentText: "#4f87d4",
+  accentText: "#80a6dc",
   onAccent: "#ffffff",
-  success: "#40c977",
-  danger: "#e05467",
-  warning: "#d97706",
-  userBubble: "#222222",
+  success: "#70b889",
+  danger: "#cd8d95",
+  warning: "#c49a62",
+  userBubble: "#303030",
 
   window: "#101010",
   sidebar: "#121212",
-  surfaceElevated: "#1c1c1c",
-  surfaceFloat: "rgba(28, 28, 28, 0.78)",
-  lineStrong: "#454545",
+  surfaceElevated: "#2a2a2a",
+  surfaceFloat: "rgba(42, 42, 42, 0.96)",
+  lineStrong: "#7c7c7c",
   textStrong: "#f5f5f5",
   textSoft: "#979797",
   primaryFill: "#f5f5f5",
   onPrimary: "#161616",
-  primaryDisabledFill: "#454545",
-  onPrimaryDisabled: "#979797",
-  dangerText: "#e68492",
-  successText: "#7fd8a3",
-  warningText: "#e3a35a",
+  primaryDisabledFill: "#626262",
+  onPrimaryDisabled: "#d0d0d0",
+  dangerText: "#cd8d95",
+  successText: "#70b889",
+  warningText: "#c49a62",
   accentTint: "rgba(21, 96, 200, 0.12)",
-  successTint: "rgba(64, 201, 119, 0.14)",
-  dangerTint: "rgba(224, 84, 103, 0.10)",
-  dangerTintBorder: "rgba(224, 84, 103, 0.18)",
-  warningTint: "rgba(217, 119, 6, 0.14)",
+  successTint: "rgba(112, 184, 137, 0.12)",
+  dangerTint: "rgba(205, 141, 149, 0.10)",
+  dangerTintBorder: "rgba(205, 141, 149, 0.24)",
+  warningTint: "rgba(196, 154, 98, 0.12)",
   overlaySubtle: "rgba(245, 245, 245, 0.04)",
   overlayHover: "rgba(245, 245, 245, 0.06)",
   overlayActive: "rgba(245, 245, 245, 0.09)",
@@ -178,7 +232,33 @@ const dark: Palette = {
   statusNeutral: "rgba(245, 245, 245, 0.34)",
   scrim: "rgba(0, 0, 0, 0.5)",
   codeInline: "rgba(245, 245, 245, 0.08)",
-  codeBlock: "rgba(0, 0, 0, 0.25)",
+  codeBlock: "#242424",
+  admonitions: {
+    note: { color: "#80a6dc", backgroundColor: "rgba(21, 96, 200, 0.12)" },
+    tip: { color: "#70b889", backgroundColor: "rgba(112, 184, 137, 0.12)" },
+    important: { color: "#80a6dc", backgroundColor: "rgba(21, 96, 200, 0.12)" },
+    warning: { color: "#c49a62", backgroundColor: "rgba(196, 154, 98, 0.12)" },
+    caution: { color: "#cd8d95", backgroundColor: "rgba(205, 141, 149, 0.10)" },
+  },
+  codeSyntax: {
+    keyword: "#d38a88",
+    operator: "#d8d8d8",
+    punctuation: "#a2a2a2",
+    string: "#8bb4d8",
+    number: "#8bb4d8",
+    constant: "#8bb4d8",
+    comment: "#a2a2a2",
+    function: "#b19bc9",
+    type: "#cca276",
+    variable: "#d8d8d8",
+    property: "#8bb4d8",
+    tag: "#83b98d",
+    attribute: "#8bb4d8",
+    embedded: "#d8d8d8",
+  },
+  mediaBackground: "#000000",
+  mediaForeground: "#ffffff",
+  mediaForegroundMuted: "rgba(255, 255, 255, 0.8)",
   shadow: "#000000",
 };
 
@@ -328,7 +408,7 @@ export function elevation(scheme: Scheme, level: "card" | "float" | "menu" | "mo
       };
     case "float":
       return {
-        shadowColor: "#000000",
+        shadowColor: color,
         shadowOpacity: dim ? 0.28 : 0.1,
         shadowRadius: 16,
         shadowOffset: { width: 0, height: 8 },
@@ -350,16 +430,17 @@ export function elevation(scheme: Scheme, level: "card" | "float" | "menu" | "mo
   }
 }
 
-/**
- * The desktop's one glass (polish.css: --surface-float over blur(12px) saturate(180%)): an
- * expo-blur system thin material at `blur` intensity, under this fill (--surface-float at a little
- * more opacity, since a phone is read in daylight). Used only by ui/Surface GlassCard and the
- * glass header, so every floating layer shares one rule.
- */
+/** The shared native glass uses palette.surfaceFloat plus one scheme-specific edge highlight. */
 export const material = {
   blur: 60,
-  light: { fill: "rgba(252, 252, 252, 0.72)", border: "rgba(10, 10, 10, 0.13)" },
-  dark: { fill: "rgba(28, 28, 28, 0.72)", border: "rgba(245, 245, 245, 0.13)" },
+  light: {
+    border: "rgba(10, 10, 10, 0.13)",
+    highlight: "rgba(255, 255, 255, 0.7)",
+  },
+  dark: {
+    border: "rgba(245, 245, 245, 0.4)",
+    highlight: "rgba(245, 245, 245, 0.1)",
+  },
 } as const;
 
 export function useScheme(): Scheme {

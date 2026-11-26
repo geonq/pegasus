@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { hitSize, radius, spacing, text, usePalette, weight } from "../../theme";
+import { hitSize, radius, spacing, text, usePalette, useScheme, weight } from "../../theme";
 import { BarButton, Button, Icon, Layer, Spinner, TopBar, useOverlay } from "../../ui";
 import { errorMessage, type ReviewApi } from "./review-api";
 import { nextGitStep } from "./review-logic";
@@ -45,6 +45,7 @@ export function GitActionsSheet({
   readonly onChanged: () => void;
 }) {
   const palette = usePalette();
+  const scheme = useScheme();
   const overlay = useOverlay();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<GitActionState | null>(null);
@@ -276,6 +277,7 @@ export function GitActionsSheet({
                     setForm((current) => (current ? { ...current, title, edited: true } : current))
                   }
                   placeholder={form.drafting ? "Drafting…" : "Title"}
+                  keyboardAppearance={scheme === "dark" ? "dark" : "light"}
                   placeholderTextColor={palette.textSoft}
                   style={field}
                   value={form.title}
@@ -288,6 +290,7 @@ export function GitActionsSheet({
                     setForm((current) => (current ? { ...current, body, edited: true } : current))
                   }
                   placeholder={form.drafting ? "Drafting…" : "Description (optional)"}
+                  keyboardAppearance={scheme === "dark" ? "dark" : "light"}
                   placeholderTextColor={palette.textSoft}
                   style={[field, styles.bodyInput]}
                   value={form.body}

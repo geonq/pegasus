@@ -53,7 +53,7 @@ export function TurnBar({
   const content = (
     <>
       <View style={styles.barRule}>
-        <View style={[styles.rule, { backgroundColor: palette.line }]} />
+        <View style={[styles.rule, { backgroundColor: palette.lineStrong }]} />
       </View>
       <View style={styles.barLabel}>
         {live ? (
@@ -88,7 +88,7 @@ export function TurnBar({
         ) : null}
       </View>
       <View style={styles.barRule}>
-        <View style={[styles.rule, { backgroundColor: palette.line }]} />
+        <View style={[styles.rule, { backgroundColor: palette.lineStrong }]} />
       </View>
     </>
   );
@@ -174,7 +174,7 @@ export function NewDivider() {
       >
         New
       </Text>
-      <View style={[styles.rule, { backgroundColor: palette.accentText, opacity: 0.4 }]} />
+      <View style={[styles.rule, { backgroundColor: palette.accentText }]} />
     </View>
   );
 }

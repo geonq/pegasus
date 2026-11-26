@@ -8,7 +8,7 @@ export interface ButtonProps {
   readonly label: string;
   readonly onPress: () => void;
   /**
-   * primary: ink on paper, the desktop's --button-primary (black in light, white in dark).
+   * primary: ink on paper, the desktop's --button-primary (scheme-aware).
    * accent: the brand blue, for the one main action of a screen such as Pair or Send.
    * secondary: a quiet --surface-muted fill. destructive: red text on a red tint.
    */

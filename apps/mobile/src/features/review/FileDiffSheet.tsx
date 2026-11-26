@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { maxFontScale, radius, spacing, text, usePalette, weight } from "../../theme";
+import { maxFontScale, radius, spacing, text, usePalette, useScheme, weight } from "../../theme";
 import { BarButton, Button, GlassCard, Icon, Layer, Spinner, TopBar } from "../../ui";
 import { DiffView } from "./DiffView";
 import { errorMessage, type ReviewApi } from "./review-api";
@@ -47,6 +47,7 @@ export function FileDiffSheet({
   readonly onAddComment: (comment: PendingComment) => void;
 }) {
   const palette = usePalette();
+  const scheme = useScheme();
   const insets = useSafeAreaInsets();
   const [result, setResult] = useState<ReviewFileResult | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -209,6 +210,7 @@ export function FileDiffSheet({
                     multiline
                     onChangeText={setDraft}
                     placeholder="What should the agent change here?"
+                    keyboardAppearance={scheme === "dark" ? "dark" : "light"}
                     placeholderTextColor={palette.textSoft}
                     style={[text.body, styles.input, { color: palette.textStrong }]}
                     value={draft}

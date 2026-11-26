@@ -45,15 +45,14 @@ export function GlassFill({ radius }: { readonly radius: number }) {
             style={StyleSheet.absoluteFill}
             tint={scheme === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight"}
           />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: material[scheme].fill }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.surfaceFloat }]} />
         </>
       )}
       <View
         style={[
           styles.highlight,
           {
-            backgroundColor:
-              scheme === "dark" ? "rgba(255, 255, 255, 0.10)" : "rgba(255, 255, 255, 0.7)",
+            backgroundColor: material[scheme].highlight,
             left: radius,
             right: radius,
           },

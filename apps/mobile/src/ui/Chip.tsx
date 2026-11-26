@@ -85,7 +85,10 @@ export function Chip({
       hitSlop={6}
       style={[
         styles.chip,
-        { backgroundColor: fill, borderColor: selected ? palette.accent : palette.borderDefault },
+        {
+          backgroundColor: fill,
+          borderColor: selected ? palette.accentText : palette.borderDefault,
+        },
         disabled ? styles.disabled : null,
       ]}
       pressedStyle={{ opacity: 0.8 }}

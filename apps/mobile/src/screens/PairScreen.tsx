@@ -6,12 +6,13 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { parsePairingLink } from "../api/pairing";
 import { usePegasus } from "../state/PegasusProvider";
-import { radius, spacing, text, usePalette } from "../theme";
+import { radius, spacing, text, usePalette, useScheme } from "../theme";
 import { Button, Icon, Spinner } from "../ui";
 
 /** First run: scan the QR code from Pegasus › Settings › Phone on the PC (or paste its link). */
 export function PairScreen() {
   const palette = usePalette();
+  const scheme = useScheme();
   const insets = useSafeAreaInsets();
   const { pair, linkError } = usePegasus();
   const [permission, requestPermission] = useCameraPermissions();
@@ -99,6 +100,7 @@ export function PairScreen() {
                   key={corner}
                   style={[
                     styles.corner,
+                    { borderColor: palette.mediaForeground },
                     corner[0] === "t" ? styles.cornerTop : styles.cornerBottom,
                     corner[1] === "l" ? styles.cornerLeft : styles.cornerRight,
                   ]}
@@ -148,6 +150,7 @@ export function PairScreen() {
             if (pasted.trim()) tryPair(pasted).catch(() => undefined);
           }}
           placeholder="pegasus://pair?…"
+          keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           placeholderTextColor={palette.textSoft}
           autoCapitalize="none"
           autoCorrect={false}
@@ -213,7 +216,7 @@ const styles = StyleSheet.create({
   },
   stepDigit: { fontWeight: "600", fontVariant: ["tabular-nums"] },
   reticle: { width: RETICLE, height: RETICLE },
-  corner: { position: "absolute", width: CORNER, height: CORNER, borderColor: "#ffffff" },
+  corner: { position: "absolute", width: CORNER, height: CORNER },
   cornerTop: { top: 0, borderTopWidth: 3 },
   cornerBottom: { bottom: 0, borderBottomWidth: 3 },
   cornerLeft: { left: 0, borderLeftWidth: 3, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 },

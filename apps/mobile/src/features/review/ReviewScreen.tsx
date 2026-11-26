@@ -514,9 +514,9 @@ function FileRow({
           ]}
         >
           {busy ? (
-            <Spinner color={file.reviewed ? palette.onAccent : palette.textMuted} size={10} />
+            <Spinner color={file.reviewed ? palette.onPrimary : palette.textMuted} size={10} />
           ) : file.reviewed ? (
-            <Icon color={palette.onAccent} name="checkmark" size={11} weight="bold" />
+            <Icon color={palette.onPrimary} name="checkmark" size={11} weight="bold" />
           ) : null}
         </Pressable>
         <Pressable

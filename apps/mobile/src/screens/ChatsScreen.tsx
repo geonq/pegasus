@@ -40,7 +40,16 @@ import {
   TopBar,
   useOverlay,
 } from "../ui";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../theme";
+import {
+  hitSize,
+  maxFontScale,
+  radius,
+  spacing,
+  text,
+  usePalette,
+  useScheme,
+  weight,
+} from "../theme";
 
 // T3's list row transition (threadListAnimations.ts): rows slide to their new place in 180 ms when
 // a chat moves section, is archived or a project unfolds; Reduce Motion drops it.
@@ -55,6 +64,7 @@ const ROW_LAYOUT = LinearTransition.duration(180).reduceMotion(ReduceMotion.Syst
  */
 export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "Chats">) {
   const palette = usePalette();
+  const scheme = useScheme();
   const insets = useSafeAreaInsets();
   const overlay = useOverlay();
   const { state, status, pairing, refresh, setPinned, archive, unarchive, markRead } = usePegasus();
@@ -267,6 +277,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
           clearButtonMode="while-editing"
           onChangeText={setQuery}
           placeholder={scope ? `Search ${scope.name}` : "Search chats, steps and projects"}
+          keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           placeholderTextColor={palette.textSoft}
           returnKeyType="search"
           style={[text.body, styles.searchInput, { color: palette.textStrong }]}
@@ -312,7 +323,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
               styles.scope,
               {
                 backgroundColor: scope ? palette.accentTint : palette.surface,
-                borderColor: scope ? palette.accent : palette.borderDefault,
+                borderColor: scope ? palette.accentText : palette.borderDefault,
               },
               pressed ? styles.pressed : null,
             ]}

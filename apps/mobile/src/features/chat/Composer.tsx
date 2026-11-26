@@ -20,7 +20,7 @@ import {
   type IconName,
   type MenuSection,
 } from "../../ui";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../../theme";
+import { hitSize, maxFontScale, radius, spacing, text, usePalette, useScheme } from "../../theme";
 import { messageOf, type ChatActions } from "./actions";
 import { appendQueuedDraft } from "./queued-draft";
 import { canSendComposer, isStopRequestedForRun } from "./turns";
@@ -83,6 +83,7 @@ export function Composer({
   fill,
 }: ComposerProps) {
   const palette = usePalette();
+  const scheme = useScheme();
   const [draft, setDraft] = useState("");
   const input = useRef<TextInputInstance>(null);
   const fillNonce = fill?.nonce;
@@ -376,6 +377,7 @@ export function Composer({
           multiline
           onChangeText={setDraft}
           placeholder={placeholder}
+          keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           placeholderTextColor={palette.textSoft}
           style={[styles.input, { color: palette.text }]}
           value={draft}
