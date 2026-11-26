@@ -2,11 +2,26 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsePairingLink } from "./pairing.ts";
+import { parseChatLink } from "./deep-link.ts";
 import { SseParser } from "./sse.ts";
 import { buildHome, orderChats, relativeTime, waitingLabel } from "./chats.ts";
 import { planStatus } from "./usage.ts";
 
 const token = "a".repeat(43);
+
+test("chat links from a notification are read; pairing and other links are not chat links", () => {
+  assert.deepEqual(
+    parseChatLink(`pegasus://chat?workspace=${encodeURIComponent("D:\\Pi\\p")}&session=abc-1`),
+    { workspaceId: "D:\\Pi\\p", sessionId: "abc-1" },
+  );
+  assert.equal(parseChatLink("pegasus://chat?workspace=w"), null);
+  assert.equal(parseChatLink("pegasus://chat?workspace=%E0&session=s"), null);
+  assert.equal(parseChatLink("https://example.com/chat?workspace=w&session=s"), null);
+  assert.equal(parseChatLink(null), null);
+  const pair = `pegasus://pair?v=1&url=${encodeURIComponent("http://100.1.1.1:47219")}&token=${token}`;
+  assert.equal(parseChatLink(pair), null);
+  assert.equal(parsePairingLink(pair).token, token);
+});
 
 test("pairing links from Settings › Phone are read, others refused", () => {
   const link = `pegasus://pair?v=1&url=${encodeURIComponent("http://100.88.47.111:47219")}&token=${token}&name=GEONQSERVER`;
