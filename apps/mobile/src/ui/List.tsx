@@ -241,5 +241,6 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   leading: { width: 24, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, minWidth: 0, gap: 2 },
-  detail: { maxWidth: "45%", flexShrink: 1, textAlign: "right" },
+  // 45 % broke a host:port mid-number ("demo.pegasus:4721 / 9"); short labels leave room for more.
+  detail: { maxWidth: "60%", flexShrink: 1, textAlign: "right" },
 });
