@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { Spinner } from "./Controls";
+import { scaledLineHeight } from "./accessibility-layout";
 import { hitSize, radius, spacing, text, usePalette, type Palette } from "../theme";
 import { PressableScale } from "./PressableScale";
 
@@ -53,6 +60,7 @@ export function Button({
   accessibilityHint,
 }: ButtonProps) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const off = Boolean(disabled || busy);
   const { fill, ink, border } = colors(palette, variant, Boolean(disabled));
   return (
@@ -67,7 +75,14 @@ export function Button({
       pressedStyle={styles.pressed}
     >
       {busy ? <Spinner color={ink} size={12} /> : null}
-      <Text style={[text.headline, { color: ink }]}>{label}</Text>
+      <Text
+        style={[
+          text.headline,
+          { lineHeight: scaledLineHeight(text.headline.lineHeight, fontScale), color: ink },
+        ]}
+      >
+        {label}
+      </Text>
     </PressableScale>
   );
 }

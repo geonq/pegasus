@@ -1,8 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { Clipboard, Platform, StyleSheet, Text, View } from "react-native";
+import { Clipboard, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Icon, PressableScale, Spinner, useOverlay } from "../../ui";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../../theme";
+import { hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { parsePatch } from "../review/review-logic";
 import { turnLabel, type ChatRow, type TurnVerdict } from "./turns";
 
@@ -66,11 +66,7 @@ export function TurnBar({
             weight="bold"
           />
         )}
-        <Text
-          maxFontSizeMultiplier={maxFontScale.chrome}
-          numberOfLines={1}
-          style={[text.footnote, styles.tabular, { color: tone }]}
-        >
+        <Text style={[text.footnote, styles.tabular, { color: tone }]}>
           {label}
           {folds && !row.expanded ? (
             <Text style={{ color: palette.textSoft }}>
@@ -130,9 +126,7 @@ export function LiveLine({ label }: { readonly label: string }) {
       style={styles.live}
     >
       <Spinner size={12} />
-      <Text numberOfLines={1} style={[text.footnote, styles.flex, { color: palette.textMuted }]}>
-        {label}
-      </Text>
+      <Text style={[text.footnote, styles.flex, { color: palette.textMuted }]}>{label}</Text>
     </View>
   );
 }
@@ -168,12 +162,7 @@ export function NewDivider() {
   const palette = usePalette();
   return (
     <View accessibilityLabel="New messages below" accessible style={styles.newRow}>
-      <Text
-        maxFontSizeMultiplier={maxFontScale.chrome}
-        style={[text.caption, styles.semibold, { color: palette.accentText }]}
-      >
-        New
-      </Text>
+      <Text style={[text.caption, styles.semibold, { color: palette.accentText }]}>New</Text>
       <View style={[styles.rule, { backgroundColor: palette.accentText }]} />
     </View>
   );
@@ -182,6 +171,7 @@ export function NewDivider() {
 /** An edit call's change, tinted, as the agent made it; long patches stop at 40 lines. */
 export function InlineDiff({ patch }: { readonly patch: string }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const rows = parsePatch(patch);
   const shown = rows.slice(0, DIFF_ROWS);
   return (
@@ -195,7 +185,10 @@ export function InlineDiff({ patch }: { readonly patch: string }) {
       {shown.map((row, index) => {
         if (row.kind === "gap" || row.kind === "note") {
           return (
-            <Text key={index} style={[styles.diffLine, { color: palette.textSoft }]}>
+            <Text
+              key={index}
+              style={[styles.diffLine, { lineHeight: 16 * fontScale, color: palette.textSoft }]}
+            >
               {row.kind === "gap" ? `⋯ ${row.count} unchanged lines` : row.text}
             </Text>
           );
@@ -205,10 +198,10 @@ export function InlineDiff({ patch }: { readonly patch: string }) {
         return (
           <Text
             key={index}
-            numberOfLines={1}
             selectable
             style={[
               styles.diffLine,
+              { lineHeight: 16 * fontScale },
               {
                 color: added
                   ? palette.successText

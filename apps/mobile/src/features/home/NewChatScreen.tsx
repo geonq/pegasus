@@ -2,7 +2,15 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useMemo, useState } from "react";
-import { Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { projectsOf } from "../../api/chats";
 import type { RootStackParamList } from "../../navigation";
@@ -28,6 +36,7 @@ import {
   TopBar,
   type MenuSection,
 } from "../../ui";
+import { isAccessibilityFontScale, scaledLineHeight } from "../../ui/accessibility-layout";
 import { photoName } from "../chat/photo-name";
 import { attachmentProblem, IMAGES_MAX_COUNT, type ImageAttachment } from "../chat/wire";
 import {
@@ -70,6 +79,8 @@ export default function NewChatScreen({
 }: NativeStackScreenProps<RootStackParamList, "NewChat">) {
   const palette = usePalette();
   const scheme = useScheme();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const { state, loadRuntime, startThread } = usePegasus();
   const projects = useMemo(() => (state ? projectsOf(state) : []), [state]);
   const [workspaceId, setWorkspaceId] = useState(
@@ -284,7 +295,14 @@ export default function NewChatScreen({
             placeholder="What should Pegasus do?"
             keyboardAppearance={scheme === "dark" ? "dark" : "light"}
             placeholderTextColor={palette.textSoft}
-            style={[text.body, styles.input, { color: palette.textStrong }]}
+            style={[
+              text.body,
+              styles.input,
+              {
+                lineHeight: scaledLineHeight(text.body.lineHeight, fontScale),
+                color: palette.textStrong,
+              },
+            ]}
             value={prompt}
           />
           {images.length > 0 ? (
@@ -316,7 +334,7 @@ export default function NewChatScreen({
               ))}
             </ScrollView>
           ) : null}
-          <View style={styles.promptFoot}>
+          <View style={[styles.promptFoot, largeText ? styles.promptFootLarge : null]}>
             <PressableScale
               accessibilityHint={`Up to ${IMAGES_MAX_COUNT} photos`}
               accessibilityLabel="Add photos"
@@ -335,9 +353,13 @@ export default function NewChatScreen({
               </Text>
             </PressableScale>
             <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              numberOfLines={1}
-              style={[text.caption, styles.flex, styles.summary, { color: palette.textSoft }]}
+              maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+              style={[
+                text.caption,
+                styles.flex,
+                largeText ? styles.summaryLarge : styles.summary,
+                { color: palette.textSoft },
+              ]}
             >
               {project?.name ?? "No project"} · {shownModel?.label ?? "Project default"}
             </Text>
@@ -372,9 +394,11 @@ export default function NewChatScreen({
             menu={projectMenu}
             menuTitle="Project"
           />
-          <View style={styles.place}>
-            <Icon name="arrow.triangle.branch" color={palette.textMuted} />
-            <Text style={[text.body, { color: palette.text }]}>Run in</Text>
+          <View style={[styles.place, largeText ? styles.placeLarge : null]}>
+            <View style={styles.placeLabel}>
+              <Icon name="arrow.triangle.branch" color={palette.textMuted} />
+              <Text style={[text.body, { color: palette.text }]}>Run in</Text>
+            </View>
             <View style={styles.flex}>
               <SegmentedControl onChange={setPlace} options={placeOptions} value={shownPlace} />
             </View>
@@ -454,6 +478,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   promptFoot: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  promptFootLarge: { flexDirection: "column", alignItems: "stretch" },
   attach: {
     flexDirection: "row",
     alignItems: "center",
@@ -464,6 +489,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   summary: { textAlign: "right" },
+  summaryLarge: { textAlign: "left" },
   // A ListRow's 24 pt icon column and 16 pt inset, so it lines up with the Project row above.
   place: {
     flexDirection: "row",
@@ -473,6 +499,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
+  placeLarge: { flexDirection: "column", alignItems: "stretch" },
+  placeLabel: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   error: {
     flexDirection: "row",
     alignItems: "center",

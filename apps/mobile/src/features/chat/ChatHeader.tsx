@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { isAccessibilityFontScale, scaledLineHeight } from "../../ui/accessibility-layout";
 import { StatusDot, type DotStatus } from "../../ui";
 import { maxFontScale, spacing, text, usePalette } from "../../theme";
 
@@ -23,6 +24,8 @@ export function ChatTitle({
   readonly status: ChatStatus;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const label =
     status === "working"
       ? "Working"
@@ -41,18 +44,37 @@ export function ChatTitle({
       style={styles.title}
     >
       <Text
-        maxFontSizeMultiplier={maxFontScale.chrome}
-        numberOfLines={1}
-        style={[text.headline, { color: palette.textStrong }]}
+        maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+        numberOfLines={largeText ? undefined : 2}
+        style={[
+          text.headline,
+          {
+            lineHeight: scaledLineHeight(
+              text.headline.lineHeight,
+              largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+            ),
+            color: palette.textStrong,
+          },
+        ]}
       >
         {title}
       </Text>
-      <View style={styles.subtitle}>
+      <View style={[styles.subtitle, largeText ? styles.subtitleLarge : null]}>
         {status !== "idle" ? <StatusDot size={6} status={DOTS[status]} /> : null}
         <Text
-          maxFontSizeMultiplier={maxFontScale.chrome}
-          numberOfLines={1}
-          style={[text.caption, styles.subtitleText, { color: palette.textMuted }]}
+          maxFontSizeMultiplier={largeText ? undefined : maxFontScale.chrome}
+          numberOfLines={largeText ? undefined : 2}
+          style={[
+            text.caption,
+            styles.subtitleText,
+            {
+              lineHeight: scaledLineHeight(
+                text.caption.lineHeight,
+                largeText ? fontScale : Math.min(fontScale, maxFontScale.chrome),
+              ),
+              color: palette.textMuted,
+            },
+          ]}
         >
           {label ? `${label} · ` : ""}
           {subtitle}
@@ -65,5 +87,6 @@ export function ChatTitle({
 const styles = StyleSheet.create({
   title: { alignItems: "center", maxWidth: "100%" },
   subtitle: { flexDirection: "row", alignItems: "center", gap: spacing.xs, maxWidth: "100%" },
+  subtitleLarge: { alignItems: "flex-start" },
   subtitleText: { flexShrink: 1 },
 });

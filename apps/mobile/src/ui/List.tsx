@@ -1,5 +1,6 @@
 import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { isAccessibilityFontScale, scaledLineHeight } from "./accessibility-layout";
 import { hitSize, radius, spacing, text, usePalette } from "../theme";
 import { Icon } from "./Icon";
 import { MenuButton } from "./MenuButton";
@@ -15,11 +16,19 @@ export function SectionHeader({
   readonly trailing?: ReactNode;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   return (
     <View style={styles.header}>
       <Text
         accessibilityRole="header"
-        style={[text.footnote, styles.headerText, { color: palette.textMuted }]}
+        style={[
+          text.footnote,
+          styles.headerText,
+          {
+            lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
+            color: palette.textMuted,
+          },
+        ]}
       >
         {title}
       </Text>
@@ -42,6 +51,7 @@ export function ListGroup({
   readonly children: ReactNode;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={styles.groupWrap}>
@@ -62,7 +72,18 @@ export function ListGroup({
         ))}
       </View>
       {footer ? (
-        <Text style={[text.footnote, styles.footer, { color: palette.textMuted }]}>{footer}</Text>
+        <Text
+          style={[
+            text.footnote,
+            styles.footer,
+            {
+              lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
+              color: palette.textMuted,
+            },
+          ]}
+        >
+          {footer}
+        </Text>
       ) : null}
     </View>
   );
@@ -104,26 +125,58 @@ export function ListRow({
 }: ListRowProps) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
-  const stackDetail = fontScale >= 1.5;
+  const stackDetail = isAccessibilityFontScale(fontScale);
   const labelColor =
     tone === "danger" ? palette.danger : tone === "accent" ? palette.accentText : palette.text;
   const content = (
     <View style={[styles.row, disabled ? styles.disabled : null]}>
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.body}>
-        <Text style={[text.body, { color: labelColor }]}>{label}</Text>
+        <Text
+          style={[
+            text.body,
+            { lineHeight: scaledLineHeight(text.body.lineHeight, fontScale), color: labelColor },
+          ]}
+        >
+          {label}
+        </Text>
         {description ? (
-          <Text style={[text.footnote, { color: palette.textMuted }]}>{description}</Text>
+          <Text
+            style={[
+              text.footnote,
+              {
+                lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
+                color: palette.textMuted,
+              },
+            ]}
+          >
+            {description}
+          </Text>
         ) : null}
         {detail && stackDetail ? (
-          <Text style={[text.footnote, { color: palette.textMuted }]}>{detail}</Text>
+          <Text
+            style={[
+              text.footnote,
+              {
+                lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
+                color: palette.textMuted,
+              },
+            ]}
+          >
+            {detail}
+          </Text>
         ) : null}
       </View>
       {detail && !stackDetail ? (
         <Text
-          numberOfLines={1}
-          ellipsizeMode="middle"
-          style={[text.body, styles.detail, { color: palette.textMuted }]}
+          style={[
+            text.body,
+            styles.detail,
+            {
+              lineHeight: scaledLineHeight(text.body.lineHeight, fontScale),
+              color: palette.textMuted,
+            },
+          ]}
         >
           {detail}
         </Text>

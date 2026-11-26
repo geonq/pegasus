@@ -1,11 +1,12 @@
 import * as Haptics from "expo-haptics";
 import { memo } from "react";
-import { Image, Platform, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { TranscriptMessage, TranscriptTool } from "../../api/types";
 import { formatDuration, type WorkLogRow } from "../../api/worklog";
 import { Markdown } from "../../components/Markdown";
+import { isAccessibilityFontScale } from "../../ui/accessibility-layout";
 import { Icon, PressableScale, Spinner } from "../../ui";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../../theme";
+import { hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { CopyButton, ErrorRow, InlineDiff, LiveLine, NewDivider, TurnBar } from "./ChatRows";
 import { GenerativeUiCard } from "./GenerativeUiCard";
 import { toolPatch, toolRunSentence, type ChatRow } from "./turns";
@@ -44,6 +45,8 @@ export const TranscriptRow = memo(function TranscriptRow({
   readonly isLast: boolean;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   if (row.kind === "turn") return <TurnBar onToggle={onToggle} row={row} />;
   if (row.kind === "live") return <LiveLine label={row.label} />;
   if (row.kind === "error") {
@@ -143,7 +146,7 @@ export const TranscriptRow = memo(function TranscriptRow({
       <View style={styles.activity}>
         <Text style={[text.footnote, { color: palette.textMuted }]}>{row.label}</Text>
         {row.entries.map((entry) => (
-          <Text key={entry} numberOfLines={1} style={[text.footnote, { color: palette.textSoft }]}>
+          <Text key={entry} style={[text.footnote, { color: palette.textSoft }]}>
             {"  ·  "}
             {entry}
           </Text>
@@ -181,16 +184,18 @@ export const TranscriptRow = memo(function TranscriptRow({
       </PressableScale>
     );
   }
-  return <ToolRun expanded={expanded} onToggle={onToggle} row={row} />;
+  return <ToolRun expanded={expanded} largeText={largeText} onToggle={onToggle} row={row} />;
 });
 
 function ToolRun({
   row,
   expanded,
+  largeText,
   onToggle,
 }: {
   readonly row: Extract<WorkLogRow, { kind: "tools" }>;
   readonly expanded: boolean;
+  readonly largeText: boolean;
   readonly onToggle: (id: string) => void;
 }) {
   const palette = usePalette();
@@ -218,27 +223,15 @@ function ToolRun({
       >
         <StatusGlyph status={row.running ? "running" : row.failed > 0 ? "error" : "success"} />
         <View style={styles.toolTitles}>
-          <View style={styles.titleLine}>
-            <Text
-              numberOfLines={1}
-              style={[text.subheadline, styles.shrink, { color: palette.text }]}
-            >
-              {title}
-            </Text>
+          <View style={[styles.titleLine, largeText ? styles.titleLineLarge : null]}>
+            <Text style={[text.subheadline, styles.shrink, { color: palette.text }]}>{title}</Text>
             {row.failed > 0 ? (
-              <Text
-                maxFontSizeMultiplier={maxFontScale.chrome}
-                style={[text.footnote, styles.semibold, { color: palette.dangerText }]}
-              >
+              <Text style={[text.footnote, styles.semibold, { color: palette.dangerText }]}>
                 {` · ${row.failed} failed`}
               </Text>
             ) : null}
           </View>
-          <Text
-            maxFontSizeMultiplier={maxFontScale.chrome}
-            numberOfLines={1}
-            style={[text.caption, { color: row.running ? tone : palette.textMuted }]}
-          >
+          <Text style={[text.caption, { color: row.running ? tone : palette.textMuted }]}>
             {latest?.label ?? ""}
             {time ? ` · ${time}` : ""}
           </Text>
@@ -268,6 +261,7 @@ function ToolLine({
   readonly duration?: number;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const patch = toolPatch(tool);
   return (
     <View style={styles.toolLine}>
@@ -279,19 +273,22 @@ function ToolLine({
         {patch ? (
           <InlineDiff patch={patch} />
         ) : tool.detail ? (
-          <Text numberOfLines={6} selectable style={[styles.mono, { color: palette.textMuted }]}>
+          <Text
+            selectable
+            style={[
+              styles.mono,
+              { lineHeight: text.caption.lineHeight * fontScale, color: palette.textMuted },
+            ]}
+          >
             {tool.detail}
           </Text>
         ) : null}
+        {duration !== undefined ? (
+          <Text style={[text.caption, { color: palette.textSoft }]}>
+            {formatDuration(duration)}
+          </Text>
+        ) : null}
       </View>
-      {duration !== undefined ? (
-        <Text
-          maxFontSizeMultiplier={maxFontScale.chrome}
-          style={[text.caption, { color: palette.textSoft }]}
-        >
-          {formatDuration(duration)}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -325,7 +322,8 @@ export function selectionHaptic() {
 const styles = StyleSheet.create({
   assistant: { paddingVertical: spacing.xs },
   replyActions: { flexDirection: "row", marginLeft: -spacing.sm, marginTop: -spacing.xs },
-  titleLine: { flexDirection: "row", alignItems: "baseline", minWidth: 0 },
+  titleLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", minWidth: 0 },
+  titleLineLarge: { flexDirection: "column", alignItems: "flex-start" },
   shrink: { flexShrink: 1 },
   semibold: { fontWeight: "600" },
   divider: {

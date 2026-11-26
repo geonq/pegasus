@@ -45,6 +45,7 @@ import {
   useScheme,
   weight,
 } from "../theme";
+import { isAccessibilityFontScale } from "./accessibility-layout";
 import { GlassFill } from "./Glass";
 import { Icon, type IconName } from "./Icon";
 import { menuEntries, placePopover, type MenuSection, type Rect } from "./menu-model";
@@ -317,8 +318,14 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
           {state.title ? (
             <Text
               accessibilityRole="header"
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[text.footnote, styles.menuTitle, { color: palette.textMuted }]}
+              style={[
+                text.footnote,
+                styles.menuTitle,
+                {
+                  lineHeight: text.footnote.lineHeight * screen.fontScale,
+                  color: palette.textMuted,
+                },
+              ]}
             >
               {state.title}
             </Text>
@@ -337,8 +344,14 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                 <Text
                   accessibilityRole="header"
                   key={entry.key}
-                  maxFontSizeMultiplier={maxFontScale.chrome}
-                  style={[text.caption, styles.menuSection, { color: palette.textSoft }]}
+                  style={[
+                    text.caption,
+                    styles.menuSection,
+                    {
+                      lineHeight: text.caption.lineHeight * screen.fontScale,
+                      color: palette.textSoft,
+                    },
+                  ]}
                 >
                   {entry.title}
                 </Text>
@@ -375,20 +388,26 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                 </View>
                 <View style={styles.menuLabel}>
                   <Text
-                    maxFontSizeMultiplier={maxFontScale.chrome}
-                    numberOfLines={2}
                     style={[
                       text.subheadline,
-                      { color: ink, fontWeight: item.selected ? weight.semibold : weight.normal },
+                      {
+                        lineHeight: text.subheadline.lineHeight * screen.fontScale,
+                        color: ink,
+                        fontWeight: item.selected ? weight.semibold : weight.normal,
+                      },
                     ]}
                   >
                     {item.label}
                   </Text>
                   {item.description ? (
                     <Text
-                      maxFontSizeMultiplier={maxFontScale.chrome}
-                      numberOfLines={2}
-                      style={[text.caption, { color: palette.textMuted }]}
+                      style={[
+                        text.caption,
+                        {
+                          lineHeight: text.caption.lineHeight * screen.fontScale,
+                          color: palette.textMuted,
+                        },
+                      ]}
                     >
                       {item.description}
                     </Text>
@@ -417,7 +436,8 @@ function Sheet({ state, onClosed }: { readonly state: SheetState; readonly onClo
   const palette = usePalette();
   const scheme = useScheme();
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight, fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const { shown, close, reduceMotion } = usePresence(onClosed);
   const drag = useSharedValue(0);
   const height = useSharedValue(screenHeight);
@@ -473,10 +493,14 @@ function Sheet({ state, onClosed }: { readonly state: SheetState; readonly onClo
           <View style={styles.sheetHandleArea}>
             <View style={[styles.grabber, { backgroundColor: palette.lineStrong }]} />
             {state.title ? (
-              <View style={styles.sheetTitleRow}>
+              <View style={[styles.sheetTitleRow, largeText ? styles.sheetTitleRowLarge : null]}>
                 <Text
                   accessibilityRole="header"
-                  style={[text.headline, styles.flex, { color: palette.textStrong }]}
+                  style={[
+                    text.headline,
+                    styles.flex,
+                    { lineHeight: text.headline.lineHeight * fontScale, color: palette.textStrong },
+                  ]}
                 >
                   {state.title}
                 </Text>
@@ -486,7 +510,11 @@ function Sheet({ state, onClosed }: { readonly state: SheetState; readonly onClo
                   hitSlop={6}
                   onPress={close}
                   pressedStyle={{ backgroundColor: palette.overlayActive }}
-                  style={[styles.sheetClose, { backgroundColor: palette.overlaySubtle }]}
+                  style={[
+                    styles.sheetClose,
+                    largeText ? styles.sheetCloseLarge : null,
+                    { backgroundColor: palette.overlaySubtle },
+                  ]}
                 >
                   <Icon color={palette.textMuted} name="xmark" size={12} weight="bold" />
                 </PressableScale>
@@ -517,6 +545,8 @@ function Dialog({
 }) {
   const palette = usePalette();
   const scheme = useScheme();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const answer = useRef(false);
   const { shown, close, reduceMotion } = usePresence(() => onClosed(answer.current));
   const style = useAnimatedStyle(() => ({
@@ -542,23 +572,42 @@ function Dialog({
         <GlassFill radius={radius.composer + 4} />
         <Text
           accessibilityRole="header"
-          style={[text.headline, styles.centerText, { color: palette.textStrong }]}
+          style={[
+            text.headline,
+            styles.centerText,
+            { lineHeight: text.headline.lineHeight * fontScale, color: palette.textStrong },
+          ]}
         >
           {state.title}
         </Text>
         {state.message ? (
-          <Text style={[text.subheadline, styles.centerText, { color: palette.textMuted }]}>
+          <Text
+            style={[
+              text.subheadline,
+              styles.centerText,
+              { lineHeight: text.subheadline.lineHeight * fontScale, color: palette.textMuted },
+            ]}
+          >
             {state.message}
           </Text>
         ) : null}
-        <View style={styles.dialogActions}>
+        <View style={[styles.dialogActions, largeText ? styles.dialogActionsLarge : null]}>
           <PressableScale
             accessibilityRole="button"
             onPress={() => pick(false)}
             pressedStyle={{ backgroundColor: palette.overlayActive }}
-            style={[styles.dialogButton, { backgroundColor: palette.overlayHover }]}
+            style={[
+              styles.dialogButton,
+              largeText ? styles.dialogButtonLarge : null,
+              { backgroundColor: palette.overlayHover },
+            ]}
           >
-            <Text style={[text.headline, { color: palette.text }]}>
+            <Text
+              style={[
+                text.headline,
+                { lineHeight: text.headline.lineHeight * fontScale, color: palette.text },
+              ]}
+            >
               {state.cancelLabel ?? "Cancel"}
             </Text>
           </PressableScale>
@@ -568,10 +617,18 @@ function Dialog({
             pressedStyle={{ opacity: 0.85 }}
             style={[
               styles.dialogButton,
+              largeText ? styles.dialogButtonLarge : null,
               { backgroundColor: state.destructive ? palette.danger : palette.primaryFill },
             ]}
           >
-            <Text style={[text.headline, { color: palette.onPrimary }]}>{state.confirmLabel}</Text>
+            <Text
+              style={[
+                text.headline,
+                { lineHeight: text.headline.lineHeight * fontScale, color: palette.onPrimary },
+              ]}
+            >
+              {state.confirmLabel}
+            </Text>
           </PressableScale>
         </View>
       </Animated.View>
@@ -586,6 +643,8 @@ function Toast({ state, onClosed }: { readonly state: ToastState; readonly onClo
   const palette = usePalette();
   const scheme = useScheme();
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const { shown, close, reduceMotion } = usePresence(onClosed);
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(state.message);
@@ -616,16 +675,25 @@ function Toast({ state, onClosed }: { readonly state: ToastState; readonly onClo
       accessibilityLiveRegion="polite"
       style={[
         styles.toast,
+        largeText ? styles.toastLarge : null,
         elevation(scheme, "menu"),
         { top: insets.top + spacing.xs, borderColor: material[scheme].border },
         style,
       ]}
     >
       <GlassFill radius={radius.md} />
-      <Icon color={ink} name={icon} size={15} />
-      <Text style={[text.subheadline, styles.flex, { color: palette.textStrong }]}>
-        {state.message}
-      </Text>
+      <View style={styles.toastMessage}>
+        <Icon color={ink} name={icon} size={15} />
+        <Text
+          style={[
+            text.subheadline,
+            styles.flex,
+            { lineHeight: text.subheadline.lineHeight * fontScale, color: palette.textStrong },
+          ]}
+        >
+          {state.message}
+        </Text>
+      </View>
       {state.action ? (
         <PressableScale
           accessibilityRole="button"
@@ -633,9 +701,15 @@ function Toast({ state, onClosed }: { readonly state: ToastState; readonly onClo
             state.action?.onPress();
             close();
           }}
-          style={styles.toastAction}
+          style={[styles.toastAction, largeText ? styles.toastActionLarge : null]}
         >
-          <Text style={[text.subheadline, styles.semibold, { color: palette.accentText }]}>
+          <Text
+            style={[
+              text.subheadline,
+              styles.semibold,
+              { lineHeight: text.subheadline.lineHeight * fontScale, color: palette.accentText },
+            ]}
+          >
             {state.action.label}
           </Text>
         </PressableScale>
@@ -703,6 +777,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: hitSize.min,
   },
+  sheetTitleRowLarge: { flexDirection: "column", alignItems: "stretch" },
   sheetClose: {
     width: 30,
     height: 30,
@@ -710,6 +785,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  sheetCloseLarge: { alignSelf: "flex-end" },
   sheetBody: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md },
   dialog: {
     width: "100%",
@@ -721,6 +797,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   dialogActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  dialogActionsLarge: { flexDirection: "column" },
   dialogButton: {
     flex: 1,
     minHeight: hitSize.min + 4,
@@ -729,6 +806,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: spacing.md,
   },
+  dialogButtonLarge: { flex: 0, width: "100%" },
   toast: {
     position: "absolute",
     left: spacing.md,
@@ -743,5 +821,14 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
+  toastMessage: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm,
+    flex: 1,
+    minWidth: 0,
+  },
+  toastLarge: { flexDirection: "column", alignItems: "stretch" },
   toastAction: { minHeight: hitSize.min, justifyContent: "center", paddingHorizontal: spacing.md },
+  toastActionLarge: { alignSelf: "flex-end" },
 });

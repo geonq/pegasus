@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type TextInputInstance,
 } from "react-native";
 import { newSendId } from "../../api/client";
@@ -20,6 +21,7 @@ import {
   type IconName,
   type MenuSection,
 } from "../../ui";
+import { isAccessibilityFontScale } from "../../ui/accessibility-layout";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, useScheme } from "../../theme";
 import { messageOf, type ChatActions } from "./actions";
 import { appendQueuedDraft } from "./queued-draft";
@@ -84,6 +86,8 @@ export function Composer({
 }: ComposerProps) {
   const palette = usePalette();
   const scheme = useScheme();
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityFontScale(fontScale);
   const [draft, setDraft] = useState("");
   const input = useRef<TextInputInstance>(null);
   const fillNonce = fill?.nonce;
@@ -290,6 +294,7 @@ export function Composer({
           </Text>
           {queued.map((message) => (
             <QueuedRow
+              largeText={largeText}
               disabled={!live || editingQueued || sending}
               key={message.id}
               message={message}
@@ -383,7 +388,7 @@ export function Composer({
           value={draft}
         />
 
-        <View style={styles.toolbar}>
+        <View style={[styles.toolbar, largeText ? styles.toolbarLarge : null]}>
           <MenuPill
             accessibilityLabel="Attach a photo"
             disabled={!live || sending || editingQueued}
@@ -391,12 +396,7 @@ export function Composer({
             round
             sections={photoMenu}
           />
-          <ScrollView
-            contentContainerStyle={styles.pills}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.pillsScroll}
-          >
+          <View style={[styles.pills, largeText ? styles.pillsLarge : null]}>
             {modelsLoaded ? (
               <MenuPill
                 accessibilityHint="Changes the model for this chat"
@@ -432,7 +432,7 @@ export function Composer({
                 sections={permissionMenu}
               />
             ) : null}
-          </ScrollView>
+          </View>
 
           {running && hasContent ? (
             <PressableScale
@@ -528,13 +528,7 @@ function PillFace({
       ]}
     >
       <Icon name={icon} color={palette.textMuted} size={12} />
-      <Text
-        maxFontSizeMultiplier={maxFontScale.chrome}
-        numberOfLines={1}
-        style={[text.footnote, styles.pillText, { color: palette.textMuted }]}
-      >
-        {label}
-      </Text>
+      <Text style={[text.footnote, styles.pillText, { color: palette.textMuted }]}>{label}</Text>
       <Icon name="chevron.down" color={palette.textSoft} size={8} weight="bold" />
     </View>
   );
@@ -638,12 +632,14 @@ function RoundButton({
 
 function QueuedRow({
   message,
+  largeText,
   disabled,
   onSteer,
   onEdit,
   onRemove,
 }: {
   readonly message: QueuedComposerMessage;
+  readonly largeText: boolean;
   readonly disabled: boolean;
   readonly onSteer: () => void;
   readonly onEdit: () => void;
@@ -651,59 +647,69 @@ function QueuedRow({
 }) {
   const palette = usePalette();
   return (
-    <View style={[styles.queuedRow, { borderTopColor: palette.borderDefault }]}>
-      <Icon
-        color={palette.textSoft}
-        name={message.mode === "steer" ? "arrow.turn.down.right" : "clock"}
-        size={12}
-      />
-      <Text numberOfLines={2} style={[text.subheadline, styles.flex, { color: palette.text }]}>
-        {message.text || "Photo"}
-      </Text>
-      {message.mode !== "steer" ? (
+    <View
+      style={[
+        styles.queuedRow,
+        largeText ? styles.queuedRowLarge : null,
+        { borderTopColor: palette.borderDefault },
+      ]}
+    >
+      <View style={styles.queuedMessage}>
+        <Icon
+          color={palette.textSoft}
+          name={message.mode === "steer" ? "arrow.turn.down.right" : "clock"}
+          size={12}
+        />
+        <Text style={[text.subheadline, styles.flex, { color: palette.text }]}>
+          {message.text || "Photo"}
+        </Text>
+      </View>
+      <View style={[styles.queuedActions, largeText ? styles.queuedActionsLarge : null]}>
+        {message.mode !== "steer" ? (
+          <PressableScale
+            accessibilityHint="Sends it into the running turn now"
+            accessibilityLabel="Steer now"
+            accessibilityRole="button"
+            accessibilityState={{ disabled }}
+            disabled={disabled}
+            onPress={onSteer}
+            style={styles.queuedAction}
+          >
+            <Text
+              style={[
+                text.subheadline,
+                styles.semibold,
+                { color: disabled ? palette.textSoft : palette.accentText },
+              ]}
+            >
+              Steer
+            </Text>
+          </PressableScale>
+        ) : null}
         <PressableScale
-          accessibilityHint="Sends it into the running turn now"
-          accessibilityLabel="Steer now"
+          accessibilityHint="Puts it back in the message field to change it"
+          accessibilityLabel="Edit"
           accessibilityRole="button"
           accessibilityState={{ disabled }}
           disabled={disabled}
-          onPress={onSteer}
-          style={styles.queuedAction}
+          onPress={onEdit}
+          pressedStyle={{ backgroundColor: palette.overlayActive }}
+          style={styles.round}
         >
-          <Text
-            style={[
-              text.subheadline,
-              styles.semibold,
-              { color: disabled ? palette.textSoft : palette.accentText },
-            ]}
-          >
-            Steer
-          </Text>
+          <Icon name="pencil" color={palette.textMuted} size={13} />
         </PressableScale>
-      ) : null}
-      <PressableScale
-        accessibilityHint="Puts it back in the message field to change it"
-        accessibilityLabel="Edit"
-        accessibilityRole="button"
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={onEdit}
-        pressedStyle={{ backgroundColor: palette.overlayActive }}
-        style={styles.round}
-      >
-        <Icon name="pencil" color={palette.textMuted} size={13} />
-      </PressableScale>
-      <PressableScale
-        accessibilityLabel="Remove from the queue"
-        accessibilityRole="button"
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={onRemove}
-        pressedStyle={{ backgroundColor: palette.overlayActive }}
-        style={styles.round}
-      >
-        <Icon name="xmark" color={palette.textMuted} size={13} />
-      </PressableScale>
+        <PressableScale
+          accessibilityLabel="Remove from the queue"
+          accessibilityRole="button"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onRemove}
+          pressedStyle={{ backgroundColor: palette.overlayActive }}
+          style={styles.round}
+        >
+          <Icon name="xmark" color={palette.textMuted} size={13} />
+        </PressableScale>
+      </View>
     </View>
   );
 }
@@ -722,11 +728,21 @@ const styles = StyleSheet.create({
   },
   queuedRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
     minHeight: hitSize.min,
   },
+  queuedRowLarge: { flexDirection: "column", alignItems: "stretch", paddingTop: spacing.sm },
+  queuedMessage: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.xs,
+    flex: 1,
+    minWidth: 0,
+  },
+  queuedActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  queuedActionsLarge: { alignSelf: "flex-end" },
   queuedAction: { minHeight: hitSize.min, justifyContent: "center", paddingHorizontal: spacing.sm },
   error: {
     borderRadius: radius.md,
@@ -761,16 +777,20 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     textAlignVertical: "top",
   },
-  // The chip row scrolls inside its own slot and is clipped there, so a long model name or a third
-  // chip never runs under Queue / Stop / Send (it did in a running chat: "Ac…" under Stop).
+  // Wrap the model, effort and permission controls instead of hiding a partial label in a scroller.
   toolbar: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  pillsScroll: { flex: 1, minWidth: 0, overflow: "hidden" },
+  toolbarLarge: { flexDirection: "column", alignItems: "stretch" },
   pills: {
-    alignItems: "center",
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
     gap: spacing.sm2,
     paddingHorizontal: spacing.xxs,
     paddingRight: spacing.sm,
   },
+  pillsLarge: { flex: 0, width: "100%" },
   pressed: { opacity: 0.7 },
   pill: {
     minHeight: 30,
@@ -780,7 +800,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md2,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    maxWidth: 200,
+    maxWidth: "100%",
   },
   pillText: { fontWeight: "500", flexShrink: 1 },
   textAction: { minHeight: hitSize.min, justifyContent: "center", paddingHorizontal: spacing.sm },
