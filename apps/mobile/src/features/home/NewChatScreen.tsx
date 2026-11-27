@@ -433,9 +433,12 @@ export default function NewChatScreen({
 
         <ListGroup
           footer={
-            runtime.loaded
-              ? "Model and effort apply to this chat only."
-              : "Loading models… The project's default is used if you start now."
+            // Models load per project; with none chosen there is nothing to wait for.
+            !project
+              ? "Choose a project to pick its model."
+              : runtime.loaded
+                ? "Model and effort apply to this chat only."
+                : "Loading models… The project's default is used if you start now."
           }
           title="Run with"
         >
@@ -459,7 +462,9 @@ export default function NewChatScreen({
             />
           ) : (
             <ListRow
-              detail={runtime.loaded ? "Project default" : "Loading…"}
+              detail={
+                !project ? "Choose a project" : runtime.loaded ? "Project default" : "Loading…"
+              }
               disabled
               label="Model"
               leading={<Icon name="cpu" color={palette.textMuted} />}
