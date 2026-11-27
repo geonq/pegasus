@@ -879,7 +879,7 @@ fn frame_of(event: &serde_json::value::RawValue) -> Option<SseFrame> {
     let ty = head.ty.as_ref();
     if !matches!(
         ty,
-        "stateChanged" | "sessionTranscriptDelta" | "selectedTranscriptChanged" | "terminalData" | "terminalExit" | "terminalError"
+        "stateChanged" | "statePatch" | "sessionTranscriptDelta" | "selectedTranscriptChanged" | "terminalData" | "terminalExit" | "terminalError"
     ) {
         return None;
     }

@@ -615,6 +615,8 @@ async fn event_stream_resumes_after_last_event_id_and_invoke_runs_once_per_idemp
     // While the phone is away two more events happen; they are kept for its return.
     tokio::time::sleep(Duration::from_millis(200)).await;
     publish_tx.send(state(3)).unwrap();
+    // A phone's state patch is relayed and logged like any event (not dropped as unknown).
+    publish_tx.send(json!({"type": "statePatch", "patch": {"version": 1, "sequence": 1, "baseRevision": 3, "revision": 4, "set": {}, "maps": {}}})).unwrap();
     publish_tx.send(json!({"type": "sessionTranscriptDelta", "delta": {"version": 1, "sequence": 1, "workspaceId": "w", "sessionId": "s", "patches": []}})).unwrap();
     tokio::time::sleep(Duration::from_millis(200)).await;
 
@@ -623,8 +625,9 @@ async fn event_stream_resumes_after_last_event_id_and_invoke_runs_once_per_idemp
     let body = sse_until(&mut s, |b| b.contains("sessionTranscriptDelta")).await;
     assert!(body.contains(r#""resumed":true"#), "{body}");
     assert!(body.contains(r#""revision":3"#) && !body.contains("selectedTranscriptChanged"), "{body}");
+    assert!(body.contains("event: statePatch"), "{body}");
     let resumed_ids = sse_ids(&body);
-    assert_eq!(resumed_ids.len(), 2, "{body}");
+    assert_eq!(resumed_ids.len(), 3, "{body}");
     drop(s);
     assert_eq!(calls.lock().unwrap().get("getState"), Some(&1), "a resume pulls no state");
 
