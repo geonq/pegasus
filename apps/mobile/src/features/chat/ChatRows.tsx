@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
 import { Clipboard, Platform, StyleSheet, Text, View } from "react-native";
-import { Icon, PressableScale, Spinner, useOverlay } from "../../ui";
+import { Icon, PressableScale, StateOrb, useOverlay } from "../../ui";
 import { hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { parsePatch } from "../review/review-logic";
 import { turnLabel, type ChatRow, type TurnVerdict } from "./turns";
@@ -57,7 +57,7 @@ export function TurnBar({
       </View>
       <View style={styles.barLabel}>
         {live ? (
-          <Spinner size={11} />
+          <StateOrb size={16} state="solving" />
         ) : (
           <Icon
             color={tone}
@@ -125,7 +125,7 @@ export function LiveLine({ label }: { readonly label: string }) {
       accessibilityLabel={label}
       style={styles.live}
     >
-      <Spinner size={12} />
+      <StateOrb size={16} state="solving" />
       <Text style={[text.footnote, styles.flex, { color: palette.textMuted }]}>{label}</Text>
     </View>
   );

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { formatDuration } from "../../api/worklog";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
-import { GlassCard, Icon, PressableScale, Spinner } from "../../ui";
+import { GlassCard, Icon, PressableScale, StateOrb, type OrbState } from "../../ui";
 import { hitSize, maxFontScale, motion, radius, spacing, text, usePalette } from "../../theme";
 
 const ENTER = FadeIn.duration(motion.slow).reduceMotion(ReduceMotion.System);
@@ -21,7 +21,11 @@ export function FloatingStatus({
   onJump,
 }: {
   /** When the run started (epoch ms) and its current step; null when idle. */
-  readonly working: { readonly since: number; readonly step?: string } | null;
+  readonly working: {
+    readonly since: number;
+    readonly step?: string;
+    readonly activity?: OrbState;
+  } | null;
   /** Stop was sent and the PC has not ended the run yet. */
   readonly stopping?: boolean;
   readonly showJump: boolean;
@@ -54,7 +58,7 @@ export function FloatingStatus({
               accessible
               style={styles.pillInner}
             >
-              <Spinner size={12} />
+              <StateOrb size={16} state={working.activity ?? "solving"} />
               <Text
                 maxFontSizeMultiplier={maxFontScale.chrome}
                 style={[text.footnote, styles.flexText, { color: palette.text }]}

@@ -25,6 +25,8 @@ export { MenuButton } from "./MenuButton";
 export type { MenuItem, MenuSection } from "./menu-model";
 /** Switch, SegmentedControl, the sidebar StatusDot and the running Spinner. */
 export { SegmentedControl, Spinner, StatusDot, Switch, type DotStatus } from "./Controls";
+/** The desktop's thinking orb (thinking-orbs engine) drawn with Views. */
+export { StateOrb, type OrbState } from "./StateOrb";
 /** A row with custom swipe actions (gesture-handler + reanimated). */
 export { SwipeRow, type SwipeAction } from "./SwipeRow";
 /** The custom top bar that replaces the navigation bar, its buttons and the page title. */

@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
   },
-  pillMark: { width: 14, alignItems: "center" },
+  pillMark: { width: 16, alignItems: "center" },
   shrink: { flexShrink: 1 },
   semibold: { fontWeight: "600" },
   sheet: { gap: spacing.lg, paddingBottom: spacing.sm },
@@ -287,6 +287,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm2,
   },
-  dotBox: { width: 14, alignItems: "center" },
+  dotBox: { width: 16, alignItems: "center" },
   body: { flex: 1, minWidth: 0, gap: spacing.xxs },
 });

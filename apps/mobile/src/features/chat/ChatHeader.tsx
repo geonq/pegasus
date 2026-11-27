@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { scaledLineHeight } from "../../ui/accessibility-layout";
-import { StatusDot, type DotStatus } from "../../ui";
+import { StatusDot, type DotStatus, type OrbState } from "../../ui";
 import { maxFontScale, spacing, text, usePalette } from "../../theme";
 
 export type ChatStatus = "working" | "waiting" | "failed" | "idle" | "offline";
@@ -18,10 +18,13 @@ export function ChatTitle({
   title,
   subtitle,
   status,
+  activity = "solving",
 }: {
   readonly title: string;
   readonly subtitle: string;
   readonly status: ChatStatus;
+  /** The running chat's orb, as the desktop header picks it from the transcript. */
+  readonly activity?: OrbState;
 }) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
@@ -59,7 +62,7 @@ export function ChatTitle({
         {title}
       </Text>
       <View style={[styles.subtitle]}>
-        {status !== "idle" ? <StatusDot size={6} status={DOTS[status]} /> : null}
+        {status !== "idle" ? <StatusDot orb={activity} size={6} status={DOTS[status]} /> : null}
         <Text
           maxFontSizeMultiplier={maxFontScale.chrome}
           numberOfLines={2}
