@@ -773,7 +773,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   footer: { gap: spacing.md, paddingTop: spacing.xs },
-  skeleton: { flex: 1, padding: spacing.lg, gap: spacing.md, justifyContent: "flex-end" },
+  // Top-aligned under the header like the desktop's transcript skeleton, not against the dock.
+  skeleton: { flex: 1, padding: spacing.lg, gap: spacing.md },
   skeletonUser: { alignItems: "flex-end" },
   usageCard: { alignSelf: "center", borderRadius: radius.pill },
   limit: {
