@@ -1,3 +1,5 @@
+import type { StatePatch } from "./state-patch.ts";
+
 /**
  * The part of the desktop's wire types the phone reads. Source of truth: apps/desktop/contracts
  * (desktop-state.ts, timeline-types.ts) and packages/session-driver/src/transcript.ts.
@@ -284,6 +286,8 @@ export interface StartThreadInput {
 
 export type RemoteEvent =
   | { readonly type: "stateChanged"; readonly state: DesktopAppState }
+  /** Sent after `useStatePatches`: what changed since the state the PC last gave this phone. */
+  | { readonly type: "statePatch"; readonly patch: StatePatch }
   | { readonly type: "sessionTranscriptDelta"; readonly delta: SessionTranscriptDelta }
   | { readonly type: "selectedTranscriptChanged"; readonly transcript: SelectedTranscript | null }
   | { readonly type: "terminalData" | "terminalExit" | "terminalError"; readonly event: unknown };

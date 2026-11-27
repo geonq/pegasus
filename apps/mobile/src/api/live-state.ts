@@ -1,3 +1,4 @@
+import { applyStatePatch } from "./state-patch.ts";
 import {
   applyTranscriptDelta,
   type DesktopAppState,
@@ -21,6 +22,11 @@ export interface LiveState {
   readonly sequence: number;
   /** The next state is a baseline: a stream just opened. */
   readonly fresh: boolean;
+  /**
+   * The state as the stream left it (baseline, patches, pulls): the next statePatch applies on this.
+   * An action's reply can make `state` newer, but the PC diffs against what it put on the stream.
+   */
+  readonly streamState: DesktopAppState | null;
 }
 
 export const initialLiveState: LiveState = {
@@ -28,6 +34,7 @@ export const initialLiveState: LiveState = {
   transcript: null,
   sequence: 0,
   fresh: true,
+  streamState: null,
 };
 
 export type LiveInput =
@@ -38,12 +45,16 @@ export type LiveInput =
   | { readonly kind: "pulledState"; readonly state: DesktopAppState }
   /** A call (pin, archive, start) returned the state after it: kept when it is not older. */
   | { readonly kind: "actionState"; readonly state: DesktopAppState }
-  | { readonly kind: "pulledTranscript"; readonly transcript: SelectedTranscript | null };
+  | { readonly kind: "pulledTranscript"; readonly transcript: SelectedTranscript | null }
+  /** The last state saved on this phone, read at launch: shown until the PC answers. */
+  | { readonly kind: "restored"; readonly state: DesktopAppState };
 
 export interface LiveResult {
   readonly live: LiveState;
   /** A transcript delta did not fit: fetch getSelectedTranscript and feed it back. */
   readonly pullTranscript: boolean;
+  /** A state patch did not fit the state held: fetch getState and feed it back. */
+  readonly pullState: boolean;
 }
 
 function newer(current: DesktopAppState | null, next: DesktopAppState): boolean {
@@ -51,19 +62,23 @@ function newer(current: DesktopAppState | null, next: DesktopAppState): boolean 
 }
 
 export function reduceLive(live: LiveState, input: LiveInput): LiveResult {
-  const done = (next: LiveState, pullTranscript = false): LiveResult => ({
+  const done = (next: LiveState, pullTranscript = false, pullState = false): LiveResult => ({
     live: next,
     pullTranscript,
+    pullState,
   });
   switch (input.kind) {
     case "streamOpened":
       return done({ ...live, fresh: true, sequence: 0 });
     case "pulledState":
-      return done({ ...live, state: input.state, fresh: false });
+      return done({ ...live, state: input.state, streamState: input.state, fresh: false });
     case "actionState":
       return done(newer(live.state, input.state) ? { ...live, state: input.state } : live);
     case "pulledTranscript":
       return done({ ...live, transcript: input.transcript });
+    case "restored":
+      // Never over a state from the PC; `fresh` stays, so the stream's first state replaces it.
+      return done(live.state ? live : { ...live, state: input.state });
     case "event":
       break;
   }
@@ -72,9 +87,23 @@ export function reduceLive(live: LiveState, input: LiveInput): LiveResult {
     case "stateChanged":
       return done(
         live.fresh || newer(live.state, event.state)
-          ? { ...live, state: event.state, fresh: false }
+          ? { ...live, state: event.state, streamState: event.state, fresh: false }
           : live,
       );
+    case "statePatch": {
+      const patch = event.patch;
+      const base = live.fresh ? null : live.streamState;
+      // Diffed against a state older than the one held (it raced a pull): already covered.
+      if (base && patch.revision <= base.revision) return done(live);
+      const next = applyStatePatch(base, patch);
+      // No base, or a gap: keep what is shown and pull the whole state.
+      if (!next) return done(live, false, true);
+      return done({
+        ...live,
+        streamState: next,
+        state: newer(live.state, next) ? next : live.state,
+      });
+    }
     case "selectedTranscriptChanged":
       return done({ ...live, transcript: event.transcript, sequence: 0 });
     case "sessionTranscriptDelta": {

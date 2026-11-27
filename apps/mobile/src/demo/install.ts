@@ -282,6 +282,8 @@ function installDemo() {
       }
       case "getSelectedTranscript":
         return transcriptOf(selected.workspaceId, selected.sessionId);
+      case "getTranscript":
+        return transcriptOf(target.workspaceId, target.sessionId);
       case "setSessionPinned":
         return editSession(target, { pinnedAt: args[1] ? new Date().toISOString() : undefined });
       case "archiveSession":
