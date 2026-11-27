@@ -28,7 +28,7 @@ import type { WindowOwner } from "../windows/window-owner";
 import { answerActiveRuns, type ActiveRun } from "../usage/active-runs";
 import { createRemoteWorkspaceFolders } from "./remote-workspace-folders";
 import { RemoteWorkspaceStateProjector } from "./remote-workspace-state-projector";
-import { transcriptChange } from "./remote-state-delta";
+import { RemoteStatePatcher, transcriptChange } from "./remote-state-delta";
 import type { SelectedTranscriptRecord } from "../../contracts/desktop-state";
 
 const MAX_PENDING_REQUESTS = 32;
@@ -77,6 +77,11 @@ export interface RemoteDesktopBrokerOptions {
   }) => Promise<void>;
   /** Running threads host-wide; answered only for the Seher server's client. */
   readonly getActiveRuns?: () => readonly ActiveRun[];
+  /** One chat's transcript, without selecting it in any view. */
+  readonly getTranscript?: (sessionRef: {
+    readonly workspaceId: string;
+    readonly sessionId: string;
+  }) => Promise<SelectedTranscriptRecord | null>;
 }
 
 interface PendingRequest {
@@ -107,6 +112,13 @@ export class RemoteDesktopBroker {
   private readonly reviewIds = new Set<string>();
   private previousTranscript: SelectedTranscriptRecord | null = null;
   private transcriptSequence = 0;
+  /**
+   * A phone that asked for them (useStatePatches) gets one whole state per stream and then patches:
+   * a ~600 KB state every 500 ms during a run was over 1 MB/s on Tailscale, all parsed in the
+   * phone's JS thread. Older phone builds and other devices keep receiving whole states.
+   */
+  private readonly statePatcher: RemoteStatePatcher | null;
+  private statePatches = false;
   private readonly readyPromise: Promise<void>;
   private resolveReady!: () => void;
   private disposed = false;
@@ -124,6 +136,7 @@ export class RemoteDesktopBroker {
 
   private constructor(private readonly options: RemoteDesktopBrokerOptions) {
     this.workspaceIds = new Set(options.workspaceIds);
+    this.statePatcher = options.clientId.startsWith("phone-") ? new RemoteStatePatcher() : null;
     this.workspaceStateProjector = new RemoteWorkspaceStateProjector(
       this.workspaceIds,
       options.futureWorkspaceRootPaths ?? new Map(),
@@ -282,6 +295,18 @@ export class RemoteDesktopBroker {
     }
     if (invocation.method === "getActiveRuns") {
       return answerActiveRuns(this.options.clientId, this.options.getActiveRuns);
+    }
+    if (invocation.method === "useStatePatches") {
+      if (!this.statePatcher) throw new TypeError("Remote method is not allowed.");
+      this.statePatches = true;
+      return { statePatches: true };
+    }
+    if (invocation.method === "getTranscript") {
+      if (!this.options.getTranscript) throw new TypeError("Remote method is not allowed.");
+      const record = await this.options.getTranscript(invocation.args[0]);
+      const allowed = record && this.workspaceIds.has(record.workspaceId) ? record : null;
+      assertRemoteJsonSize(allowed, MAX_BRIDGE_BYTES, "Remote transcript");
+      return allowed;
     }
     if (invocation.method === "sendText") {
       const view = this.options.windows.viewForWindow(this.window);
@@ -476,6 +501,10 @@ export class RemoteDesktopBroker {
         : projectRemoteResult(pending.method, raw, this.workspaceIds);
       assertRemoteJsonSize(result, MAX_BRIDGE_BYTES, "Remote broker result");
       if (pending.method === "getReview") this.rememberReview(result);
+      // A stream baseline and a phone's pull both come from getState: later patches build on it.
+      if (pending.method === "getState" && isDesktopAppState(result)) {
+        this.statePatcher?.based(result);
+      }
       pending.resolve(result);
     } catch (error) {
       pending.reject(error instanceof Error ? error : new Error("Invalid remote broker result."));
@@ -497,7 +526,7 @@ export class RemoteDesktopBroker {
     if (event.type === "stateChanged") {
       try {
         void this.workspaceStateProjector
-          .enqueueEvent(event.state, (state) => this.publishEvent({ ...event, state }))
+          .enqueueEvent(event.state, (state) => this.publishState(state))
           .catch(() => undefined);
       } catch {
         // Invalid revisions and filesystem failures must not break the passive view event loop.
@@ -533,6 +562,20 @@ export class RemoteDesktopBroker {
     }
     this.transcriptSequence = change.sequence;
     this.publishEvent({ type: "sessionTranscriptDelta", delta: change });
+  }
+
+  private publishState(state: DesktopAppState): void {
+    if (!this.statePatcher) {
+      this.publishEvent({ type: "stateChanged", state });
+      return;
+    }
+    const next = this.statePatcher.next(state, this.statePatches);
+    if (!next) return;
+    this.publishEvent(
+      "patch" in next
+        ? { type: "statePatch", patch: next.patch }
+        : { type: "stateChanged", state: next.state },
+    );
   }
 
   private publishEvent(allowed: RemoteDesktopEvent): void {

@@ -1,5 +1,6 @@
 import type { DesktopAppState, SelectedTranscriptRecord } from "../../contracts/desktop-state";
 import type { SessionTranscriptDelta } from "./remote-state-delta";
+import type { DesktopStatePatch } from "../../contracts/state-patch";
 import type { TerminalDataEvent, TerminalErrorEvent, TerminalExitEvent } from "../../contracts/ipc";
 
 /** Methods with safe, view-scoped public IPC handlers. Provider-secret methods stay excluded. */
@@ -69,6 +70,7 @@ export type RemoteDesktopPiMethod = (typeof REMOTE_DESKTOP_PI_METHODS)[number];
 
 export const REMOTE_DESKTOP_EVENTS = [
   "stateChanged",
+  "statePatch",
   "sessionTranscriptDelta",
   "selectedTranscriptChanged",
   "terminalData",
@@ -79,6 +81,8 @@ export type RemoteDesktopEventName = (typeof REMOTE_DESKTOP_EVENTS)[number];
 
 export type RemoteDesktopEvent =
   | { readonly type: "stateChanged"; readonly state: DesktopAppState }
+  /** Phones only: what changed since the state this device last got (the broker's diff). */
+  | { readonly type: "statePatch"; readonly patch: DesktopStatePatch }
   | { readonly type: "sessionTranscriptDelta"; readonly delta: SessionTranscriptDelta }
   | {
       readonly type: "selectedTranscriptChanged";
@@ -122,7 +126,12 @@ export const remoteClientIpc = {
 } as const;
 
 /** Methods the main process answers itself; they never reach the hidden view's PiDesktopApi. */
-export const REMOTE_DESKTOP_HOST_METHODS = ["sendText", "getActiveRuns"] as const;
+export const REMOTE_DESKTOP_HOST_METHODS = [
+  "sendText",
+  "getActiveRuns",
+  "getTranscript",
+  "useStatePatches",
+] as const;
 
 export const REMOTE_DESKTOP_METHODS = [
   ...REMOTE_DESKTOP_PI_METHODS,

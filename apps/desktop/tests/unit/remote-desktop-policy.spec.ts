@@ -621,3 +621,38 @@ test("remote sidebar actions fold projects, pin and mark chats only in authorize
     ),
   ).toThrow();
 });
+
+test("getTranscript reads only an authorized chat and selects nothing; useStatePatches takes no args", () => {
+  expect(
+    validateRemoteDesktopInvocation(
+      "getTranscript",
+      [{ workspaceId: allowedWorkspaceId, sessionId: "thread-a" }],
+      workspaceScope,
+    ),
+  ).toEqual({
+    method: "getTranscript",
+    args: [{ workspaceId: allowedWorkspaceId, sessionId: "thread-a" }],
+  });
+  expect(() =>
+    validateRemoteDesktopInvocation(
+      "getTranscript",
+      [{ workspaceId: deniedWorkspaceId, sessionId: "thread-a" }],
+      workspaceScope,
+    ),
+  ).toThrow("not authorized");
+  expect(() =>
+    validateRemoteDesktopInvocation(
+      "getTranscript",
+      [{ workspaceId: allowedWorkspaceId, sessionId: "thread-a", path: "C:\\x" }],
+      workspaceScope,
+    ),
+  ).toThrow();
+  expect(() => validateRemoteDesktopInvocation("getTranscript", [], workspaceScope)).toThrow();
+  expect(validateRemoteDesktopInvocation("useStatePatches", [], workspaceScope)).toEqual({
+    method: "useStatePatches",
+    args: [],
+  });
+  expect(() =>
+    validateRemoteDesktopInvocation("useStatePatches", [true], workspaceScope),
+  ).toThrow();
+});

@@ -2114,6 +2114,7 @@ app
               return store.deliverRemoteInstruction(sessionRef, text, deliverAs, attachments);
             },
             getActiveRuns: () => mapActiveRuns(store.readState()),
+            getTranscript: (sessionRef) => store.getTranscriptFor(sessionRef),
           });
           brokers.set(client.id, broker);
           remoteDesktopBrokers.add(broker);
