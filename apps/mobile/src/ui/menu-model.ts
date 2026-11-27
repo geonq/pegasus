@@ -58,6 +58,17 @@ export interface Rect {
 }
 
 /**
+ * The insets of what the user can actually see: an open keyboard of `keyboardHeight` points covers
+ * the bottom of the screen, so anything placed with these insets (menus, popovers) stays above it.
+ */
+export function visibleInsets(
+  insets: { readonly top: number; readonly bottom: number },
+  keyboardHeight = 0,
+): { top: number; bottom: number } {
+  return { top: insets.top, bottom: Math.max(insets.bottom, keyboardHeight) };
+}
+
+/**
  * Where a popover of `size` goes next to its trigger in a `screen` with safe-area `insets`: below
  * the trigger when it fits, else above it; aligned to the trigger's nearer side and kept `gap`
  * from every edge. `origin` is the corner it grows from (the one touching the trigger).

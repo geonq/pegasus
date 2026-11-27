@@ -1,7 +1,13 @@
 // node --test --experimental-strip-types src/ui/menu-model.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { menuEntries, menuItemById, placePopover, type MenuSection } from "./menu-model.ts";
+import {
+  menuEntries,
+  menuItemById,
+  placePopover,
+  visibleInsets,
+  type MenuSection,
+} from "./menu-model.ts";
 
 test("menus: sections become rows with dividers and titles; disabled items do not fire", () => {
   let fired = "";
@@ -52,4 +58,28 @@ test("a popover opens below its trigger when it fits, above when not, and stays 
   );
   assert.equal(wide.x, 8);
   assert.equal(wide.width, 374);
+});
+
+test("with the keyboard open, a menu from a composer chip opens above it and stays fully visible", () => {
+  const screen = { width: 390, height: 844 };
+  const insets = { top: 47, bottom: 34 };
+  const keyboard = 336; // iPhone keyboard with the suggestion bar
+  const keyboardTop = screen.height - keyboard;
+  // The effort chip sits in the composer, just above the keyboard.
+  const chip = { x: 160, y: keyboardTop - 52, width: 90, height: 32 };
+  const size = { width: 240, height: 260 };
+  const shown = placePopover(chip, size, screen, visibleInsets(insets, keyboard));
+  assert.equal(shown.origin.startsWith("bottom"), true, "opens upwards");
+  assert.ok(shown.y >= insets.top, "not under the status bar");
+  assert.ok(
+    shown.y + Math.min(size.height, shown.maxHeight) <= keyboardTop,
+    "not behind the keyboard",
+  );
+  // Without the keyboard the same chip near the bottom may still open below if there is room.
+  assert.deepEqual(visibleInsets(insets, 0), insets);
+  assert.deepEqual(
+    visibleInsets(insets, 20),
+    insets,
+    "a keyboard shorter than the inset changes nothing",
+  );
 });
