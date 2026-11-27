@@ -150,6 +150,7 @@ import {
   type ConversationOwner,
 } from "../conversation/app-store-composer";
 import * as orchestration from "../orchestration/app-store-orchestration";
+import type { ChildThreadToolInput } from "../orchestration/orchestration-runtime";
 import { SessionEventRecorder } from "../diagnostics/session-events";
 import {
   createOrchestrationOwner,
@@ -1441,10 +1442,7 @@ export class DesktopAppStore {
     return state;
   }
 
-  async createChildThreadToolResult(
-    parentRef: SessionRef,
-    input: { readonly prompt: string; readonly toolCallId: string },
-  ) {
+  async createChildThreadToolResult(parentRef: SessionRef, input: ChildThreadToolInput) {
     await this.initialize();
     return this.orchestrationOwner.createChildThreadToolResult(parentRef, input);
   }

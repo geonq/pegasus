@@ -78,10 +78,18 @@ export interface SendMessageToThreadToolDetails {
   readonly error?: string;
 }
 
+/** What create_child_thread hands the app; model/thinkingLevel are what the runtime resolved and checked. */
+export interface ChildThreadToolInput {
+  readonly prompt: string;
+  readonly toolCallId: string;
+  readonly model?: { readonly provider: string; readonly modelId: string };
+  readonly thinkingLevel?: string;
+}
+
 export interface OrchestrationRuntimeBridge {
   readonly createChildThread: (
     ctx: ExtensionContext,
-    input: { readonly prompt: string; readonly toolCallId: string },
+    input: ChildThreadToolInput,
   ) => Promise<AgentToolResult<CreateChildThreadToolDetails>>;
   readonly listThreads: (ctx: ExtensionContext) => Promise<AgentToolResult<ListThreadsToolDetails>>;
   readonly readThread: (
@@ -139,7 +147,17 @@ function createCreateChildThreadTool(
       if (!prompt) {
         throw new Error("create_child_thread requires a non-empty prompt.");
       }
-      return bridge.createChildThread(ctx, { prompt, toolCallId });
+      const model = childThreadModelFromParams(params);
+      const thinkingLevel =
+        isRecord(params) && typeof params.thinkingLevel === "string" && params.thinkingLevel.trim()
+          ? params.thinkingLevel.trim()
+          : undefined;
+      return bridge.createChildThread(ctx, {
+        prompt,
+        toolCallId,
+        ...(model ? { model } : {}),
+        ...(thinkingLevel ? { thinkingLevel } : {}),
+      });
     },
   };
 }
@@ -281,6 +299,24 @@ export function createChildThreadPromptFromParams(params: unknown): string | und
   }
   const prompt = typeof params.prompt === "string" ? params.prompt.trim() : "";
   return prompt || undefined;
+}
+
+/**
+ * "provider/model-id" (the model id itself may contain slashes, e.g. openscale/deepseek/x) as the
+ * runtime rewrites it after resolving the name. A bare id has no provider and is left to the runtime.
+ */
+export function childThreadModelFromParams(
+  params: unknown,
+): { readonly provider: string; readonly modelId: string } | undefined {
+  if (!isRecord(params) || typeof params.model !== "string") {
+    return undefined;
+  }
+  const value = params.model.trim();
+  const slash = value.indexOf("/");
+  if (slash <= 0 || slash === value.length - 1) {
+    return undefined;
+  }
+  return { provider: value.slice(0, slash), modelId: value.slice(slash + 1) };
 }
 
 export function createChildThreadPromptFromToolOutput(output: unknown): string | undefined {
