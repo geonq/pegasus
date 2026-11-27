@@ -18,6 +18,7 @@ import {
   ListGroup,
   ListRow,
   PageTitle,
+  ProviderIcon,
   SectionHeader,
   Skeleton,
   Spinner,
@@ -147,6 +148,7 @@ export default function SettingsScreen() {
         return {
           id: `model:${model.providerId}/${model.modelId}`,
           label: model.label,
+          provider: { providerId: model.providerId, modelId: model.modelId },
           selected,
           onPress: () => {
             if (!selected) void apply("setDefaultModel", model.providerId, model.modelId);
@@ -285,7 +287,17 @@ export default function SettingsScreen() {
             <ListRow
               label="Default model"
               detail={current?.label ?? "Not set"}
-              leading={<Icon name="cpu" color={palette.textMuted} />}
+              leading={
+                current ? (
+                  <ProviderIcon
+                    color={palette.textMuted}
+                    modelId={current.modelId}
+                    providerId={current.providerId}
+                  />
+                ) : (
+                  <Icon name="cpu" color={palette.textMuted} />
+                )
+              }
               menu={modelMenu}
               menuTitle="Default model"
             />

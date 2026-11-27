@@ -31,6 +31,7 @@ import {
   ListGroup,
   ListRow,
   PressableScale,
+  ProviderIcon,
   SegmentedControl,
   Spinner,
   TopBar,
@@ -201,6 +202,7 @@ export default function NewChatScreen({
       .filter((entry) => entry.provider === provider)
       .map((entry) => ({
         id: `model:${entry.provider}/${entry.modelId}`,
+        provider: { providerId: entry.provider, modelId: entry.modelId },
         label: sameModel(entry, runtime.defaultModel) ? `${entry.label} (default)` : entry.label,
         selected: sameModel(entry, shownModel),
         onPress: () => setModel(entry),
@@ -361,12 +363,22 @@ export default function NewChatScreen({
                 {images.length > 0 ? `${images.length} of ${IMAGES_MAX_COUNT}` : "Photos"}
               </Text>
             </PressableScale>
-            <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[text.caption, styles.flex, styles.summary, { color: palette.textSoft }]}
-            >
-              {project?.name ?? "Choose a project"} · {shownModel?.label ?? "Project default"}
-            </Text>
+            <View style={[styles.flex, styles.summaryLine]}>
+              {shownModel ? (
+                <ProviderIcon
+                  color={palette.textSoft}
+                  modelId={shownModel.modelId}
+                  providerId={shownModel.provider}
+                  size={10}
+                />
+              ) : null}
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.caption, styles.shrink, styles.summary, { color: palette.textSoft }]}
+              >
+                {project?.name ?? "Choose a project"} · {shownModel?.label ?? "Project default"}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -431,7 +443,17 @@ export default function NewChatScreen({
             <ListRow
               detail={shownModel?.label ?? "Project default"}
               label="Model"
-              leading={<Icon name="cpu" color={palette.textMuted} />}
+              leading={
+                shownModel ? (
+                  <ProviderIcon
+                    color={palette.textMuted}
+                    modelId={shownModel.modelId}
+                    providerId={shownModel.provider}
+                  />
+                ) : (
+                  <Icon name="cpu" color={palette.textMuted} />
+                )
+              }
               menu={modelMenu}
               menuTitle="Model"
             />
@@ -502,6 +524,13 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   summary: { textAlign: "right" },
+  summaryLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: spacing.xs,
+  },
+  shrink: { flexShrink: 1 },
   // A ListRow's 24 pt icon column and 16 pt inset, so it lines up with the Project row above.
   place: {
     flexDirection: "row",

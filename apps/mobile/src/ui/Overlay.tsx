@@ -49,6 +49,7 @@ import { GlassFill } from "./Glass";
 import { Icon, type IconName } from "./Icon";
 import { menuEntries, placePopover, type MenuSection, type Rect } from "./menu-model";
 import { PressableScale } from "./PressableScale";
+import { ProviderIcon } from "./ProviderIcon";
 
 /**
  * Every floating layer of the app, drawn by Pegasus itself instead of the system: popover menus
@@ -379,7 +380,13 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                 ]}
               >
                 <View style={styles.menuIcon}>
-                  {item.icon ? (
+                  {item.provider ? (
+                    <ProviderIcon
+                      color={palette.textMuted}
+                      modelId={item.provider.modelId}
+                      providerId={item.provider.providerId}
+                    />
+                  ) : item.icon ? (
                     <Icon
                       color={item.destructive ? palette.dangerText : palette.textMuted}
                       name={item.icon as IconName}

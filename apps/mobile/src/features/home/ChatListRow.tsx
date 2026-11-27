@@ -11,6 +11,7 @@ import {
 import { relativeTime, waitingLabel, type ChatRow } from "../../api/chats";
 import {
   Icon,
+  ProviderIcon,
   StatusDot,
   SwipeRow,
   useOverlay,
@@ -18,6 +19,7 @@ import {
   type MenuSection,
   type SwipeAction,
 } from "../../ui";
+import { sessionConfigOf } from "../chat/wire";
 import { cleanPreview, cleanTitle, elapsed } from "./home-text";
 import { scaledLineHeight } from "../../ui/accessibility-layout";
 import { hitSize, maxFontScale, radius, spacing, text, usePalette, weight } from "../../theme";
@@ -122,6 +124,7 @@ export const ChatListRow = memo(function ChatListRow({
   const title = cleanTitle(session.title);
   const when = relativeTime(session.lastInteractedAt ?? session.updatedAt, nowMs);
   const state = stateOf(row);
+  const config = sessionConfigOf(session);
   const footer = [
     showProject ? row.workspace.name : "",
     model ?? "",
@@ -344,6 +347,14 @@ export const ChatListRow = memo(function ChatListRow({
             </Text>
             {footer.length > 0 ? (
               <View style={styles.footer}>
+                {model && config.provider ? (
+                  <ProviderIcon
+                    color={palette.textSoft}
+                    modelId={config.modelId}
+                    providerId={config.provider}
+                    size={10}
+                  />
+                ) : null}
                 {row.childCount > 0 ? (
                   <Icon color={palette.textSoft} name="person.2.fill" size={10} />
                 ) : null}

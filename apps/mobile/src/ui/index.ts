@@ -27,6 +27,8 @@ export type { MenuItem, MenuSection } from "./menu-model";
 export { SegmentedControl, Spinner, StatusDot, Switch, type DotStatus } from "./Controls";
 /** The desktop's thinking orb (thinking-orbs engine) drawn with Views. */
 export { StateOrb, type OrbState } from "./StateOrb";
+/** The desktop's provider brand marks (Claude, OpenAI, Gemini, DeepSeek, Z.ai, OpenScale). */
+export { ProviderIcon } from "./ProviderIcon";
 /** A row with custom swipe actions (gesture-handler + reanimated). */
 export { SwipeRow, type SwipeAction } from "./SwipeRow";
 /** The custom top bar that replaces the navigation bar, its buttons and the page title. */

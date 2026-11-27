@@ -17,6 +17,7 @@ import {
   Icon,
   MenuButton,
   PressableScale,
+  ProviderIcon,
   type IconName,
   type MenuSection,
 } from "../../ui";
@@ -174,6 +175,7 @@ export function Composer({
         return {
           id: `model:${entry.providerId}/${entry.modelId}`,
           label: entry.label,
+          provider: { providerId: entry.providerId, modelId: entry.modelId },
           selected,
           onPress: choice(selected, () => actions.setModel(entry.providerId, entry.modelId)),
         };
@@ -264,6 +266,14 @@ export function Composer({
   ];
 
   const modelLabel = model?.label ?? config.modelId ?? (modelsLoaded ? "Choose model" : "Model");
+  const modelMark = config.provider ? (
+    <ProviderIcon
+      color={palette.textMuted}
+      modelId={config.modelId}
+      providerId={config.provider}
+      size={12}
+    />
+  ) : undefined;
   const permissionLabel =
     PERMISSION_OPTIONS.find((option) => option.value === permission)?.label ?? "Permissions";
   const placeholder = !live
@@ -403,6 +413,7 @@ export function Composer({
                 disabled={!live || models.length === 0}
                 icon="cpu"
                 label={modelLabel}
+                lead={modelMark}
                 sections={modelMenu}
               />
             ) : (
@@ -411,6 +422,7 @@ export function Composer({
                 disabled={!live}
                 icon="cpu"
                 label={modelLabel}
+                lead={modelMark}
                 onPress={() => actions.loadRuntime().catch(fail)}
               />
             )}
@@ -495,11 +507,14 @@ const PERMISSION_ICONS: Record<SessionPermission, IconName> = {
 /** What a toolbar pill shows: an icon, its label and a chevron (or just the icon when round). */
 function PillFace({
   icon,
+  lead,
   label,
   round,
   disabled,
 }: {
   readonly icon: IconName;
+  /** Drawn in place of icon: the model chip's brand mark. */
+  readonly lead?: ReactNode;
   readonly label?: string;
   readonly round?: boolean;
   readonly disabled?: boolean;
@@ -530,7 +545,7 @@ function PillFace({
         },
       ]}
     >
-      <Icon name={icon} color={palette.textMuted} size={12} />
+      {lead ?? <Icon name={icon} color={palette.textMuted} size={12} />}
       <Text
         maxFontSizeMultiplier={maxFontScale.chrome}
         style={[text.footnote, styles.pillText, { color: palette.textMuted }]}
@@ -546,6 +561,7 @@ function PillFace({
 function MenuPill({
   sections,
   icon,
+  lead,
   label,
   round,
   disabled,
@@ -554,6 +570,7 @@ function MenuPill({
 }: {
   readonly sections: readonly MenuSection[];
   readonly icon: IconName;
+  readonly lead?: ReactNode;
   readonly label?: string;
   readonly round?: boolean;
   readonly disabled?: boolean;
@@ -569,7 +586,13 @@ function MenuPill({
       sections={sections}
       {...(accessibilityHint ? { accessibilityHint } : {})}
     >
-      <PillFace disabled={disabled} icon={icon} round={round} {...(label ? { label } : {})} />
+      <PillFace
+        disabled={disabled}
+        icon={icon}
+        lead={lead}
+        round={round}
+        {...(label ? { label } : {})}
+      />
     </MenuButton>
   );
 }
@@ -578,12 +601,14 @@ function MenuPill({
 function Pill({
   label,
   icon,
+  lead,
   onPress,
   disabled,
   accessibilityHint,
 }: {
   readonly label: string;
   readonly icon: IconName;
+  readonly lead?: ReactNode;
   readonly onPress: () => void;
   readonly disabled?: boolean;
   readonly accessibilityHint?: string;
@@ -598,7 +623,7 @@ function Pill({
       hitSlop={{ top: 6, bottom: 6 }}
       onPress={onPress}
     >
-      <PillFace disabled={disabled} icon={icon} label={label} />
+      <PillFace disabled={disabled} icon={icon} label={label} lead={lead} />
     </PressableScale>
   );
 }
