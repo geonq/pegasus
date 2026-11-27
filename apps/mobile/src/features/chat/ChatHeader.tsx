@@ -47,7 +47,7 @@ export function ChatTitle({
     >
       <Text
         maxFontSizeMultiplier={maxFontScale.chrome}
-        numberOfLines={2}
+        numberOfLines={1}
         style={[
           text.headline,
           {
@@ -65,7 +65,7 @@ export function ChatTitle({
         {status !== "idle" ? <StatusDot orb={activity} size={6} status={DOTS[status]} /> : null}
         <Text
           maxFontSizeMultiplier={maxFontScale.chrome}
-          numberOfLines={2}
+          numberOfLines={1}
           style={[
             text.caption,
             styles.subtitleText,
