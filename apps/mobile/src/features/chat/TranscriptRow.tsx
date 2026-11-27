@@ -4,9 +4,10 @@ import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import type { TranscriptMessage, TranscriptTool } from "../../api/types";
 import { formatDuration, type WorkLogRow } from "../../api/worklog";
 import { Markdown } from "../../components/Markdown";
-import { Icon, PressableScale, Spinner } from "../../ui";
+import { Icon, PressableScale, StateOrb } from "../../ui";
 import { hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { CopyButton, ErrorRow, InlineDiff, LiveLine, NewDivider, TurnBar } from "./ChatRows";
+import { activityForTool } from "./activity-state";
 import { GenerativeUiCard } from "./GenerativeUiCard";
 import { toolPatch, toolRunSentence, type ChatRow } from "./turns";
 import { messageImages, type MessageImage } from "./wire";
@@ -216,7 +217,10 @@ function ToolRun({
         pressedStyle={{ backgroundColor: palette.overlayActive }}
         style={styles.toolHeader}
       >
-        <StatusGlyph status={row.running ? "running" : row.failed > 0 ? "error" : "success"} />
+        <StatusGlyph
+          status={row.running ? "running" : row.failed > 0 ? "error" : "success"}
+          toolName={row.tools.find((tool) => tool.status === "running")?.toolName}
+        />
         <View style={styles.toolTitles}>
           <View style={[styles.titleLine]}>
             <Text style={[text.subheadline, styles.shrink, { color: palette.text }]}>{title}</Text>
@@ -259,7 +263,7 @@ function ToolLine({
   const patch = toolPatch(tool);
   return (
     <View style={styles.toolLine}>
-      <StatusGlyph status={tool.status} />
+      <StatusGlyph status={tool.status} toolName={tool.toolName} />
       <View style={styles.toolTitles}>
         <Text selectable style={[text.footnote, { color: palette.text }]}>
           {tool.label}
@@ -285,12 +289,18 @@ function ToolLine({
 }
 
 /** A shape per status, so it never relies on colour alone. */
-function StatusGlyph({ status }: { readonly status: TranscriptTool["status"] }) {
+function StatusGlyph({
+  status,
+  toolName,
+}: {
+  readonly status: TranscriptTool["status"];
+  readonly toolName?: string | undefined;
+}) {
   const palette = usePalette();
   if (status === "running") {
     return (
       <View accessible accessibilityLabel="Running" style={styles.glyph}>
-        <Spinner size={12} />
+        <StateOrb size={16} state={toolName ? activityForTool(toolName) : "connecting"} />
       </View>
     );
   }

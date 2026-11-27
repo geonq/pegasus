@@ -20,6 +20,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scaledLineHeight } from "./accessibility-layout";
+import { StateOrb, type OrbState } from "./StateOrb";
 import { hitSize, maxFontScale, motion, radius, spacing, text, usePalette, weight } from "../theme";
 
 /**
@@ -162,19 +163,22 @@ export function SegmentedControl<T extends string>({
 export type DotStatus = "running" | "waiting" | "failed" | "unread" | "idle" | "offline";
 
 /**
- * The desktop sidebar's status mark (sidebar.css .session-row__status): a turning ring while
- * running, solid dots for unseen (accent), failed (red) and waiting (amber). The ring stops under
- * Reduce Motion; the row's text still says "Working". Decorative: rows carry the words.
+ * The desktop's status mark: the thinking orb while running (its agents panel's "working" orb, or
+ * the chat's activity state), solid dots for unseen (accent), failed (red) and waiting (amber). The
+ * orb holds still under Reduce Motion; the row's text still says "Working". Decorative: rows carry
+ * the words.
  */
 export function StatusDot({
   status,
   size = 8,
+  orb = "working",
 }: {
   readonly status: DotStatus;
   readonly size?: number;
+  readonly orb?: OrbState;
 }) {
   const palette = usePalette();
-  if (status === "running") return <Spinner size={size + 4} />;
+  if (status === "running") return <StateOrb size={16} state={orb} />;
   const color =
     status === "waiting"
       ? palette.warning

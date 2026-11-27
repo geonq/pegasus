@@ -41,6 +41,7 @@ import {
 import type { MessageImage } from "../features/chat/wire";
 import { countAgents } from "../features/chat/agent-summary";
 import { AgentsPill, AgentsSheet, useChatAgents } from "../features/chat/Agents";
+import { activityForTranscript } from "../features/chat/activity-state";
 import { ChatTitle, type ChatStatus } from "../features/chat/ChatHeader";
 import { Composer } from "../features/chat/Composer";
 import { FloatingStatus } from "../features/chat/FloatingStatus";
@@ -154,6 +155,7 @@ export function ChatScreen({
     () => (shown.transcript ? shown.transcript.transcript.filter(isShown) : null),
     [shown.transcript],
   );
+  const activity = useMemo(() => activityForTranscript(items ?? []), [items]);
   const runKey = currentRunKey(key, running, session?.runningSince, latestUserPromptId(items));
   const stopRequested = isStopRequestedForRun(stopRequestedFor, runKey);
   const itemIds = useMemo(() => new Set(items?.map((item) => item.id) ?? []), [items]);
@@ -585,7 +587,9 @@ export function ChatScreen({
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <TopBar
         back
-        center={<ChatTitle status={headerStatus} subtitle={subtitle} title={title} />}
+        center={
+          <ChatTitle activity={activity} status={headerStatus} subtitle={subtitle} title={title} />
+        }
         trailing={<BarButton accessibilityLabel="Chat actions" icon="ellipsis" menu={menu} />}
       />
       {banner ? (
@@ -647,7 +651,11 @@ export function ChatScreen({
               unread={awayFromEnd ? unread : 0}
               working={
                 running && !Number.isNaN(since)
-                  ? { since, ...(session?.currentStep ? { step: session.currentStep } : {}) }
+                  ? {
+                      since,
+                      activity,
+                      ...(session?.currentStep ? { step: session.currentStep } : {}),
+                    }
                   : null
               }
             />
