@@ -28,7 +28,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import { useKeyboardState, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 import { scheduleOnRN } from "react-native-worklets";
@@ -47,7 +47,13 @@ import {
 } from "../theme";
 import { GlassFill } from "./Glass";
 import { Icon, type IconName } from "./Icon";
-import { menuEntries, placePopover, type MenuSection, type Rect } from "./menu-model";
+import {
+  menuEntries,
+  placePopover,
+  visibleInsets,
+  type MenuSection,
+  type Rect,
+} from "./menu-model";
 import { PressableScale } from "./PressableScale";
 import { ProviderIcon } from "./ProviderIcon";
 
@@ -260,11 +266,13 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
           Math.min(screen.fontScale, 1.6),
       0,
     );
+  // A menu must be seen: the open keyboard counts as covered screen, so the menu opens above it.
+  const keyboardHeight = useKeyboardState((keyboard) => (keyboard.isVisible ? keyboard.height : 0));
   const place = placePopover(
     state.anchor,
     { width: MENU_WIDTH, height: estimated },
     screen,
-    insets,
+    visibleInsets(insets, keyboardHeight),
   );
   const fromTop = place.origin.startsWith("top");
   const fromRight = place.origin.endsWith("right");
