@@ -1,5 +1,6 @@
 import type { DesktopAppState, SelectedTranscriptRecord } from "../../contracts/desktop-state";
 import type { TranscriptMessage } from "../../contracts/timeline-types";
+import { diffDesktopState, type DesktopStatePatch } from "../../contracts/state-patch";
 
 export const REMOTE_STATE_DELTA_VERSION = 1 as const;
 
@@ -89,6 +90,43 @@ export function applyTranscriptDelta(
     }
   }
   return { ...current, transcript: items };
+}
+
+/**
+ * What one device receives for each new state: the whole state until it has a base, then only what
+ * changed since the state it was last sent. `based` marks the state the device took as a whole
+ * (a stream baseline or a getState pull): patches continue from it.
+ */
+export class RemoteStatePatcher {
+  private sent: DesktopAppState | null = null;
+  private sequence = 0;
+
+  based(state: DesktopAppState): void {
+    this.sent = state;
+    this.sequence = 0;
+  }
+
+  /**
+   * The whole state (no base yet, or `patches` off), a patch, or null when nothing but the revision
+   * changed or the state is not newer than the base.
+   */
+  next(
+    state: DesktopAppState,
+    patches: boolean,
+  ): { readonly state: DesktopAppState } | { readonly patch: DesktopStatePatch } | null {
+    const previous = this.sent;
+    if (!previous || !patches) {
+      this.based(state);
+      return { state };
+    }
+    if (state.revision <= previous.revision) return null;
+    const patch = diffDesktopState(previous, state, this.sequence + 1);
+    // No patch: the device keeps `previous`, so the next patch still starts from what it holds.
+    if (!patch) return null;
+    this.sent = state;
+    this.sequence = patch.sequence;
+    return { patch };
+  }
 }
 
 export type RemoteStateSnapshot = Pick<

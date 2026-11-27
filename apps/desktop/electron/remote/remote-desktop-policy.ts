@@ -120,6 +120,16 @@ export type RemoteDesktopInvocation =
       readonly args: readonly [{ readonly workspaceId: string; readonly sessionId: string }];
     }
   | {
+      /** Answered by the broker in main: this phone reads state patches (statePatch events). */
+      readonly method: "useStatePatches";
+      readonly args: readonly [];
+    }
+  | {
+      /** Answered by the broker in main: one chat's transcript, selecting nothing. */
+      readonly method: "getTranscript";
+      readonly args: readonly [{ readonly workspaceId: string; readonly sessionId: string }];
+    }
+  | {
       readonly method: "archiveSession" | "unarchiveSession";
       readonly args: readonly [{ readonly workspaceId: string; readonly sessionId: string }];
     }
@@ -398,6 +408,17 @@ export function validateRemoteDesktopInvocation(
             sessionId: expectString(target.sessionId, "sessionId", 256),
           },
         ],
+      };
+    }
+    case "useStatePatches": {
+      expectArgs(args, 0);
+      return { method: allowedMethod, args: [] };
+    }
+    case "getTranscript": {
+      expectArgs(args, 1);
+      return {
+        method: allowedMethod,
+        args: [expectAuthorizedWorkspaceSessionTarget(args[0], workspaceIds)],
       };
     }
     case "archiveSession":

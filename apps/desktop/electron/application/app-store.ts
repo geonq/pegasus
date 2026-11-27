@@ -693,6 +693,17 @@ export class DesktopAppStore {
     return this.buildSelectedTranscriptRecord(sessionRef);
   }
 
+  /**
+   * One chat's transcript without selecting it anywhere: a remote device draws a chat it opens from
+   * this while its own view's selection (which sendText and the queue follow) catches up.
+   */
+  async getTranscriptFor(sessionRef: SessionRef): Promise<SelectedTranscriptRecord | null> {
+    await this.initialize();
+    if (!this.sessionFromState(sessionRef)) return null;
+    await this.ensureTranscriptLoaded(sessionRef);
+    return this.buildSelectedTranscriptRecord(sessionRef);
+  }
+
   async getSelectedTranscriptForView(
     view: DesktopAppViewState,
   ): Promise<SelectedTranscriptRecord | null> {
