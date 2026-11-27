@@ -2,9 +2,8 @@ import type { SelectedTranscript } from "./types.ts";
 
 /**
  * The last transcript the phone saw for each recently opened chat, so reopening a chat draws it at
- * once while the PC selects it and streams the fresh one. Memory only: shown as a stale copy until
- * the live transcript replaces it, never sent anywhere.
- * shortcut: lost when the app is killed; persist it (expo-file-system) if cold opens must be instant.
+ * once while the PC selects it and streams the fresh one. Shown as a stale copy until the live
+ * transcript replaces it, never sent anywhere; saved to disk by storage/snapshot-store.ts.
  */
 export class TranscriptCache {
   private readonly entries = new Map<string, SelectedTranscript>();
@@ -30,6 +29,11 @@ export class TranscriptCache {
       if (oldest === undefined) break;
       this.entries.delete(oldest);
     }
+  }
+
+  /** Oldest first, so `remember`-ing them in order rebuilds the same recency. */
+  all(): readonly SelectedTranscript[] {
+    return [...this.entries.values()];
   }
 
   get(workspaceId: string, sessionId: string): SelectedTranscript | undefined {

@@ -21,6 +21,8 @@ import { gateStatus } from "../api/stream-status";
 import { initialLiveState, reduceLive, type LiveInput, type LiveState } from "../api/live-state";
 import { parsePairingLink } from "../api/pairing";
 import { TranscriptCache } from "../api/transcript-cache";
+import { decodeSnapshot, encodeSnapshot } from "../api/snapshot";
+import { forgetSnapshot, readSnapshotText, writeSnapshotText } from "../storage/snapshot-store";
 import type {
   AccountLimits,
   DesktopAppState,
@@ -77,6 +79,9 @@ interface PegasusContextValue {
 }
 
 const PegasusContext = createContext<PegasusContextValue | null>(null);
+
+/** Disk writes wait this long after the last change, so a streaming run saves rarely. */
+const SAVE_DEBOUNCE_MS = 3_000;
 
 export function usePegasus(): PegasusContextValue {
   const value = useContext(PegasusContext);
@@ -179,20 +184,63 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
     const client = new PegasusClient(pairing);
     clientRef.current = client;
     let active = true;
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    const save = () => {
+      saveTimer = undefined;
+      if (!active) return;
+      void writeSnapshotText(
+        encodeSnapshot(pairing.url, {
+          state: liveRef.current.state,
+          transcripts: cacheRef.current.all(),
+        }),
+      );
+    };
+    let pullingState = false;
     const feed = (input: LiveInput) => {
       if (!active) return;
-      const result = reduceLive(liveRef.current, input);
+      const before = liveRef.current;
+      const result = reduceLive(before, input);
       liveRef.current = result.live;
       cacheRef.current.remember(result.live.transcript);
       setLive(result.live);
+      if (
+        input.kind !== "restored" &&
+        (result.live.state !== before.state || result.live.transcript !== before.transcript)
+      ) {
+        saveTimer ??= setTimeout(save, SAVE_DEBOUNCE_MS);
+      }
       if (result.pullTranscript) {
         client
           .invoke<SelectedTranscript | null>("getSelectedTranscript")
           .then((transcript) => feed({ kind: "pulledTranscript", transcript }))
           .catch(() => undefined);
       }
+      if (result.pullState && !pullingState) {
+        pullingState = true;
+        client
+          .invoke<unknown>("getState")
+          .then((state) => {
+            if (isState(state)) feed({ kind: "pulledState", state });
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            pullingState = false;
+          });
+      }
     };
     feedRef.current = feed;
+    // The last home list and opened chats, from disk: drawn at once, replaced when the PC answers.
+    void readSnapshotText().then((text) => {
+      const snapshot = active ? decodeSnapshot(pairing.url, text) : null;
+      if (!snapshot) return;
+      for (const transcript of snapshot.transcripts) {
+        if (!cacheRef.current.get(transcript.workspaceId, transcript.sessionId)) {
+          cacheRef.current.remember(transcript);
+        }
+      }
+      if (snapshot.state) feed({ kind: "restored", state: snapshot.state });
+      else setLive({ ...liveRef.current });
+    });
     // A reconnect that is live again within a few seconds is not shown (stream-status.ts).
     const gate = gateStatus((next) => {
       if (active) setStatus(next);
@@ -202,7 +250,11 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
       (next) => {
         // `ready` comes before a new stream's first state: that state is a new baseline. A resumed
         // stream continues from the last event, so what the phone holds stays current.
-        if (next.state === "live" && !next.resumed) feed({ kind: "streamOpened" });
+        if (next.state === "live" && !next.resumed) {
+          feed({ kind: "streamOpened" });
+          // Patches instead of whole states for this stream (an older PC refuses; whole states then).
+          client.invoke("useStatePatches").catch(() => undefined);
+        }
         gate.push(next);
       },
     );
@@ -216,6 +268,7 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
     });
     return () => {
       active = false;
+      if (saveTimer) clearTimeout(saveTimer);
       subscription.remove();
       gate.stop();
       stream.stop();
@@ -262,6 +315,7 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
       },
       forget: async () => {
         await forgetPairing();
+        forgetSnapshot();
         setPairing(null);
       },
       refresh: async () => {
@@ -270,7 +324,24 @@ export function PegasusProvider({ children }: { readonly children: ReactNode }) 
         if (isState(state)) feedRef.current({ kind: "pulledState", state });
       },
       openChat: async (target) => {
-        await client().invoke("selectSession", target);
+        const current = client();
+        // The chat's own transcript, without waiting for the selection to stream it; an older PC
+        // without getTranscript answers an error and the selection's stream brings it as before.
+        current
+          .invoke<SelectedTranscript | null>("getTranscript", target)
+          .then((transcript) => {
+            if (!transcript) return;
+            cacheRef.current.remember(transcript);
+            const shown = liveRef.current.transcript;
+            const mine =
+              shown?.workspaceId === target.workspaceId && shown.sessionId === target.sessionId;
+            // Never over this chat's live copy, which may already be newer.
+            if (!mine) setLive({ ...liveRef.current });
+          })
+          .catch(() => undefined);
+        // Still selected in this phone's own view on the PC (not the PC's window): sendText, the
+        // queue and the live transcript stream follow that view.
+        await current.invoke("selectSession", target);
       },
       send: async (text, mode) => {
         await client().invokeOnce(
