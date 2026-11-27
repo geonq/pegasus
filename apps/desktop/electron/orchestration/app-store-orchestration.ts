@@ -45,6 +45,7 @@ import {
   sendMessageToThreadToolName,
 } from "./orchestration-runtime";
 import type {
+  ChildThreadToolInput,
   CreateChildThreadToolDetails,
   ListThreadsToolDetails,
   OrchestrationThreadListEntry,
@@ -133,7 +134,7 @@ export interface OrchestrationOwner {
   hasOrchestrationParentSession(sessionRef: SessionRef): boolean;
   createChildThreadToolResult(
     parentRef: SessionRef,
-    input: { readonly prompt: string; readonly toolCallId: string },
+    input: ChildThreadToolInput,
   ): Promise<AgentToolResult<CreateChildThreadToolDetails>>;
   listThreadsToolResult(parentRef: SessionRef): AgentToolResult<ListThreadsToolDetails>;
   readThreadToolResult(
@@ -178,6 +179,8 @@ interface SpawnChildThreadInput {
   readonly parentSessionId: string;
   readonly prompt: string;
   readonly sourceToolCallId?: string;
+  readonly model?: ChildThreadToolInput["model"];
+  readonly thinkingLevel?: string;
 }
 
 interface CreatedChildThreadResult {
@@ -231,8 +234,11 @@ async function createChildThreadRecord(
   }
   try {
     const createOptions = await store.buildCreateSessionOptions(input.parentWorkspaceId);
+    // The child opens on the model the parent chose, never first on the project default.
     const session = await store.driver.createSession(workspace, {
       ...createOptions,
+      ...(input.model ? { initialModel: input.model } : {}),
+      ...(input.thinkingLevel ? { initialThinkingLevel: input.thinkingLevel } : {}),
       title: titleFromPrompt(prompt),
     });
     const childRef = session.ref;
@@ -516,13 +522,15 @@ async function cancelChildRunsForParent(
 async function createChildThreadToolResult(
   store: OrchestrationOwnerHost,
   parentRef: SessionRef,
-  input: { readonly prompt: string; readonly toolCallId: string },
+  input: ChildThreadToolInput,
 ): Promise<AgentToolResult<CreateChildThreadToolDetails>> {
   const { child, deliveryStatus } = await createChildThreadRecord(store, {
     parentWorkspaceId: parentRef.workspaceId,
     parentSessionId: parentRef.sessionId,
     prompt: input.prompt,
     sourceToolCallId: input.toolCallId,
+    ...(input.model ? { model: input.model } : {}),
+    ...(input.thinkingLevel ? { thinkingLevel: input.thinkingLevel } : {}),
   });
   const details: CreateChildThreadToolDetails = {
     action: createChildThreadAction,
