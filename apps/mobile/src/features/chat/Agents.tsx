@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import type { OrchestrationChildThread } from "../../api/types";
 import { usePegasus } from "../../state/PegasusProvider";
-import { GlassCard, Icon, PressableScale, StatusDot, type DotStatus } from "../../ui";
+import { GlassCard, Icon, PressableScale, ProviderIcon, StatusDot, type DotStatus } from "../../ui";
 import { hitSize, maxFontScale, motion, radius, spacing, text, usePalette } from "../../theme";
 import {
   AGENT_STATUS_LABELS,
@@ -140,11 +140,11 @@ export function AgentsSheet({
       ?.sessions.find((entry) => entry.id === agent.childSessionId);
     const config = sessionConfigOf(session);
     if (!config.modelId) return undefined;
-    return (
+    const label =
       modelsOf(state, agent.childWorkspaceId).find(
         (model) => model.providerId === config.provider && model.modelId === config.modelId,
-      )?.label ?? config.modelId
-    );
+      )?.label ?? config.modelId;
+    return { label, provider: config.provider, modelId: config.modelId };
   };
   return (
     <View style={styles.sheet}>
@@ -170,7 +170,7 @@ export function AgentsSheet({
             {group.agents.map((agent, index) => {
               const model = modelOf(agent);
               const status = AGENT_STATUS_LABELS[agent.status];
-              const meta = [agent.role, model].filter(Boolean).join(" · ");
+              const meta = [agent.role, model?.label].filter(Boolean).join(" · ");
               return (
                 <PressableScale
                   accessibilityHint="Opens this agent's chat"
@@ -202,34 +202,45 @@ export function AgentsSheet({
                     >
                       {agent.title || "Agent"}
                     </Text>
-                    <Text
-                      maxFontSizeMultiplier={maxFontScale.chrome}
-                      style={[
-                        text.caption,
-                        {
-                          lineHeight: text.caption.lineHeight,
-                          color: palette.textMuted,
-                        },
-                      ]}
-                    >
+                    <View style={styles.metaLine}>
+                      {model?.provider ? (
+                        <ProviderIcon
+                          color={palette.textMuted}
+                          modelId={model.modelId}
+                          providerId={model.provider}
+                          size={12}
+                        />
+                      ) : null}
                       <Text
                         maxFontSizeMultiplier={maxFontScale.chrome}
                         style={[
-                          styles.semibold,
+                          text.caption,
+                          styles.shrink,
                           {
-                            color:
-                              agent.status === "failed"
-                                ? palette.dangerText
-                                : agent.status === "waiting"
-                                  ? palette.warningText
-                                  : palette.textMuted,
+                            lineHeight: text.caption.lineHeight,
+                            color: palette.textMuted,
                           },
                         ]}
                       >
-                        {status}
+                        <Text
+                          maxFontSizeMultiplier={maxFontScale.chrome}
+                          style={[
+                            styles.semibold,
+                            {
+                              color:
+                                agent.status === "failed"
+                                  ? palette.dangerText
+                                  : agent.status === "waiting"
+                                    ? palette.warningText
+                                    : palette.textMuted,
+                            },
+                          ]}
+                        >
+                          {status}
+                        </Text>
+                        {meta ? ` · ${meta}` : ""}
                       </Text>
-                      {meta ? ` · ${meta}` : ""}
-                    </Text>
+                    </View>
                     {agent.latestTranscript && agent.status !== "complete" ? (
                       <Text
                         maxFontSizeMultiplier={maxFontScale.chrome}
@@ -289,4 +300,5 @@ const styles = StyleSheet.create({
   },
   dotBox: { width: 16, alignItems: "center" },
   body: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  metaLine: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 });

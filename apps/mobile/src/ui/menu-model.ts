@@ -3,6 +3,8 @@ export interface MenuItem {
   readonly label: string;
   /** An SF Symbol name. */
   readonly icon?: string;
+  /** A model's provider and id: the item leads with the brand mark (ProviderIcon) instead of icon. */
+  readonly provider?: { readonly providerId: string; readonly modelId?: string };
   /** A second, quieter line under the label (e.g. what a permission allows). */
   readonly description?: string;
   readonly destructive?: boolean;
