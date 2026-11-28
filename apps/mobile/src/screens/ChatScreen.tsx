@@ -63,7 +63,7 @@ import {
   useOverlay,
   type MenuSection,
 } from "../ui";
-import { maxFontScale, radius, spacing, text, usePalette } from "../theme";
+import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../theme";
 
 /** Past this many points from the end, the person is reading back: stop following, offer a jump. */
 const FOLLOW_THRESHOLD = 120;
@@ -648,52 +648,54 @@ export function ChatScreen({
           pointerEvents="box-none"
           style={styles.dock}
         >
-          {awayFromEnd && items !== null && rows.length > 0 ? (
-            // Floats on its own above the stack's top-right corner: it takes no row in the stack,
-            // so it never moves the pills or the composer, and the list inset ignores it.
-            <View pointerEvents="box-none" style={styles.jump}>
-              <JumpToLatest onJump={jumpToLatest} unread={unread} />
-            </View>
-          ) : null}
           <View onLayout={onComposerLayout} pointerEvents="box-none" ref={dock}>
-            {agentCounts.total > 0 && items !== null ? (
-              <AgentsPill counts={agentCounts} onPress={openAgents} />
-            ) : null}
-            <FloatingStatus
-              stopping={stopRequested}
-              working={
-                running && !Number.isNaN(since)
-                  ? {
-                      since,
-                      activity,
-                      ...(session?.currentStep ? { step: session.currentStep } : {}),
-                    }
-                  : null
-              }
-            />
-            {plan && plan.usedPercent >= LIMIT_WARNING_PERCENT ? (
-              <GlassCard padded={false} style={styles.usageCard}>
-                <PressableScale
-                  accessibilityHint="Opens usage"
-                  accessibilityRole="button"
-                  onPress={() => navigation.navigate("Usage", { workspaceId, sessionId })}
-                  style={styles.limit}
-                >
-                  <Icon
-                    name="gauge.with.dots.needle.67percent"
-                    color={palette.warningText}
-                    size={12}
-                  />
-                  <Text
-                    maxFontSizeMultiplier={maxFontScale.chrome}
-                    style={[text.caption, { color: palette.warningText }]}
+            {/* The pills keep the right edge free, so the arrow floats beside them, never in a
+                row of its own: showing or hiding it moves nothing. */}
+            <View pointerEvents="box-none" style={styles.pills}>
+              {agentCounts.total > 0 && items !== null ? (
+                <AgentsPill counts={agentCounts} onPress={openAgents} />
+              ) : null}
+              <FloatingStatus
+                stopping={stopRequested}
+                working={
+                  running && !Number.isNaN(since)
+                    ? {
+                        since,
+                        activity,
+                        ...(session?.currentStep ? { step: session.currentStep } : {}),
+                      }
+                    : null
+                }
+              />
+              {plan && plan.usedPercent >= LIMIT_WARNING_PERCENT ? (
+                <GlassCard padded={false} style={styles.usageCard}>
+                  <PressableScale
+                    accessibilityHint="Opens usage"
+                    accessibilityRole="button"
+                    onPress={() => navigation.navigate("Usage", { workspaceId, sessionId })}
+                    style={styles.limit}
                   >
-                    {plan.provider} usage {Math.round(plan.usedPercent)}%
-                    {limitReset ? ` · ${limitReset}` : ""}
-                  </Text>
-                </PressableScale>
-              </GlassCard>
-            ) : null}
+                    <Icon
+                      name="gauge.with.dots.needle.67percent"
+                      color={palette.warningText}
+                      size={12}
+                    />
+                    <Text
+                      maxFontSizeMultiplier={maxFontScale.chrome}
+                      style={[text.caption, { color: palette.warningText }]}
+                    >
+                      {plan.provider} usage {Math.round(plan.usedPercent)}%
+                      {limitReset ? ` · ${limitReset}` : ""}
+                    </Text>
+                  </PressableScale>
+                </GlassCard>
+              ) : null}
+              {awayFromEnd && items !== null && rows.length > 0 ? (
+                <View pointerEvents="box-none" style={styles.jump}>
+                  <JumpToLatest onJump={jumpToLatest} unread={unread} />
+                </View>
+              ) : null}
+            </View>
             <Composer
               actions={actions}
               bottomInset={insets.bottom}
@@ -789,7 +791,10 @@ const styles = StyleSheet.create({
   skeleton: { flex: 1, padding: spacing.lg, gap: spacing.md },
   skeletonUser: { alignItems: "flex-end" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  jump: { position: "absolute", right: spacing.gutter, bottom: "100%", marginBottom: spacing.sm },
+  // Room on the right of every pill row for the arrow (44 pt plus a gap), shown or not.
+  pills: { paddingRight: hitSize.min + spacing.sm },
+  // Bottom right of the pill rows, just above the composer; with no pills it rises above it.
+  jump: { position: "absolute", right: spacing.gutter, bottom: spacing.xs },
   usageCard: { alignSelf: "center", borderRadius: radius.pill },
   limit: {
     alignSelf: "center",
