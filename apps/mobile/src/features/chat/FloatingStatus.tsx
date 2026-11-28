@@ -9,16 +9,12 @@ const ENTER = FadeIn.duration(motion.slow).reduceMotion(ReduceMotion.System);
 const EXIT = FadeOut.duration(motion.fast).reduceMotion(ReduceMotion.System);
 
 /**
- * What floats just above the composer, like T3's floating working control: a "Working" pill with
- * the elapsed time and current step while the run is live, and a jump-to-latest button once the
- * person has scrolled up. Both sit on the shared glass so the transcript reads through neither.
+ * The "Working" pill that floats just above the composer while the run is live, like T3's floating
+ * working control: elapsed time and the current step, on the shared glass.
  */
 export function FloatingStatus({
   working,
   stopping = false,
-  showJump,
-  unread = 0,
-  onJump,
 }: {
   /** When the run started (epoch ms) and its current step; null when idle. */
   readonly working: {
@@ -28,10 +24,6 @@ export function FloatingStatus({
   } | null;
   /** Stop was sent and the PC has not ended the run yet. */
   readonly stopping?: boolean;
-  readonly showJump: boolean;
-  /** Rows that arrived while the person read back (Orca's new-rows marker). */
-  readonly unread?: number;
-  readonly onJump: () => void;
 }) {
   const palette = usePalette();
   // The clock lives here, so only this pill re-renders every second, not the transcript.
@@ -43,85 +35,88 @@ export function FloatingStatus({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [since]);
-  if (!working && !showJump) return null;
-  const elapsed = working ? formatDuration(now - working.since) : "";
+  if (!working) return null;
+  const elapsed = formatDuration(now - working.since);
   return (
-    <View pointerEvents="box-none" style={[styles.row]}>
-      {working ? (
-        <Animated.View entering={ENTER} exiting={EXIT} style={styles.shrink}>
-          <GlassCard padded={false} style={styles.pill}>
-            <View
-              accessibilityLabel={
-                stopping ? "Stopping" : `Working${working.step ? `, ${working.step}` : ""}`
-              }
-              accessibilityLiveRegion="polite"
-              accessible
-              style={styles.pillInner}
+    <Animated.View entering={ENTER} exiting={EXIT} pointerEvents="box-none" style={styles.row}>
+      <GlassCard padded={false} style={styles.pill}>
+        <View
+          accessibilityLabel={
+            stopping ? "Stopping" : `Working${working.step ? `, ${working.step}` : ""}`
+          }
+          accessibilityLiveRegion="polite"
+          accessible
+          style={styles.pillInner}
+        >
+          <StateOrb size={16} state={working.activity ?? "solving"} />
+          <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
+            style={[text.footnote, styles.flexText, { color: palette.text }]}
+          >
+            <Text maxFontSizeMultiplier={maxFontScale.chrome} style={styles.semibold}>
+              {stopping ? "Stopping…" : "Working"}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[styles.tabular, { color: palette.textMuted }]}
             >
-              <StateOrb size={16} state={working.activity ?? "solving"} />
-              <Text
-                maxFontSizeMultiplier={maxFontScale.chrome}
-                style={[text.footnote, styles.flexText, { color: palette.text }]}
-              >
-                <Text maxFontSizeMultiplier={maxFontScale.chrome} style={styles.semibold}>
-                  {stopping ? "Stopping…" : "Working"}
-                </Text>
-                <Text
-                  maxFontSizeMultiplier={maxFontScale.chrome}
-                  style={[styles.tabular, { color: palette.textMuted }]}
-                >
-                  {stopping ? "" : ` · ${elapsed}${working.step ? ` · ${working.step}` : ""}`}
-                </Text>
-              </Text>
-            </View>
-          </GlassCard>
-        </Animated.View>
-      ) : (
-        <View style={styles.shrink} />
-      )}
-      {showJump ? (
-        <Animated.View entering={ENTER} exiting={EXIT} style={[styles.keep]}>
-          <GlassCard padded={false} style={styles.jump}>
-            <PressableScale
-              accessibilityLabel={unread > 0 ? `Jump to latest, ${unread} new` : "Jump to latest"}
-              accessibilityRole="button"
-              onPress={onJump}
-              pressedStyle={{ backgroundColor: palette.overlayActive }}
-              style={[styles.jumpInner, unread > 0 ? styles.jumpWide : null]}
-            >
-              <Icon name="arrow.down" color={palette.text} size={16} weight="semibold" />
-              {unread > 0 ? (
-                <Text
-                  maxFontSizeMultiplier={maxFontScale.chrome}
-                  style={[
-                    text.footnote,
-                    styles.semibold,
-                    styles.tabular,
-                    { color: palette.accentText },
-                  ]}
-                >
-                  {unread} new
-                </Text>
-              ) : null}
-            </PressableScale>
-          </GlassCard>
-        </Animated.View>
-      ) : null}
-    </View>
+              {stopping ? "" : ` · ${elapsed}${working.step ? ` · ${working.step}` : ""}`}
+            </Text>
+          </Text>
+        </View>
+      </GlassCard>
+    </Animated.View>
   );
 }
 
+/**
+ * Jump to latest, shown once the person has scrolled up. It floats on its own over the transcript
+ * (the chat screen places it), so it never takes a row in the composer stack or moves the pills.
+ */
+export function JumpToLatest({
+  unread = 0,
+  onJump,
+}: {
+  /** Rows that arrived while the person read back (Orca's new-rows marker). */
+  readonly unread?: number;
+  readonly onJump: () => void;
+}) {
+  const palette = usePalette();
+  return (
+    <Animated.View entering={ENTER} exiting={EXIT}>
+      <GlassCard padded={false} style={styles.jump}>
+        <PressableScale
+          accessibilityLabel={unread > 0 ? `Jump to latest, ${unread} new` : "Jump to latest"}
+          accessibilityRole="button"
+          onPress={onJump}
+          pressedStyle={{ backgroundColor: palette.overlayActive }}
+          style={[styles.jumpInner, unread > 0 ? styles.jumpWide : null]}
+        >
+          <Icon name="arrow.down" color={palette.text} size={16} weight="semibold" />
+          {unread > 0 ? (
+            <Text
+              maxFontSizeMultiplier={maxFontScale.chrome}
+              style={[
+                text.footnote,
+                styles.semibold,
+                styles.tabular,
+                { color: palette.accentText },
+              ]}
+            >
+              {unread} new
+            </Text>
+          ) : null}
+        </PressableScale>
+      </GlassCard>
+    </Animated.View>
+  );
+}
 const styles = StyleSheet.create({
   row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
+    alignItems: "flex-start",
     paddingHorizontal: spacing.gutter,
     paddingBottom: spacing.xs,
   },
-  shrink: { flexShrink: 1, flexGrow: 1, alignItems: "flex-start" },
-  // The jump button keeps its label's width; the Working pill gives way instead.
-  keep: { flexShrink: 0 },
   pill: { borderRadius: radius.pill, maxWidth: "100%" },
   pillInner: {
     minHeight: 36,

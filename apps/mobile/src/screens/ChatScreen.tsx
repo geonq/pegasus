@@ -45,7 +45,7 @@ import { AgentsPill, AgentsSheet, useChatAgents } from "../features/chat/Agents"
 import { activityForTranscript } from "../features/chat/activity-state";
 import { ChatTitle, type ChatStatus } from "../features/chat/ChatHeader";
 import { Composer } from "../features/chat/Composer";
-import { FloatingStatus } from "../features/chat/FloatingStatus";
+import { FloatingStatus, JumpToLatest } from "../features/chat/FloatingStatus";
 import { selectionHaptic, TranscriptRow } from "../features/chat/TranscriptRow";
 import { hasRuntime, modelsOf, permissionOf, sessionConfigOf } from "../features/chat/wire";
 import type { RootStackParamList } from "../navigation";
@@ -648,15 +648,19 @@ export function ChatScreen({
           pointerEvents="box-none"
           style={styles.dock}
         >
+          {awayFromEnd && items !== null && rows.length > 0 ? (
+            // Floats on its own above the stack's top-right corner: it takes no row in the stack,
+            // so it never moves the pills or the composer, and the list inset ignores it.
+            <View pointerEvents="box-none" style={styles.jump}>
+              <JumpToLatest onJump={jumpToLatest} unread={unread} />
+            </View>
+          ) : null}
           <View onLayout={onComposerLayout} pointerEvents="box-none" ref={dock}>
             {agentCounts.total > 0 && items !== null ? (
               <AgentsPill counts={agentCounts} onPress={openAgents} />
             ) : null}
             <FloatingStatus
-              onJump={jumpToLatest}
-              showJump={awayFromEnd && items !== null && rows.length > 0}
               stopping={stopRequested}
-              unread={awayFromEnd ? unread : 0}
               working={
                 running && !Number.isNaN(since)
                   ? {
@@ -785,6 +789,7 @@ const styles = StyleSheet.create({
   skeleton: { flex: 1, padding: spacing.lg, gap: spacing.md },
   skeletonUser: { alignItems: "flex-end" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  jump: { position: "absolute", right: spacing.gutter, bottom: "100%", marginBottom: spacing.sm },
   usageCard: { alignSelf: "center", borderRadius: radius.pill },
   limit: {
     alignSelf: "center",
