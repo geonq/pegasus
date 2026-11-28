@@ -1,5 +1,5 @@
 import { type LegendListRef } from "@legendapp/list/react-native";
-import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
+import { KeyboardAwareLegendList, useKeyboardChatComposerInset } from "@legendapp/list/keyboard";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type HostInstance,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
@@ -106,6 +107,8 @@ export function ChatScreen({
   const [viewing, setViewing] = useState<MessageImage | null>(null);
   const [fill, setFill] = useState<{ text: string; nonce: number } | null>(null);
   const list = useRef<LegendListRef>(null);
+  const dock = useRef<HostInstance>(null);
+  const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(list, dock);
 
   const workspace = state?.workspaces.find((entry) => entry.id === workspaceId);
   const session = workspace?.sessions.find((entry) => entry.id === sessionId);
@@ -551,6 +554,7 @@ export function ChatScreen({
         contentContainerStyle={styles.content}
         // The TopBar already clears the status bar; an automatic inset here would add it twice.
         contentInsetAdjustmentBehavior="never"
+        contentInsetEndAdjustment={contentInsetEndAdjustment}
         data={rows}
         estimatedItemSize={88}
         extraData={expanded}
@@ -636,11 +640,15 @@ export function ChatScreen({
       <View style={styles.flex}>{body}</View>
 
       {!sessionGone ? (
-        // In the layout flow, not floating over the list: the list ends above the agents pill, the
-        // Working pill, the usage card and the composer, so no transcript shows between or below
-        // them. With the keyboard up the dock rises by transform and the list adds that height.
-        <KeyboardStickyView offset={{ closed: 0, opened: dockOffset(insets.bottom) }}>
-          <View pointerEvents="box-none">
+        // Floating glass over the transcript, as in modern chat apps: the list scrolls under the
+        // pills and the composer and pads its end by the dock's height, so the last message still
+        // clears it. With the keyboard up the dock rises by transform and the list adds that height.
+        <KeyboardStickyView
+          offset={{ closed: 0, opened: dockOffset(insets.bottom) }}
+          pointerEvents="box-none"
+          style={styles.dock}
+        >
+          <View onLayout={onComposerLayout} pointerEvents="box-none" ref={dock}>
             {agentCounts.total > 0 && items !== null ? (
               <AgentsPill counts={agentCounts} onPress={openAgents} />
             ) : null}
@@ -776,6 +784,7 @@ const styles = StyleSheet.create({
   // Top-aligned under the header like the desktop's transcript skeleton, not against the dock.
   skeleton: { flex: 1, padding: spacing.lg, gap: spacing.md },
   skeletonUser: { alignItems: "flex-end" },
+  dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   usageCard: { alignSelf: "center", borderRadius: radius.pill },
   limit: {
     alignSelf: "center",

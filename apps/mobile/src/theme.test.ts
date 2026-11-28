@@ -164,7 +164,10 @@ test("dark text, semantic inks and code syntax meet contrast minimums", () => {
       assertContrast(paletteColor(token), background, 4.5, `${token} on ${name}`);
     }
     assertContrast(paletteColor("textSoft"), background, 3, `textSoft on ${name}`);
-    assertContrast(paletteColor("lineStrong"), background, 3, `lineStrong on ${name}`);
+    // lineStrong draws rules and borders on opaque surfaces only; on the glass the sheet's grab
+    // handle uses textSoft, checked against the glass by the line above.
+    if (!name.startsWith("surfaceFloat"))
+      assertContrast(paletteColor("lineStrong"), background, 3, `lineStrong on ${name}`);
   }
 
   assertContrast(
@@ -221,9 +224,11 @@ test("dark text, semantic inks and code syntax meet contrast minimums", () => {
   const material = objectBlock(themeSource, "export const material =");
   const darkMaterial = objectBlock(material, "dark:");
   const surfaceFloat = paletteColor("surfaceFloat");
+  // Frosted, not solid: enough fill that blurred text behind stays unreadable, little enough that
+  // the blur shows (the owner wants floating glass, like modern chat apps).
   assert.ok(
-    surfaceFloat.a >= 0.99,
-    `dark floating material should be at least 99% opaque, got ${surfaceFloat.a.toFixed(2)}`,
+    surfaceFloat.a >= 0.7 && surfaceFloat.a <= 0.9,
+    `dark floating material should be 70-90% opaque over its blur, got ${surfaceFloat.a.toFixed(2)}`,
   );
   const floatFill = composite(surfaceFloat, paletteColor("background"));
   assertContrast(
