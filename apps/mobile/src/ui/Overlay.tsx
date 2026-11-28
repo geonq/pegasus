@@ -508,7 +508,8 @@ function Sheet({ state, onClosed }: { readonly state: SheetState; readonly onClo
         <GlassFill radius={radius.composer + 10} />
         <GestureDetector gesture={pan}>
           <View style={styles.sheetHandleArea}>
-            <View style={[styles.grabber, { backgroundColor: palette.lineStrong }]} />
+            {/* textSoft, not lineStrong: on the translucent glass only it keeps 3:1 over light content. */}
+            <View style={[styles.grabber, { backgroundColor: palette.textSoft }]} />
             {state.title ? (
               <View style={[styles.sheetTitleRow]}>
                 <Text
