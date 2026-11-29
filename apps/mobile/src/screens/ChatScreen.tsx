@@ -13,7 +13,9 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
+import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { newSendId } from "../api/client";
 import { sessionKey } from "../api/chats";
@@ -107,6 +109,20 @@ export function ChatScreen({
   const [viewing, setViewing] = useState<MessageImage | null>(null);
   const [fill, setFill] = useState<{ text: string; nonce: number } | null>(null);
   const list = useRef<LegendListRef>(null);
+  // Swiping down on the composer or the pills closes the keyboard, like Messages and WhatsApp; the
+  // transcript already does it by itself (keyboardDismissMode="interactive"). Only a clear downward
+  // drag counts, so taps, text selection and sideways swipes still reach the controls.
+  const dismissKeyboard = useCallback(() => {
+    KeyboardController.dismiss().catch(() => undefined);
+  }, []);
+  const swipeDown = usePanGesture({
+    activeOffsetY: 12,
+    failOffsetX: [-24, 24],
+    onDeactivate: (event) => {
+      "worklet";
+      if (event.translationY > 24 || event.velocityY > 500) scheduleOnRN(dismissKeyboard);
+    },
+  });
   const dock = useRef<HostInstance>(null);
   const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(list, dock);
 
@@ -648,79 +664,81 @@ export function ChatScreen({
           pointerEvents="box-none"
           style={styles.dock}
         >
-          <View onLayout={onComposerLayout} pointerEvents="box-none" ref={dock}>
-            {/* The pills keep the right edge free, so the arrow floats beside them, never in a
+          <GestureDetector gesture={swipeDown}>
+            <View onLayout={onComposerLayout} pointerEvents="box-none" ref={dock}>
+              {/* The pills keep the right edge free, so the arrow floats beside them, never in a
                 row of its own: showing or hiding it moves nothing. */}
-            <View pointerEvents="box-none" style={styles.pills}>
-              {agentCounts.total > 0 && items !== null ? (
-                <AgentsPill counts={agentCounts} onPress={openAgents} />
-              ) : null}
-              <FloatingStatus
-                stopping={stopRequested}
-                working={
-                  running && !Number.isNaN(since)
-                    ? {
-                        since,
-                        activity,
-                        ...(session?.currentStep ? { step: session.currentStep } : {}),
-                      }
-                    : null
-                }
-              />
-              {plan && plan.usedPercent >= LIMIT_WARNING_PERCENT ? (
-                <GlassCard padded={false} style={styles.usageCard}>
-                  <PressableScale
-                    accessibilityHint="Opens usage"
-                    accessibilityRole="button"
-                    onPress={() => navigation.navigate("Usage", { workspaceId, sessionId })}
-                    style={styles.limit}
-                  >
-                    <Icon
-                      name="gauge.with.dots.needle.67percent"
-                      color={palette.warningText}
-                      size={12}
-                    />
-                    <Text
-                      maxFontSizeMultiplier={maxFontScale.chrome}
-                      style={[text.caption, { color: palette.warningText }]}
+              <View pointerEvents="box-none" style={styles.pills}>
+                {agentCounts.total > 0 && items !== null ? (
+                  <AgentsPill counts={agentCounts} onPress={openAgents} />
+                ) : null}
+                <FloatingStatus
+                  stopping={stopRequested}
+                  working={
+                    running && !Number.isNaN(since)
+                      ? {
+                          since,
+                          activity,
+                          ...(session?.currentStep ? { step: session.currentStep } : {}),
+                        }
+                      : null
+                  }
+                />
+                {plan && plan.usedPercent >= LIMIT_WARNING_PERCENT ? (
+                  <GlassCard padded={false} style={styles.usageCard}>
+                    <PressableScale
+                      accessibilityHint="Opens usage"
+                      accessibilityRole="button"
+                      onPress={() => navigation.navigate("Usage", { workspaceId, sessionId })}
+                      style={styles.limit}
                     >
-                      {plan.provider} usage {Math.round(plan.usedPercent)}%
-                      {limitReset ? ` · ${limitReset}` : ""}
-                    </Text>
-                  </PressableScale>
-                </GlassCard>
-              ) : null}
-              {awayFromEnd && items !== null && rows.length > 0 ? (
-                <View pointerEvents="box-none" style={styles.jump}>
-                  <JumpToLatest onJump={jumpToLatest} unread={unread} />
-                </View>
-              ) : null}
+                      <Icon
+                        name="gauge.with.dots.needle.67percent"
+                        color={palette.warningText}
+                        size={12}
+                      />
+                      <Text
+                        maxFontSizeMultiplier={maxFontScale.chrome}
+                        style={[text.caption, { color: palette.warningText }]}
+                      >
+                        {plan.provider} usage {Math.round(plan.usedPercent)}%
+                        {limitReset ? ` · ${limitReset}` : ""}
+                      </Text>
+                    </PressableScale>
+                  </GlassCard>
+                ) : null}
+                {awayFromEnd && items !== null && rows.length > 0 ? (
+                  <View pointerEvents="box-none" style={styles.jump}>
+                    <JumpToLatest onJump={jumpToLatest} unread={unread} />
+                  </View>
+                ) : null}
+              </View>
+              <Composer
+                actions={actions}
+                bottomInset={insets.bottom}
+                config={config}
+                live={canSend}
+                models={models}
+                modelsLoaded={modelsLoaded}
+                onRemoveQueued={removeQueued}
+                onSent={jumpToLatest}
+                onSteerQueued={steerQueued}
+                fill={fill}
+                onStop={() => {
+                  if (!runKey) return Promise.resolve();
+                  setStopRequestedFor(runKey);
+                  return stop({ workspaceId, sessionId }).catch((reason: unknown) => {
+                    setStopRequestedFor((current) => (current === runKey ? null : current));
+                    throw reason;
+                  });
+                }}
+                permission={permission}
+                queued={stale || items === null ? [] : queued}
+                running={running}
+                runKey={runKey}
+              />
             </View>
-            <Composer
-              actions={actions}
-              bottomInset={insets.bottom}
-              config={config}
-              live={canSend}
-              models={models}
-              modelsLoaded={modelsLoaded}
-              onRemoveQueued={removeQueued}
-              onSent={jumpToLatest}
-              onSteerQueued={steerQueued}
-              fill={fill}
-              onStop={() => {
-                if (!runKey) return Promise.resolve();
-                setStopRequestedFor(runKey);
-                return stop({ workspaceId, sessionId }).catch((reason: unknown) => {
-                  setStopRequestedFor((current) => (current === runKey ? null : current));
-                  throw reason;
-                });
-              }}
-              permission={permission}
-              queued={stale || items === null ? [] : queued}
-              running={running}
-              runKey={runKey}
-            />
-          </View>
+          </GestureDetector>
         </KeyboardStickyView>
       ) : null}
       <ImageViewer image={viewing} onClose={() => setViewing(null)} />
