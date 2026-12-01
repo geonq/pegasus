@@ -31,6 +31,26 @@ const TOKEN = "harness0123456789abcdefghijklmnopqrstuv";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = () => performance.now();
 const children = new Set<ChildProcess>();
+
+/**
+ * The phone's requestAnimationFrame: the callback runs at the next 60 Hz vsync. Node has none, and the
+ * store's fallback (setTimeout 16) waits ~31 ms on Windows (15.6 ms timer tick), which is not what the
+ * phone does. So the callback runs at once and the clock reads the vsync it would have run at.
+ */
+const FRAME_MS = 1000 / 60;
+let vsyncNow: number | undefined;
+const clock = () => vsyncNow ?? now();
+(globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = (cb: () => void) => {
+  const due = Math.ceil(now() / FRAME_MS) * FRAME_MS;
+  setImmediate(() => {
+    vsyncNow = due;
+    try {
+      cb();
+    } finally {
+      vsyncNow = undefined;
+    }
+  });
+};
 process.on("exit", () => children.forEach((c) => c.kill()));
 
 // ---------- fake desktop on the host's pipe ----------
@@ -505,7 +525,7 @@ async function run(kind: "old" | "new") {
   const lat: number[] = [];
   client.onText = (len) => {
     const at = desktop.publishedAt(len);
-    if (at !== undefined) lat.push(now() - at);
+    if (at !== undefined) lat.push(clock() - at);
   };
   const steadyMs = QUICK ? 4_000 : 10_000;
   const [b0, r0, c0, s0] = [proxy.bytesToPhone, client.renders, client.cpuMs, desktop.seq];
