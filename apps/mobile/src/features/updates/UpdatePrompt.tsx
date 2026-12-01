@@ -1,11 +1,33 @@
 import * as Haptics from "expo-haptics";
 import * as Updates from "expo-updates";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { maxFontScale, hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { GlassCard, Icon } from "../../ui";
 import { shouldCheck } from "./update-check";
+
+/**
+ * The check time at which the current download error happened, so Settings can tell a stale error
+ * from a current one (update-status.ts). Tracked here, where it is always mounted; nothing else
+ * re-renders when it changes.
+ */
+let errorAtCheck: number | null = null;
+const errorListeners = new Set<() => void>();
+const setErrorAtCheck = (next: number | null) => {
+  if (next === errorAtCheck) return;
+  errorAtCheck = next;
+  for (const listener of errorListeners) listener();
+};
+export function useDownloadErrorAtCheck(): number | null {
+  return useSyncExternalStore(
+    (listener) => {
+      errorListeners.add(listener);
+      return () => void errorListeners.delete(listener);
+    },
+    () => errorAtCheck,
+  );
+}
 
 /**
  * Over-the-air updates from the PC (see scripts/publish-update.mjs). expo-updates checks on launch
@@ -15,15 +37,29 @@ import { shouldCheck } from "./update-check";
 export function UpdatePrompt() {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
-  const { isUpdatePending } = Updates.useUpdates();
+  const { isUpdatePending, downloadError, isDownloading, lastCheckForUpdateTimeSinceRestart } =
+    Updates.useUpdates();
   const [dismissed, setDismissed] = useState(false);
   const lastCheck = useRef(Date.now());
+  const pendingRef = useRef(isUpdatePending);
+  pendingRef.current = isUpdatePending;
+
+  const lastCheckAt = lastCheckForUpdateTimeSinceRestart?.getTime() ?? null;
+  const wasDownloading = useRef(false);
+  useEffect(() => {
+    if (!downloadError) setErrorAtCheck(null);
+    else if (isDownloading && !wasDownloading.current) setErrorAtCheck(lastCheckAt ?? 0);
+    else setErrorAtCheck(errorAtCheck ?? lastCheckAt ?? 0);
+    wasDownloading.current = isDownloading;
+  }, [lastCheckAt, downloadError, isDownloading]);
 
   useEffect(() => {
     // Dev builds load JS from Metro and have no update server to ask.
     if (!Updates.isEnabled || __DEV__) return;
     const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active" || !shouldCheck(lastCheck.current, Date.now())) return;
+      // An update already waiting needs no second download; it starts on the next launch.
+      if (state !== "active" || pendingRef.current || !shouldCheck(lastCheck.current, Date.now()))
+        return;
       lastCheck.current = Date.now();
       Updates.checkForUpdateAsync()
         .then((r) => (r.isAvailable ? Updates.fetchUpdateAsync() : undefined))

@@ -17,9 +17,8 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { newSendId } from "../api/client";
+import { newSendId } from "../api/link";
 import { sessionKey } from "../api/chats";
-import { transcriptFor } from "../api/transcript-cache";
 import type { PendingDialogAnswer, TranscriptItem, TranscriptMessage } from "../api/types";
 import { LIMIT_WARNING_PERCENT, planStatus, resetsIn } from "../api/usage";
 import { messageOf, useChatActions } from "../features/chat/actions";
@@ -51,7 +50,7 @@ import { FloatingStatus, JumpToLatest } from "../features/chat/FloatingStatus";
 import { selectionHaptic, TranscriptRow } from "../features/chat/TranscriptRow";
 import { hasRuntime, modelsOf, permissionOf, sessionConfigOf } from "../features/chat/wire";
 import type { RootStackParamList } from "../navigation";
-import { usePegasus } from "../state/PegasusProvider";
+import { usePegasus, usePegasusStore, useShownTranscript } from "../state/PegasusProvider";
 import {
   BarButton,
   Button,
@@ -85,18 +84,9 @@ export function ChatScreen({
   const { workspaceId, sessionId, title: routeTitle } = route.params;
   const palette = usePalette();
   const insets = useSafeAreaInsets();
-  const {
-    state,
-    transcript: liveTranscript,
-    cachedTranscript,
-    status,
-    openChat,
-    stop,
-    answer,
-    removeQueued,
-    steerQueued,
-    refresh,
-  } = usePegasus();
+  const state = usePegasus((v) => v.state);
+  const status = usePegasus((v) => v.status);
+  const { openChat, stop, answer, removeQueued, steerQueued, refresh } = usePegasusStore();
   const actions = useChatActions(workspaceId, sessionId);
   const overlay = useOverlay();
   const [openError, setOpenError] = useState<string | null>(null);
@@ -160,12 +150,7 @@ export function ChatScreen({
     if (live && workspace && !modelsLoaded) actions.loadRuntime().catch(() => undefined);
   }, [actions, live, modelsLoaded, workspace]);
 
-  const shown = transcriptFor(
-    liveTranscript,
-    { get: (w, s) => cachedTranscript({ workspaceId: w, sessionId: s }) },
-    workspaceId,
-    sessionId,
-  );
+  const shown = useShownTranscript(workspaceId, sessionId);
   const stale = shown.stale;
   const canSend = canSendToCurrentChat(live, stale);
   const canSendRef = useRef(canSend);

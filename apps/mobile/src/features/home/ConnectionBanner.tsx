@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { StreamStatus } from "../../api/client";
-import { usePegasus } from "../../state/PegasusProvider";
+import type { StreamStatus } from "../../api/link";
+import { usePegasus, usePegasusStore } from "../../state/PegasusProvider";
 import { maxFontScale, hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { Icon, Spinner, useOverlay } from "../../ui";
 import { clockTime } from "./home-text";
@@ -30,9 +30,12 @@ export function connectionLine(
  */
 export function ConnectionBanner({ lastUpdate }: { readonly lastUpdate?: number | null }) {
   const palette = usePalette();
-  const { status, pairing, state, refresh, forget } = usePegasus();
+  const status = usePegasus((v) => v.status);
+  const hostName = usePegasus((v) => v.pairing?.hostName);
+  const state = usePegasus((v) => v.state);
+  const { refresh, forget } = usePegasusStore();
   const { toast } = useOverlay();
-  const line = connectionLine(status, pairing?.hostName ?? "your PC", state !== null);
+  const line = connectionLine(status, hostName ?? "your PC", state !== null);
   if (!line) return null;
   const offline = status.state === "retrying" || status.state === "revoked";
   const action =

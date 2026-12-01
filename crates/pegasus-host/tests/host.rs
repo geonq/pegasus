@@ -658,3 +658,144 @@ async fn event_stream_resumes_after_last_event_id_and_invoke_runs_once_per_idemp
     assert_eq!(calls.lock().unwrap().get("sendText"), Some(&2));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A masked client text frame (RFC 6455: clients must mask).
+fn ws_frame(text: &str) -> Vec<u8> {
+    let p = text.as_bytes();
+    let mut out = vec![0x81u8];
+    if p.len() < 126 { out.push(0x80 | p.len() as u8); } else { out.push(0x80 | 126); out.extend_from_slice(&(p.len() as u16).to_be_bytes()); }
+    let mask = [7u8, 1, 9, 3];
+    out.extend_from_slice(&mask);
+    out.extend(p.iter().enumerate().map(|(i, b)| b ^ mask[i & 3]));
+    out
+}
+
+/// The next server text message (server frames are unmasked); skips nothing, panics after 10 s.
+async fn ws_read(s: &mut tokio::net::TcpStream) -> Value {
+    use tokio::io::AsyncReadExt;
+    let read = async {
+        let mut head = [0u8; 2];
+        s.read_exact(&mut head).await.unwrap();
+        assert_eq!(head[1] & 0x80, 0, "server frames are unmasked");
+        let len = match head[1] & 0x7f { 126 => s.read_u16().await.unwrap() as usize, 127 => s.read_u64().await.unwrap() as usize, n => n as usize };
+        let mut p = vec![0u8; len];
+        s.read_exact(&mut p).await.unwrap();
+        assert_eq!(head[0] & 0x0f, 1, "a text frame: {}", String::from_utf8_lossy(&p));
+        serde_json::from_slice::<Value>(&p).unwrap()
+    };
+    tokio::time::timeout(Duration::from_secs(10), read).await.expect("no WebSocket message in 10 s")
+}
+
+/// Opens /v1/ws; returns the stream after the 101 and the status line when it was refused.
+async fn ws_open(port: u16, token: Option<&str>, last_event_id: Option<&str>) -> Result<tokio::net::TcpStream, String> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let auth = token.map(|t| format!("Authorization: Bearer {t}\r\n")).unwrap_or_default();
+    let resume = last_event_id.map(|id| format!("Last-Event-ID: {id}\r\n")).unwrap_or_default();
+    let req = format!("GET /v1/ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{auth}{resume}Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+    s.write_all(req.as_bytes()).await.unwrap();
+    let mut head = Vec::new();
+    while !head.ends_with(b"\r\n\r\n") {
+        let mut b = [0u8; 1];
+        if s.read(&mut b).await.unwrap() == 0 { break; }
+        head.push(b[0]);
+    }
+    let head = String::from_utf8_lossy(&head).to_string();
+    if head.starts_with("HTTP/1.1 101") {
+        assert!(head.to_ascii_lowercase().contains("sec-websocket-accept: s3pplmbitxaq9kygzzhzrbk+xoo="), "{head}");
+        Ok(s)
+    } else {
+        Err(head.lines().next().unwrap_or("").to_string())
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn websocket_carries_events_and_calls_resumes_and_keeps_the_gate() {
+    use tokio::io::AsyncWriteExt;
+    let root = std::env::temp_dir().join(format!("pegasus-host-ws-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let ep = endpoint("ws");
+    let _host = spawn(&ep, &root, 600);
+    let mut c = connect(&ep).await;
+    let port = { let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); l.local_addr().unwrap().port() };
+    let token = "w".repeat(40);
+    let ok = call(&mut c, 1, "remote.serve", json!({"port": port, "allowedOrigins": ["file://"],
+        "clients": [{"id": "phone", "tokenSha256": sha256_hex(&token)}]})).await;
+    assert!(ok.get("result").is_some(), "{ok}");
+    let (publish_tx, mut publish_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+    let calls = std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::<String, usize>::new()));
+    let calls2 = calls.clone();
+    tokio::spawn(async move {
+        let mut id = 100;
+        loop {
+            tokio::select! {
+                v = recv(&mut c) => {
+                    if v["event"] != "remoteInvoke" { continue; }
+                    let method = v["data"]["method"].as_str().unwrap().to_string();
+                    *calls2.lock().unwrap().entry(method.clone()).or_default() += 1;
+                    if method == "sendText" { tokio::time::sleep(Duration::from_millis(300)).await; }
+                    let value = match method.as_str() {
+                        "getState" => json!({"revision": 1, "workspaces": []}),
+                        "sendText" => json!({"accepted": true}),
+                        _ => Value::Null,
+                    };
+                    id += 1;
+                    send(&mut c, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
+                }
+                Some(event) = publish_rx.recv() => {
+                    id += 1;
+                    send(&mut c, json!({"v":2,"id":id,"method":"remote.publish","params":{"clientId": "phone", "event": event}})).await;
+                }
+            }
+        }
+    });
+
+    // The gate: no token is 401, a plain GET is 400, both before anything reaches the desktop.
+    assert!(ws_open(port, None, None).await.unwrap_err().contains("401"));
+    let (status, _) = http(port, &format!("GET /v1/ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\n"), "").await;
+    assert_eq!(status, 400);
+
+    // A new socket: ready (not resumed), then the baseline state and transcript as events with ids.
+    let mut s = ws_open(port, Some(&token), None).await.unwrap();
+    assert_eq!(ws_read(&mut s).await, json!({"type": "ready", "version": 1, "resumed": false}));
+    let first = ws_read(&mut s).await;
+    assert_eq!(first["event"]["type"], "stateChanged", "{first}");
+    let second = ws_read(&mut s).await;
+    assert_eq!(second["event"]["type"], "selectedTranscriptChanged", "{second}");
+
+    // A ping is answered; a call gets its reply by id; a send with a key runs once however often.
+    s.write_all(&ws_frame(r#"{"type":"ping","t":42}"#)).await.unwrap();
+    assert_eq!(ws_read(&mut s).await, json!({"type": "pong", "t": 42}));
+    s.write_all(&ws_frame(r#"{"id":1,"method":"getState","args":[]}"#)).await.unwrap();
+    assert_eq!(ws_read(&mut s).await, json!({"type": "reply", "id": 1, "result": {"revision": 1, "workspaces": []}}));
+    s.write_all(&ws_frame(r#"{"id":2,"method":"sendText","args":["hi"],"key":"send-0001-wsws"}"#)).await.unwrap();
+    s.write_all(&ws_frame(r#"{"id":3,"method":"sendText","args":["hi"],"key":"send-0001-wsws"}"#)).await.unwrap();
+    let (a, b) = (ws_read(&mut s).await, ws_read(&mut s).await);
+    assert_eq!(a["result"], json!({"accepted": true}), "{a}");
+    assert_eq!(b["result"], json!({"accepted": true}), "{b}");
+    assert_eq!(calls.lock().unwrap().get("sendText"), Some(&1), "one key, one send");
+    s.write_all(&ws_frame(r#"{"id":4,"method":"sendText","args":["x"],"key":"bad key"}"#)).await.unwrap();
+    assert_eq!(ws_read(&mut s).await["error"]["code"], "invalid_idempotency_key");
+    s.write_all(&ws_frame(r#"{"id":5,"nonsense":true}"#)).await.unwrap();
+    assert_eq!(ws_read(&mut s).await["error"]["code"], "invalid_request");
+
+    // A published event arrives with its id; the link drops; what happened meanwhile resumes.
+    publish_tx.send(json!({"type": "stateChanged", "state": {"revision": 2, "workspaces": []}})).unwrap();
+    let live = ws_read(&mut s).await;
+    assert_eq!(live["event"]["state"]["revision"], 2, "{live}");
+    let seen = live["id"].as_str().unwrap().to_string();
+    drop(s);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    publish_tx.send(json!({"type": "stateChanged", "state": {"revision": 3, "workspaces": []}})).unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let mut s = ws_open(port, Some(&token), Some(&seen)).await.unwrap();
+    assert_eq!(ws_read(&mut s).await, json!({"type": "ready", "version": 1, "resumed": true}));
+    let missed = ws_read(&mut s).await;
+    assert_eq!(missed["event"]["state"]["revision"], 3, "{missed}");
+    assert_eq!(calls.lock().unwrap().get("getState"), Some(&2), "a resume pulls no baseline (1 baseline + 1 call)");
+
+    // A second socket of the same phone replaces the first instead of piling up.
+    let mut s2 = ws_open(port, Some(&token), None).await.unwrap();
+    assert_eq!(ws_read(&mut s2).await["resumed"], false);
+    let _ = std::fs::remove_dir_all(&root);
+}

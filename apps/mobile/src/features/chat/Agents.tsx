@@ -25,7 +25,7 @@ const DOT: Record<OrchestrationChildThread["status"], DotStatus> = {
 
 /** The chat's subagents for one parent chat, live from the PC's state. */
 export function useChatAgents(workspaceId: string, sessionId: string) {
-  const { state } = usePegasus();
+  const state = usePegasus((v) => v.state);
   return (state?.orchestrationChildren ?? []).filter(
     (child) => child.parentWorkspaceId === workspaceId && child.parentSessionId === sessionId,
   );
@@ -74,11 +74,7 @@ export function AgentsPill({
           </View>
           <Text
             maxFontSizeMultiplier={maxFontScale.chrome}
-            style={[
-              text.footnote,
-              styles.shrink,
-              { lineHeight: text.footnote.lineHeight, color: palette.text },
-            ]}
+            style={[text.footnote, styles.shrink, { color: palette.text }]}
           >
             <Text maxFontSizeMultiplier={maxFontScale.chrome} style={styles.semibold}>
               {total}
@@ -121,7 +117,7 @@ export function AgentsSheet({
   readonly onOpen: (agent: OrchestrationChildThread) => void;
 }) {
   const palette = usePalette();
-  const { state } = usePegasus();
+  const state = usePegasus((v) => v.state);
   const agents = useChatAgents(workspaceId, sessionId);
   const groups = groupAgents(agents);
   if (groups.length === 0) {
@@ -153,11 +149,7 @@ export function AgentsSheet({
           <Text
             maxFontSizeMultiplier={maxFontScale.chrome}
             accessibilityRole="header"
-            style={[
-              text.footnote,
-              styles.groupTitle,
-              { lineHeight: text.footnote.lineHeight, color: palette.textMuted },
-            ]}
+            style={[text.footnote, styles.groupTitle, { color: palette.textMuted }]}
           >
             {group.title} · {group.agents.length}
           </Text>
@@ -195,7 +187,6 @@ export function AgentsSheet({
                       style={[
                         text.subheadline,
                         {
-                          lineHeight: text.subheadline.lineHeight,
                           color: palette.text,
                         },
                       ]}
@@ -217,7 +208,6 @@ export function AgentsSheet({
                           text.caption,
                           styles.shrink,
                           {
-                            lineHeight: text.caption.lineHeight,
                             color: palette.textMuted,
                           },
                         ]}
@@ -247,7 +237,6 @@ export function AgentsSheet({
                         style={[
                           text.caption,
                           {
-                            lineHeight: text.caption.lineHeight,
                             color: palette.textSoft,
                           },
                         ]}
