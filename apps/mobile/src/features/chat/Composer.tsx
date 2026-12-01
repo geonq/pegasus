@@ -10,7 +10,7 @@ import {
   View,
   type TextInputInstance,
 } from "react-native";
-import { newSendId } from "../../api/client";
+import { newSendId } from "../../api/link";
 import type { QueuedComposerMessage } from "../../api/types";
 import {
   GlassCard,

@@ -14,7 +14,7 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { projectsOf } from "../../api/chats";
 import type { RootStackParamList } from "../../navigation";
-import { usePegasus } from "../../state/PegasusProvider";
+import { usePegasus, usePegasusStore } from "../../state/PegasusProvider";
 import {
   hitSize,
   maxFontScale,
@@ -82,7 +82,8 @@ export default function NewChatScreen({
   const palette = usePalette();
   const scheme = useScheme();
   const { fontScale } = useWindowDimensions();
-  const { state, loadRuntime, startThread } = usePegasus();
+  const state = usePegasus((v) => v.state);
+  const { loadRuntime, startThread } = usePegasusStore();
   const projects = useMemo(() => (state ? projectsOf(state) : []), [state]);
   const [picked, setPicked] = useState<string | undefined>();
   const workspaceId = newChatProjectId(picked, route.params?.workspaceId, projects);

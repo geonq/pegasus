@@ -24,7 +24,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 function Root() {
   const palette = usePalette();
   const scheme = useScheme();
-  const { pairing } = usePegasus();
+  const pairing = usePegasus((v) => v.pairing);
   const base = scheme === "dark" ? DarkTheme : DefaultTheme;
   const statusBar = <StatusBar barStyle={scheme === "dark" ? "light-content" : "dark-content"} />;
   const theme = {

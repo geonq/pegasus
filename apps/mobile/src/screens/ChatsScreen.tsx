@@ -29,7 +29,7 @@ import {
   type HomeFilter,
 } from "../features/home/home-view";
 import type { RootStackParamList } from "../navigation";
-import { usePegasus } from "../state/PegasusProvider";
+import { usePegasus, usePegasusStore } from "../state/PegasusProvider";
 import { scaledLineHeight } from "../ui/accessibility-layout";
 import {
   BarButton,
@@ -70,7 +70,10 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
   const { fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const overlay = useOverlay();
-  const { state, status, pairing, refresh, setPinned, archive, unarchive, markRead } = usePegasus();
+  const state = usePegasus((v) => v.state);
+  const status = usePegasus((v) => v.status);
+  const pairing = usePegasus((v) => v.pairing);
+  const { refresh, setPinned, archive, unarchive, markRead } = usePegasusStore();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<HomeFilter>("all");
   const [projectId, setProjectId] = useState<string | null>(null);
