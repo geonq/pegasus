@@ -7,9 +7,10 @@
 //! secret-looking strings and emails are masked before anything is stored.
 pub mod build;
 pub mod parse;
+pub mod re;
 
 use parse::{mask, trunc, SECRET_PATTERNS, SECRET_SET};
-use regex::{Regex, RegexSet};
+use re::{Regex, RegexSet};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
