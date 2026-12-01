@@ -1,6 +1,6 @@
 //! Atlas builder: scan data + optional `story.json` (and `story/*.json`) -> one offline index.html.
 use super::{parse::trunc, str_of};
-use regex::Regex;
+use super::re::{self as regex, Regex};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;

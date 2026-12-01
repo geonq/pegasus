@@ -1,6 +1,6 @@
 //! Per-language readers for Atlas: symbols, imports, headings, shapes. Pattern based (no compilers),
 //! like the Python scanner this was ported from; the output keys are the scan.json schema.
-use regex::{Regex, RegexSet};
+use super::re::{Captures, Regex, RegexSet};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -31,7 +31,7 @@ pub fn mask(text: &str) -> String {
     let mut t = text.to_string();
     if SECRET_SET.is_match(&t) {
         for rx in SECRET_PATTERNS.iter() {
-            t = rx.replace_all(&t, |c: &regex::Captures| format!("{}…[masked]", c[1].chars().take(6).collect::<String>())).into_owned();
+            t = rx.replace_all(&t, |c: &Captures| format!("{}…[masked]", c[1].chars().take(6).collect::<String>())).into_owned();
         }
     }
     if t.contains('@') {
