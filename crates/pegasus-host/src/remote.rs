@@ -722,6 +722,38 @@ impl Remote {
                 }
                 Routed::Done(json_response(200, ok(&file), brotli, origin).await)
             }
+            ("POST", "/v1/phone/atlas") => {
+                #[derive(serde::Deserialize)]
+                #[serde(deny_unknown_fields, rename_all = "camelCase")]
+                struct Input {
+                    workspace_id: String,
+                }
+                let input: Input = match read_input(headers, body).await {
+                    Ok(i) => i,
+                    Err(r) => return r,
+                };
+                let state = match self.relay(host, client_id, "getState", serde_json::json!([])).await {
+                    Ok(v) => value(v),
+                    Err(e) => return Routed::Done(fail(e)),
+                };
+                let Some(path) = crate::phone::workspace_path(&state, &input.workspace_id) else {
+                    return Routed::Done(error(404, "unknown_workspace", "That project is not open on the PC.", Some(origin)));
+                };
+                // Scanning is blocking file work; it runs off the async workers and reuses the last scan.
+                let built = tokio::task::spawn_blocking(move || {
+                    let root = std::path::PathBuf::from(path);
+                    crate::atlas::run(&root, None).and_then(|b| std::fs::read_to_string(&b.index).map(|html| (html, b)).map_err(|e| e.to_string()))
+                })
+                .await;
+                match built {
+                    Ok(Ok((html, b))) => {
+                        let result = serde_json::json!({ "html": html, "files": b.files, "reused": b.reused, "scanMs": b.scan_ms });
+                        Routed::Done(json_response(200, ok(&result), brotli, origin).await)
+                    }
+                    Ok(Err(m)) => Routed::Done(error(500, "atlas_failed", &m, Some(origin))),
+                    Err(_) => Routed::Done(error(500, "atlas_failed", "The map could not be built.", Some(origin))),
+                }
+            }
             _ => Routed::Drain(body, error(404, "not_found", "The remote desktop route was not found.", Some(origin))),
         }
     }

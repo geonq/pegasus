@@ -85,3 +85,21 @@ Synthetic desktop: 12 projects x 40 chats, a 2000-entry transcript, a 200-hunk p
 | invoke getReviewFile         | 49,833 B  | 216,316 B   | 47 ms   |
 | phone/diff (default cap)     | 50,483 B  | 230,721 B   | 78 ms   |
 | phone/diff maxBytes 4096     | 1,160 B   | 4,048 B     | 5 ms    |
+
+## `POST /v1/phone/atlas`
+
+Body `{ workspaceId }` (the project's workspace id from `phone/chats` `projects`). The host scans that
+project's folder and builds the Atlas map (a deterministic file inventory with symbols, imports,
+services and health flags; no AI), then answers `{ html, files, reused, scanMs }`: `html` is the whole
+offline page (also written to `<project>/.atlas/index.html`, which gitignores itself). A repeat reuses
+the last `.atlas/scan.json` for every file whose path, size and mtime are unchanged. Files named like
+secrets (`.env*`, `credentials.json`, keys) are listed but never opened; secret-looking strings and
+emails in snippets are masked. An optional `.atlas/story.json` (written by an agent when the user asks)
+adds plain-English descriptions.
+
+Errors: `404 unknown_workspace` when the PC has no such project open, `500 atlas_failed` with the
+reason, `400 invalid_request` for unknown fields. Same gate as the other phone routes. The page is
+large (about 14 MB for a 1,900-file repo before Brotli), so send `Accept-Encoding: br`; replies over
+24 MB are refused with `413 response_too_large`.
+
+Measured on D:\Pi\pi-gui (1,877 files, release build): first scan 8.6 s, unchanged re-scan 0.7 s.

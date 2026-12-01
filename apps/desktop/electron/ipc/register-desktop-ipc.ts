@@ -6,6 +6,7 @@ import type {
 } from "../../contracts/phone-notifications";
 import { ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import path from "node:path";
+import { buildAtlas } from "../platform/files/atlas";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type {
   ComposerAttachment,
@@ -399,6 +400,18 @@ export function registerDesktopIpc({
       throw new Error(`Unknown workspace: ${workspaceId}`);
     }
     await shell.openPath(workspacePath);
+  });
+  ipcMain.handle(desktopIpc.mapWorkspace, async (event, rawWorkspaceId: unknown) => {
+    windows.windowForSender(event.sender);
+    const workspaceId = expectNonEmptyString(rawWorkspaceId, "workspaceId");
+    const workspacePath = owners.workspace.getWorkspacePath(workspaceId);
+    if (!workspacePath) {
+      throw new Error(`Unknown workspace: ${workspaceId}`);
+    }
+    const index = await buildAtlas(workspacePath);
+    // No in-app browser exists; the map is one offline file, so the default browser shows it.
+    const failure = await shell.openPath(index);
+    if (failure) throw new Error(failure);
   });
   ipcMain.handle(desktopIpc.createWorktree, (event, rawInput: unknown) =>
     run(event, () => owners.workspace.createWorktree(expectCreateWorktreeInput(rawInput))),

@@ -355,6 +355,19 @@ impl Host {
                     .await
                     .map_err(|e| HostError::new(ErrorCode::Internal, format!("files task failed: {e}")))?
             }
+            "atlas.build" => {
+                let p: pegasus_core::protocol::AtlasBuildParams = parse(params)?;
+                let root = std::path::PathBuf::from(&p.root);
+                if !root.is_absolute() {
+                    return Err(HostError::new(ErrorCode::BadPath, format!("not an absolute path: {}", p.root)));
+                }
+                tokio::task::spawn_blocking(move || {
+                    let b = crate::atlas::run(&root, None).map_err(|m| HostError::new(ErrorCode::Internal, m))?;
+                    to_body(&pegasus_core::protocol::AtlasBuildResult { index: b.index.to_string_lossy().into_owned(), files: b.files as u32, reused: b.reused as u32, scan_ms: b.scan_ms as u32 })
+                })
+                .await
+                .map_err(|e| HostError::new(ErrorCode::Internal, format!("atlas task failed: {e}")))?
+            }
             "remote.serve" => {
                 let p: pegasus_core::protocol::RemoteServeParams = parse(params)?;
                 self.remote.serve(self, p, conn.id).await?;

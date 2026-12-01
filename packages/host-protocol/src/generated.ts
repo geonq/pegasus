@@ -183,6 +183,22 @@ export type FilesDescribeResult = {
  */
 files: Array<FileDescription>, };
 
+export type AtlasBuildParams = { 
+/**
+ * Absolute folder of the project to map.
+ */
+root: string, };
+
+export type AtlasBuildResult = { 
+/**
+ * The written `.atlas/index.html`.
+ */
+index: string, files: number, 
+/**
+ * Files taken unchanged from the previous scan.
+ */
+reused: number, scanMs: number, };
+
 export type HostEvent = { "event": "shuttingDown", "data": { reason: string, } } | { "event": "terminalData", "data": { id: string, data: string, } } | { "event": "terminalExit", "data": { id: string, exitCode: number | null, signal: string | null, } } | { "event": "remoteInvoke", "data": { requestId: number, clientId: string, method: string, args: unknown[], } };
 
 export type CoverageState = "complete" | "partial";
@@ -309,4 +325,5 @@ export interface HostMethods {
   "remote.stop": { params: Empty; result: Empty };
   "usage.scan": { params: Empty; result: UsageScan };
   "files.describe": { params: FilesDescribeParams; result: FilesDescribeResult };
+  "atlas.build": { params: AtlasBuildParams; result: AtlasBuildResult };
 }

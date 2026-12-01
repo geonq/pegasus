@@ -416,6 +416,23 @@ pub struct FilesDescribeResult {
     pub files: Vec<FileDescription>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AtlasBuildParams {
+    /// Absolute folder of the project to map.
+    pub root: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AtlasBuildResult {
+    /// The written `.atlas/index.html`.
+    pub index: String,
+    pub files: u32,
+    /// Files taken unchanged from the previous scan.
+    pub reused: u32,
+    pub scan_ms: u32,
+}
 /// Host -> client pushes.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "event", content = "data", rename_all = "camelCase")]
@@ -483,6 +500,7 @@ methods! {
     "remote.stop" => Empty => Empty,
     "usage.scan" => Empty => crate::usage::UsageScan,
     "files.describe" => FilesDescribeParams => FilesDescribeResult,
+    "atlas.build" => AtlasBuildParams => AtlasBuildResult,
 }
 
 /// The whole generated TypeScript module.
@@ -531,6 +549,8 @@ pub fn ts_bindings() -> String {
         FileKind::decl(&cfg),
         FileDescription::decl(&cfg),
         FilesDescribeResult::decl(&cfg),
+        AtlasBuildParams::decl(&cfg),
+        AtlasBuildResult::decl(&cfg),
         HostEvent::decl(&cfg),
     ];
     use crate::review_types as rv;

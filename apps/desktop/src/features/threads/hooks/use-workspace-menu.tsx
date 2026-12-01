@@ -1,3 +1,4 @@
+import { ATLAS_DESCRIBE_PROMPT } from "../atlas-prompt";
 import {
   useEffect,
   useRef,
@@ -64,6 +65,8 @@ export interface WorkspaceMenuState {
     fromSessionId?: string,
   ) => void;
   readonly removeWorktree: (workspaceId: string, worktree: WorktreeRecord) => void;
+  readonly mapWorkspace: (workspaceId: string) => void;
+  readonly describeWorkspace: (workspaceId: string) => void;
   readonly selectWorkspace: (workspaceId: string) => void;
   readonly runWorkspaceMenuAction: (
     event: ReactMouseEvent<HTMLElement>,
@@ -302,6 +305,22 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
     );
   };
 
+  const mapWorkspace = (workspaceId: string) => {
+    void api?.mapWorkspace(workspaceId).catch((error: unknown) => {
+      console.error("[renderer] mapWorkspace failed", error);
+    });
+  };
+
+  // A normal chat in the project; the agent writes .atlas/story.json only because the user asked.
+  const describeWorkspace = (workspaceId: string) => {
+    if (!api) return;
+    void updateSnapshot(setSnapshot, () => api.createSession({ workspaceId, title: "Describe project map" }))
+      .then(() => updateSnapshot(setSnapshot, () => api.submitComposer(ATLAS_DESCRIBE_PROMPT)))
+      .catch((error: unknown) => {
+        console.error("[renderer] describeWorkspace failed", error);
+      });
+  };
+
   const runWorkspaceMenuAction = (event: ReactMouseEvent<HTMLElement>, action: () => void) => {
     event.preventDefault();
     event.stopPropagation();
@@ -337,6 +356,8 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
     removeWorkspace,
     createWorktree,
     removeWorktree,
+    mapWorkspace,
+    describeWorkspace,
     selectWorkspace,
     runWorkspaceMenuAction,
   };
