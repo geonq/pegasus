@@ -221,11 +221,6 @@ export function applyDesktopStatePatch(
   return result as unknown as DesktopAppState;
 }
 
-/** Whether `patch` applies on `state`, or the client must pull a full state. */
-export function patchFits(state: DesktopAppState | null, patch: DesktopStatePatch): boolean {
-  return patch.version === 1 && state !== null && state.revision === patch.baseRevision;
-}
-
 /** What a window receives on its state channel: the first state in full, then patches. */
 export type DesktopStateUpdate = DesktopAppState | DesktopStatePatch;
 

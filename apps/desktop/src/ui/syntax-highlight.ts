@@ -141,8 +141,6 @@ function warmGrammars(created: HighlighterCore): void {
   idle(warmNext);
 }
 
-export const MAX_HIGHLIGHTED_LINES = 5000;
-
 // TextMate FontStyle.Italic (the enum is not re-exported by shiki).
 const ITALIC = 1;
 

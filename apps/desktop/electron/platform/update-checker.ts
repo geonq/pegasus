@@ -1,4 +1,4 @@
-import { app, net, Notification, shell } from "electron";
+import { app, net, shell } from "electron";
 
 // /releases/latest skips drafts and prereleases, so stable installs are only
 
@@ -7,10 +7,6 @@ import { app, net, Notification, shell } from "electron";
 const RELEASES_URL = "https://api.github.com/repos/geonq/pegasus/releases/latest";
 
 const RELEASES_PAGE = "https://github.com/geonq/pegasus/releases";
-
-const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours
-
-const INITIAL_DELAY_MS = 15_000; // 15 seconds after launch
 
 const FETCH_TIMEOUT_MS = 10_000; // give up on a hung request
 
@@ -61,32 +57,6 @@ export function releaseAssets(release: GitHubRelease): readonly ReleaseAsset[] {
 
 export function openReleasesPage(releaseUrl = RELEASES_PAGE): Promise<void> {
   return shell.openExternal(releaseUrl);
-}
-
-export function showUpdateNotification(
-  currentVersion: string,
-
-  latestVersion: string,
-
-  releaseUrl: string,
-): void {
-  if (!Notification.isSupported()) {
-    return;
-  }
-
-  const notification = new Notification({
-    title: "Pegasus update available",
-
-    body: `Version ${latestVersion} is available (you have ${currentVersion}). Click to view the release.`,
-  });
-
-  notification.on("click", () => {
-    void openReleasesPage(releaseUrl).catch((error: unknown) => {
-      console.error("[update-checker] openReleasesPage failed", error);
-    });
-  });
-
-  notification.show();
 }
 
 /**
@@ -181,54 +151,6 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     currentVersion: current,
 
     latestVersion: latest,
-  };
-}
-
-export function initUpdateChecker(): () => void {
-  // Dedupe notifications per version so a still-unactioned update doesn't
-
-  // re-notify on every 4-hour poll.
-
-  let lastNotifiedVersion: string | undefined;
-
-  const runAutoCheck = async () => {
-    const result = await checkForUpdate();
-
-    if (result.status === "error") {
-      console.warn("Update check failed:", result.message);
-
-      return;
-    }
-
-    if (result.status === "update-available" && result.latestVersion !== lastNotifiedVersion) {
-      lastNotifiedVersion = result.latestVersion;
-
-      showUpdateNotification(result.currentVersion, result.latestVersion, result.releaseUrl);
-    }
-  };
-
-  const timeout = setTimeout(
-    () =>
-      void runAutoCheck().catch((error: unknown) => {
-        console.error("[update-checker] runAutoCheck failed", error);
-      }),
-
-    INITIAL_DELAY_MS,
-  );
-
-  const interval = setInterval(
-    () =>
-      void runAutoCheck().catch((error: unknown) => {
-        console.error("[update-checker] runAutoCheck failed", error);
-      }),
-
-    CHECK_INTERVAL_MS,
-  );
-
-  return () => {
-    clearTimeout(timeout);
-
-    clearInterval(interval);
   };
 }
 

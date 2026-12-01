@@ -22,8 +22,6 @@ import type {
   WorkspaceSessionTarget,
 } from "../../contracts/desktop-state";
 
-export const LEGACY_TRANSCRIPT_HISTORY_LIMIT = 180;
-
 export function mapToRecord<V>(map: Map<string, V>): Record<string, V> {
   return Object.fromEntries(map.entries());
 }
@@ -263,16 +261,6 @@ export function makeTranscriptMessageWithAttachments(
       ? { attachments: attachments.map((attachment) => ({ ...attachment })) }
       : {}),
   };
-}
-
-export function cloneTranscriptMessage(message: TranscriptMessage): TranscriptMessage {
-  if (message.kind === "message" && message.attachments) {
-    return {
-      ...message,
-      attachments: message.attachments.map((attachment) => ({ ...attachment })),
-    };
-  }
-  return { ...message };
 }
 
 export function cloneComposerAttachment(attachment: ComposerAttachment): ComposerAttachment {

@@ -45,11 +45,6 @@ function unavailable(code: string, error: unknown): ReviewIssue {
   };
 }
 
-/** A readable ref name: `refs/remotes/origin/main` becomes `origin/main`. */
-export function shortRefName(ref: string): string {
-  return ref.replace(/^refs\/(?:heads|remotes|tags)\//, "");
-}
-
 export async function createGitReview(
   checkoutPath: string,
   scope: GitReviewScope,
