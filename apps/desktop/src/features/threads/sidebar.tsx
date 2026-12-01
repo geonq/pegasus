@@ -1024,7 +1024,26 @@ function WorkspaceFolderContent(
                 >
                   Open folder
                 </button>
-                {linkedWorktree ? (
+                <button
+                  className="workspace-menu__item"
+                  role="menuitem"
+                  type="button"
+                  onClick={(event) =>
+                    wsMenu.runWorkspaceMenuAction(event, () => wsMenu.mapWorkspace(workspace.id))
+                  }
+                >
+                  Map this project
+                </button>
+                <button
+                  className="workspace-menu__item"
+                  role="menuitem"
+                  type="button"
+                  onClick={(event) =>
+                    wsMenu.runWorkspaceMenuAction(event, () => wsMenu.describeWorkspace(workspace.id))
+                  }
+                >
+                  Describe map with AI
+                </button>                {linkedWorktree ? (
                   <button
                     className="workspace-menu__item workspace-menu__item--danger"
                     role="menuitem"

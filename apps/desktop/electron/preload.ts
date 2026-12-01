@@ -300,6 +300,8 @@ const localPiDesktopApi = {
     ) as Promise<DesktopAppState>,
   openWorkspaceInFinder: (workspaceId: string) =>
     ipcRenderer.invoke(desktopIpc.openWorkspaceInFinder, workspaceId) as Promise<void>,
+  mapWorkspace: (workspaceId: string) =>
+    ipcRenderer.invoke(desktopIpc.mapWorkspace, workspaceId) as Promise<void>,
   createWorktree: (input: CreateWorktreeInput) =>
     ipcRenderer.invoke(desktopIpc.createWorktree, input) as Promise<DesktopAppState>,
   removeWorktree: (input: RemoveWorktreeInput) =>
