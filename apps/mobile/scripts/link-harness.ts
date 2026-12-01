@@ -22,6 +22,11 @@ import { createStore } from "../src/state/store.ts";
 
 const which = process.argv[2] ?? "both";
 const QUICK = process.argv.includes("--quick");
+/** `--offline=30,120`: which outages to run (default 5,30,120; --quick: 5). */
+const OFFLINE = (process.argv.find((a) => a.startsWith("--offline="))?.slice(10) ?? (QUICK ? "5" : "5,30,120"))
+  .split(",")
+  .filter(Boolean)
+  .map(Number);
 const BASE = process.env.HARNESS_BASE ?? "ed6f5957";
 const HOST_BIN =
   process.env.PEGASUS_HOST_BIN ??
@@ -561,7 +566,7 @@ async function run(kind: "old" | "new") {
     faults.drop = { recoveryMs: await caughtUp(client, desktop, t0 + 300, 120_000) };
   }
   // 2. No network for N s: open links go silent (no close), new connects fail at once.
-  for (const secs of QUICK ? [5] : [5, 30, 120]) {
+  for (const secs of OFFLINE) {
     proxy.freezeAll();
     proxy.down = true;
     const sent = sendDuring(`offline${secs}`);
@@ -569,6 +574,7 @@ async function run(kind: "old" | "new") {
     proxy.down = false;
     const restored = now();
     faults[`offline${secs}s`] = { recoveryAfterRestoreMs: await caughtUp(client, desktop, restored, 180_000), send: await sent() };
+    console.error(kind, `offline${secs}s`, JSON.stringify(faults[`offline${secs}s`]));
   }
   // 3. Half-open: the link stops passing bytes but nothing errors; new connections work.
   {
