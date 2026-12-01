@@ -17,7 +17,8 @@ let launchLinkRead = false;
  */
 export function ChatLinkHandler() {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  const { pairing, state } = usePegasus();
+  const pairing = usePegasus((v) => v.pairing);
+  const state = usePegasus((v) => v.state);
   const overlay = useOverlay();
   const pending = useRef<ReturnType<typeof parseChatLink>>(null);
   // Set by the link effect, read by the state effect: one tick in this counter per new link.

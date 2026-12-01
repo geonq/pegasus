@@ -6,10 +6,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PegasusClient } from "../../api/client";
 import { accountsByFullest } from "../../api/usage";
 import type { AccountLimits } from "../../api/types";
-import { usePegasus } from "../../state/PegasusProvider";
+import { usePegasus, usePegasusStore } from "../../state/PegasusProvider";
+import { useDownloadErrorAtCheck } from "../updates/UpdatePrompt";
 import { maxFontScale, spacing, text, usePalette } from "../../theme";
 import {
   Badge,
@@ -56,11 +56,21 @@ function message(reason: unknown): string {
  */
 export default function SettingsScreen() {
   const palette = usePalette();
-  const { pairing, status, state, forget, refresh, downloadErrorAtCheck } = usePegasus();
+  const pairing = usePegasus((v) => v.pairing);
+  const status = usePegasus((v) => v.status);
+  const state = usePegasus((v) => v.state);
+  const store = usePegasusStore();
+  const { forget, refresh } = store;
+  const downloadErrorAtCheck = useDownloadErrorAtCheck();
   const overlay = useOverlay();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
-  const client = useMemo(() => (pairing ? new PegasusClient(pairing) : null), [pairing]);
+  const client = useMemo(
+    () => ({
+      invoke: <T,>(method: string, ...args: readonly unknown[]) => store.call<T>(method, args),
+    }),
+    [store],
+  );
   const workspaceId = settingsWorkspaceId(state);
   const [loadedRuntime, setLoadedRuntime] = useState<RuntimeSnapshot | undefined>(undefined);
   const runtime =

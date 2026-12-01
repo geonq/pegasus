@@ -15,7 +15,8 @@ import { demoLaunch } from "./install";
 export function DemoDirector() {
   const [launch] = useState(demoLaunch);
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  const { status, pairing } = usePegasus();
+  const status = usePegasus((v) => v.status);
+  const pairing = usePegasus((v) => v.pairing);
   const overlay = useOverlay();
   const done = useRef(false);
   useEffect(() => {

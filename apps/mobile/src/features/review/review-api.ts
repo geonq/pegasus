@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import { PegasusClient } from "../../api/client";
-import { usePegasus } from "../../state/PegasusProvider";
+import { usePegasusStore } from "../../state/PegasusProvider";
 import type {
   ChangeReviewFileStageResult,
   DraftGitTextResult,
@@ -17,7 +16,10 @@ import type {
 } from "./types";
 
 /** Typed calls to the PC's review and git methods (POST /v1/invoke, one input object each). */
-export function reviewApi(client: PegasusClient) {
+/** What review calls need: one remote method by name. */
+type Invoker = { readonly invoke: <T>(method: string, ...args: readonly unknown[]) => Promise<T> };
+
+export function reviewApi(client: Invoker) {
   return {
     turnChanges: (target: SessionRef) =>
       client.invoke<TurnChangesResult>("getTurnChanges", { target }),
@@ -48,10 +50,9 @@ export function reviewApi(client: PegasusClient) {
 
 export type ReviewApi = ReturnType<typeof reviewApi>;
 
-/** The provider keeps its client private; invoke is stateless, so a client of our own is equal. */
 export function useReviewApi(): ReviewApi | null {
-  const { pairing } = usePegasus();
-  return useMemo(() => (pairing ? reviewApi(new PegasusClient(pairing)) : null), [pairing]);
+  const store = usePegasusStore();
+  return useMemo(() => reviewApi({ invoke: (method, ...args) => store.call(method, args) }), [store]);
 }
 
 export function errorMessage(error: unknown): string {

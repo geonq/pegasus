@@ -5,7 +5,7 @@ import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { parsePairingLink } from "../api/pairing";
-import { usePegasus } from "../state/PegasusProvider";
+import { usePegasus, usePegasusStore } from "../state/PegasusProvider";
 import { radius, spacing, text, usePalette, useScheme } from "../theme";
 import { Button, Icon, Spinner } from "../ui";
 
@@ -14,7 +14,8 @@ export function PairScreen() {
   const palette = usePalette();
   const scheme = useScheme();
   const insets = useSafeAreaInsets();
-  const { pair, linkError } = usePegasus();
+  const { pair } = usePegasusStore();
+  const linkError = usePegasus((v) => v.linkError);
   const [permission, requestPermission] = useCameraPermissions();
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState<string | null>(null);

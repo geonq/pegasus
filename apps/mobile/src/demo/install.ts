@@ -16,7 +16,7 @@ import {
 
 /**
  * Dev-only demo mode, for screenshots on a simulator with no PC: a stand-in PC answers the app's
- * own calls at the network boundary (fetch for /v1/invoke, XMLHttpRequest for /v1/events), so
+ * own calls at the network boundary (the WebSocket on /v1/ws), so
  * the real provider, client and screens run unchanged. It is compiled in only when the bundle is
  * built with EXPO_PUBLIC_PEGASUS_DEMO=1 (Expo inlines the variable); release builds and published
  * updates never set it, so there it is off. Pair with the launch argument
@@ -417,56 +417,27 @@ function installDemo() {
     }
   };
 
-  const realFetch = globalThis.fetch.bind(globalThis);
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (!url.startsWith(DEMO_URL)) return realFetch(input, init);
-    if (offline()) throw new TypeError("Network request failed");
-    const body = JSON.parse(String(init?.body ?? "{}")) as { method: string; args?: unknown[] };
-    const result = invoke(body.method, body.args ?? []);
-    return new Response(JSON.stringify({ result }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  }) as typeof fetch;
-
-  const RealXhr = globalThis.XMLHttpRequest;
-  class DemoEventStream {
-    status = 0;
-    responseText = "";
-    onprogress: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    onabort: (() => void) | null = null;
-    onload: (() => void) | null = null;
+  // The stand-in /v1/ws: answers calls and pushes the PC's events like crates/pegasus-host/src/remote/ws.rs.
+  const RealWebSocket = globalThis.WebSocket;
+  let eventId = 0;
+  class DemoSocket {
+    onopen: (() => void) | null = null;
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    onerror: ((event: unknown) => void) | null = null;
+    onclose: (() => void) | null = null;
     private listener: Listener | null = null;
-    open() {}
-    setRequestHeader() {}
-    send() {
-      if (offline()) {
-        setTimeout(() => this.onerror?.(), 300);
-        return;
-      }
-      this.status = 200;
-      // The PC goes away mid-stream when the offline window opens.
-      if (offFrom) {
-        const dropIn = offFrom * 1000 - (Date.now() - now);
-        if (dropIn > 0) {
-          setTimeout(() => {
-            if (!this.listener) return;
-            streams.delete(this.listener);
-            this.listener = null;
-            this.onerror?.();
-          }, dropIn);
-        }
-      }
-      const push: Listener = (chunk) => {
-        this.responseText += chunk;
-        this.onprogress?.();
-      };
-      this.listener = push;
-      streams.add(push);
+    constructor() {
       setTimeout(() => {
-        push("event: ready\ndata: {}\n\n");
+        if (offline()) {
+          this.onerror?.({});
+          return;
+        }
+        this.onopen?.();
+        const push: Listener = (event) =>
+          this.receive({ type: "event", id: `demo-${++eventId}`, event: JSON.parse(event) });
+        this.listener = push;
+        streams.add(push);
+        this.receive({ type: "ready", version: 1, resumed: false });
         push(frame({ type: "stateChanged", state: state() }));
         push(
           frame({
@@ -474,39 +445,38 @@ function installDemo() {
             transcript: transcriptOf(selected.workspaceId, selected.sessionId),
           }),
         );
+        // The PC goes away mid-stream when the offline window opens.
+        const dropIn = offFrom ? offFrom * 1000 - (Date.now() - now) : 0;
+        if (dropIn > 0) setTimeout(() => this.listener && this.drop(), dropIn);
       }, 120);
     }
-    abort() {
+    private receive(message: object) {
+      this.onmessage?.({ data: JSON.stringify(message) });
+    }
+    private drop() {
       if (this.listener) streams.delete(this.listener);
       this.listener = null;
-      this.onabort?.();
+      this.onclose?.();
+    }
+    send(text: string) {
+      if (offline() || !this.listener) return;
+      const call = JSON.parse(text) as { type?: string; id?: number; method?: string; args?: unknown[]; t?: number };
+      if (call.type === "ping") {
+        this.receive({ type: "pong", t: call.t });
+        return;
+      }
+      const result = invoke(call.method ?? "", call.args ?? []);
+      setTimeout(() => this.receive({ type: "reply", id: call.id, result: result ?? null }), 30);
+    }
+    close() {
+      if (this.listener) streams.delete(this.listener);
+      this.listener = null;
     }
   }
-  const DemoXhr = function (this: unknown) {
-    const real = new RealXhr();
-    let demo: DemoEventStream | null = null;
-    return new Proxy(real, {
-      get(target, key) {
-        if (key === "open") {
-          return (method: string, url: string, ...rest: unknown[]) => {
-            if (url.startsWith(DEMO_URL)) {
-              demo = new DemoEventStream();
-              return undefined;
-            }
-            return (target.open as (...a: unknown[]) => void)(method, url, ...rest);
-          };
-        }
-        const source = (demo ?? target) as unknown as Record<PropertyKey, unknown>;
-        const value = source[key];
-        return typeof value === "function" ? (value as () => void).bind(source) : value;
-      },
-      set(target, key, value) {
-        ((demo ?? target) as unknown as Record<PropertyKey, unknown>)[key] = value;
-        return true;
-      },
-    });
-  } as unknown as typeof XMLHttpRequest;
-  globalThis.XMLHttpRequest = DemoXhr;
+  globalThis.WebSocket = function (url: string, ...rest: unknown[]) {
+    if (url.startsWith(DEMO_URL.replace(/^http/u, "ws"))) return new DemoSocket();
+    return new (RealWebSocket as unknown as new (...a: unknown[]) => unknown)(url, ...rest);
+  } as unknown as typeof WebSocket;
 }
 
 if (DEMO_ENABLED) installDemo();

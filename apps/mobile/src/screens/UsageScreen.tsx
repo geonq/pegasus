@@ -5,7 +5,7 @@ import { sessionKey } from "../api/chats";
 import { accountsByFullest, planStatus, resetsIn } from "../api/usage";
 import type { AccountLimits } from "../api/types";
 import { AccountCard, Meter } from "../features/settings/UsageParts";
-import { usePegasus } from "../state/PegasusProvider";
+import { usePegasus, usePegasusStore } from "../state/PegasusProvider";
 import { spacing, text, usePalette } from "../theme";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,7 +19,8 @@ import type { RootStackParamList } from "../navigation";
  */
 export function UsageScreen({ route }: NativeStackScreenProps<RootStackParamList, "Usage">) {
   const palette = usePalette();
-  const { accountLimits, state } = usePegasus();
+  const { accountLimits } = usePegasusStore();
+  const state = usePegasus((v) => v.state);
   const [accounts, setAccounts] = useState<readonly AccountLimits[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => Date.now());

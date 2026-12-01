@@ -25,7 +25,7 @@ const DOT: Record<OrchestrationChildThread["status"], DotStatus> = {
 
 /** The chat's subagents for one parent chat, live from the PC's state. */
 export function useChatAgents(workspaceId: string, sessionId: string) {
-  const { state } = usePegasus();
+  const state = usePegasus((v) => v.state);
   return (state?.orchestrationChildren ?? []).filter(
     (child) => child.parentWorkspaceId === workspaceId && child.parentSessionId === sessionId,
   );
@@ -121,7 +121,7 @@ export function AgentsSheet({
   readonly onOpen: (agent: OrchestrationChildThread) => void;
 }) {
   const palette = usePalette();
-  const { state } = usePegasus();
+  const state = usePegasus((v) => v.state);
   const agents = useChatAgents(workspaceId, sessionId);
   const groups = groupAgents(agents);
   if (groups.length === 0) {
