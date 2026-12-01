@@ -403,6 +403,19 @@ export function ChatScreen({
             onPress: () => navigation.navigate("Review", { workspaceId, sessionId }),
           },
           {
+            id: "map",
+            label: "Map this project",
+            icon: "map",
+            onPress: () =>
+              navigation.navigate("Atlas", {
+                workspaceId:
+                  workspace?.kind === "worktree" && workspace.rootWorkspaceId
+                    ? workspace.rootWorkspaceId
+                    : workspaceId,
+                title: workspace?.name ?? "Project",
+              }),
+          },
+          {
             id: "usage",
             label: "Usage",
             icon: "gauge.with.dots.needle.33percent",
