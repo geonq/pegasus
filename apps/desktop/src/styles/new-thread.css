@@ -29,17 +29,6 @@
   box-shadow: none;
 }
 
-.new-thread__logo .new-thread__mark {
-  width: 26px;
-  height: 26px;
-}
-
-.new-thread__eyebrow {
-  color: var(--fg-soft);
-  font-size: var(--text-xs);
-  font-weight: var(--font-bold);
-}
-
 .new-thread__hero h1 {
   margin: 0;
   color: var(--fg-strong);
@@ -50,13 +39,6 @@
 
 .new-thread__title {
   margin: 0;
-}
-
-.new-thread__subtitle {
-  margin: -2px 0 var(--space-1);
-  color: var(--fg-muted);
-  font-size: var(--text-body);
-  line-height: 1.4;
 }
 
 .new-thread__workspace-picker {

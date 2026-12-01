@@ -146,8 +146,7 @@ button.window-controls__button:not(:disabled):active {
   color: var(--fg-soft);
 }
 
-.topbar__actions,
-.empty-panel__actions {
+.topbar__actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
