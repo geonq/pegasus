@@ -143,6 +143,10 @@ pub fn chat_list(state: &Value) -> Value {
     out
 }
 
+/// The folder of a project the PC has open (by workspace id), for routes that read the project itself.
+pub fn workspace_path(state: &Value, workspace_id: &str) -> Option<String> {
+    arr(state, "workspaces").iter().find(|w| text(w, "id") == Some(workspace_id)).and_then(|w| text(w, "path")).filter(|p| !p.is_empty()).map(String::from)
+}
 /// Why a transcript page could not be built.
 #[derive(Debug, PartialEq)]
 pub enum PageError {

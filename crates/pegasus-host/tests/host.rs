@@ -487,6 +487,51 @@ async fn phone_routes_shrink_the_wire_and_keep_auth() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn phone_atlas_builds_the_map_for_an_open_project_behind_the_same_gate() {
+    let root = std::env::temp_dir().join(format!("pegasus-host-atlas-{}", std::process::id()));
+    let project = root.join("proj");
+    std::fs::create_dir_all(project.join("src")).unwrap();
+    std::fs::write(project.join("src/app.py"), "def run():\n    return 1\n\nif __name__ == '__main__':\n    run()\n").unwrap();
+    std::fs::write(project.join(".env"), "TOKEN=\"sk-never-read-this-value-0123456789\"\n").unwrap();
+    let ep = endpoint("atlas");
+    let _host = spawn(&ep, &root, 600);
+    let mut c = connect(&ep).await;
+    let port = { let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); l.local_addr().unwrap().port() };
+    let token = "p".repeat(40);
+    let ok = call(&mut c, 1, "remote.serve", json!({"port": port, "allowedOrigins": ["file://"],
+        "clients": [{"id": "phone", "tokenSha256": sha256_hex(&token)}]})).await;
+    assert!(ok.get("result").is_some(), "{ok}");
+    let state = json!({"workspaces": [{"id": "w1", "name": "Proj", "path": project.to_string_lossy(), "kind": "local", "sessions": []}]});
+    tokio::spawn(async move {
+        let mut id = 10;
+        loop {
+            let v = recv(&mut c).await;
+            if v["event"] != "remoteInvoke" { continue; }
+            id += 1;
+            send(&mut c, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": state.clone()}})).await;
+        }
+    });
+    let auth = format!("Host: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\n");
+    let post = format!("POST /v1/phone/atlas HTTP/1.1\r\n{auth}Content-Type: application/json\r\n");
+    let r = http_raw(port, &post, r#"{"workspaceId":"w1"}"#).await;
+    assert_eq!(r.0, 200, "{}", r.2);
+    let v: Value = serde_json::from_str(&r.2).unwrap();
+    let html = v["result"]["html"].as_str().unwrap();
+    assert!(html.contains("src/app.py") && !html.contains("never-read-this"));
+    assert_eq!(v["result"]["files"], 2);
+    assert!(project.join(".atlas/index.html").exists());
+    // A second tap reuses the first scan.
+    let again: Value = serde_json::from_str(&http_raw(port, &post, r#"{"workspaceId":"w1"}"#).await.2).unwrap();
+    assert_eq!(again["result"]["reused"], 2);
+    assert_eq!(http_raw(port, &post, r#"{"workspaceId":"nope"}"#).await.0, 404);
+    assert_eq!(http_raw(port, &post, r#"{"workspaceId":"w1","path":"/"}"#).await.0, 400);
+    let none = format!("POST /v1/phone/atlas HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n");
+    assert_eq!(http_raw(port, &none, "{}").await.0, 401);
+    let origin = format!("POST /v1/phone/atlas HTTP/1.1\r\n{auth}Origin: https://evil.example\r\nContent-Type: application/json\r\n");
+    assert_eq!(http_raw(port, &origin, "{}").await.0, 403);
+    let _ = std::fs::remove_dir_all(&root);
+}
+#[tokio::test(flavor = "multi_thread")]
 async fn phone_updates_are_served_without_a_token_but_only_to_known_hosts() {
     let root = std::env::temp_dir().join(format!("pegasus-host-updates-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
