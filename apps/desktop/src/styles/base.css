@@ -230,30 +230,6 @@ button {
   height: 18px;
 }
 
-.meta-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  border-radius: var(--radius-pill);
-  padding: var(--space-1-5) var(--space-2-5);
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  color: var(--muted-strong);
-  background: var(--surface-glass);
-  border: 1px solid var(--line);
-}
-
-.enable-transparency .meta-chip {
-  backdrop-filter: var(--glass-blur) var(--glass-saturation);
-}
-
-.meta-chip--path {
-  max-width: min(520px, 100%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* One scrollbar style app-wide (Codex-style): a thin rounded thumb on a
  * transparent track that only shows while the pointer is over its scroller,
  * so idle panes never carry a grey bar. The transparent border insets the

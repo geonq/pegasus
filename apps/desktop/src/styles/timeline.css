@@ -71,12 +71,6 @@
   scrollbar-gutter: stable;
 }
 
-.timeline-empty {
-  color: var(--fg-muted);
-  font-size: var(--text-base);
-  padding: var(--space-2) 0 var(--space-3);
-}
-
 .timeline-jump {
   position: sticky;
   bottom: 12px;
@@ -704,14 +698,6 @@
 .timeline-tool__pre--input + .timeline-tool__pre {
   border-top: 1px solid var(--line);
   color: var(--muted-strong);
-}
-
-.timeline-tool__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-  color: var(--fg-soft);
-  font-size: var(--text-sm);
 }
 
 /* ---- Summary divider ---------------------------------------------------- */
