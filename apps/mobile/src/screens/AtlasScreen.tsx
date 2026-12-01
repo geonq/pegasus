@@ -15,7 +15,7 @@ import { BarButton, Skeleton, TopBar } from "../ui";
  */
 export function AtlasScreen({ route }: NativeStackScreenProps<RootStackParamList, "Atlas">) {
   const palette = usePalette();
-  const { pairing } = usePegasus();
+  const pairing = usePegasus((view) => view.pairing);
   const navigation = useNavigation();
   const [map, setMap] = useState<AtlasMap | null>(null);
   const [error, setError] = useState<string | null>(null);
