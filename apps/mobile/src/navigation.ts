@@ -7,4 +7,6 @@ export type RootStackParamList = {
   NewChat: { readonly workspaceId?: string } | undefined;
   Review: { readonly workspaceId: string; readonly sessionId: string };
   Settings: undefined;
+  /** The project map, built on the PC. */
+  Atlas: { readonly workspaceId: string; readonly title: string };
 };

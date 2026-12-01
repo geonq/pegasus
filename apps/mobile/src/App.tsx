@@ -11,6 +11,7 @@ import ReviewScreen from "./features/review/ReviewScreen";
 import SettingsScreen from "./features/settings/SettingsScreen";
 import { UpdatePrompt } from "./features/updates/UpdatePrompt";
 import type { RootStackParamList } from "./navigation";
+import { AtlasScreen } from "./screens/AtlasScreen";
 import { ChatScreen } from "./screens/ChatScreen";
 import { ChatsScreen } from "./screens/ChatsScreen";
 import { PairScreen } from "./screens/PairScreen";
@@ -80,6 +81,7 @@ function Root() {
                 options={{ presentation: "modal" }}
               />
               <Stack.Screen name="Review" component={ReviewScreen} />
+        <Stack.Screen name="Atlas" component={AtlasScreen} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen
                 name="Usage"
