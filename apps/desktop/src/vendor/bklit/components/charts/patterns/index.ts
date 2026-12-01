@@ -12,7 +12,6 @@ export { Hexagons as PatternHexagons } from "./hexagons";
 export type { PatternLinesProps } from "./lines";
 export { Lines as PatternLines } from "./lines";
 export type { PatternPathProps } from "./path";
-export { Path as PatternPath } from "./path";
 export type { PatternProps } from "./pattern";
 export { Pattern } from "./pattern";
 export type { PatternWavesProps } from "./waves";

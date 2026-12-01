@@ -77,7 +77,6 @@ export const REMOTE_DESKTOP_EVENTS = [
   "terminalExit",
   "terminalError",
 ] as const;
-export type RemoteDesktopEventName = (typeof REMOTE_DESKTOP_EVENTS)[number];
 
 export type RemoteDesktopEvent =
   | { readonly type: "stateChanged"; readonly state: DesktopAppState }
