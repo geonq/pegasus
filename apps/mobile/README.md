@@ -53,8 +53,12 @@ node apps/mobile/scripts/publish-update.mjs --rollback <id> [--json]  # republis
 
 - Pairing: QR code or `pegasus://pair?v=1&url=http://<PC tailscale ip>:47219&token=…&name=…`
   (the Camera app opens these links). The key is kept in the Keychain, this device only.
-- API: `POST /v1/invoke` and `GET /v1/events` (server-sent events), the same remote desktop API the
-  Mac client uses, served by the Rust host on the PC.
+- API: one WebSocket, `GET /v1/ws` (crates/pegasus-host/src/remote-phone.md), carrying the event
+  stream and every call (`src/api/link.ts`); the state lives in `src/state/store.ts` and screens read
+  it through `usePegasus(selector)`. The Mac client keeps `POST /v1/invoke` and `GET /v1/events`.
+- Connection harness: `node --experimental-transform-types scripts/link-harness.ts both` runs the
+  real host behind a fault proxy (drop, offline 5/30/120 s, half-open, host restart, drop during a
+  send) against the old SSE client and the new link.
 - Wire types: `src/api/types.ts`; `apps/desktop/electron/remote/mobile-wire-types.check.ts` fails the
   desktop typecheck if the desktop's types stop fitting them.
 - End to end: `apps/desktop/tests/production/phone-remote.spec.ts` (set `PEGASUS_PHONE_E2E_MAC`).
