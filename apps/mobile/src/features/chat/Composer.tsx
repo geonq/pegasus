@@ -398,36 +398,29 @@ export function Composer({
           value={draft}
         />
 
-        <View style={[styles.toolbar]}>
-          <MenuPill
+        <View style={styles.toolbar}>
+          <Pill
             accessibilityLabel="Attach a photo"
             disabled={!live || sending || editingQueued}
             icon="plus"
             round
             sections={photoMenu}
           />
-          <View style={[styles.pills]}>
-            {modelsLoaded ? (
-              <MenuPill
-                accessibilityHint="Changes the model for this chat"
-                disabled={!live || models.length === 0}
-                icon="cpu"
-                label={modelLabel}
-                lead={modelMark}
-                sections={modelMenu}
-              />
-            ) : (
-              <Pill
-                accessibilityHint="Loads the models from the PC"
-                disabled={!live}
-                icon="cpu"
-                label={modelLabel}
-                lead={modelMark}
-                onPress={() => actions.loadRuntime().catch(fail)}
-              />
-            )}
+          <View style={styles.pills}>
+            <Pill
+              disabled={!live || (modelsLoaded && models.length === 0)}
+              icon="cpu"
+              label={modelLabel}
+              lead={modelMark}
+              {...(modelsLoaded
+                ? { accessibilityHint: "Changes the model for this chat", sections: modelMenu }
+                : {
+                    accessibilityHint: "Loads the models from the PC",
+                    onPress: () => void actions.loadRuntime().catch(fail),
+                  })}
+            />
             {config.thinkingLevel || model?.thinkingLevels.length ? (
-              <MenuPill
+              <Pill
                 accessibilityHint="Changes how hard the model thinks"
                 disabled={!live}
                 icon="brain"
@@ -436,7 +429,7 @@ export function Composer({
               />
             ) : null}
             {permission !== undefined ? (
-              <MenuPill
+              <Pill
                 accessibilityHint="Changes what the agent may do without asking"
                 disabled={!live}
                 icon={permission ? PERMISSION_ICONS[permission] : "lock"}
@@ -504,37 +497,37 @@ const PERMISSION_ICONS: Record<SessionPermission, IconName> = {
   full: "bolt.shield",
 };
 
-/** What a toolbar pill shows: an icon, its label and a chevron (or just the icon when round). */
-function PillFace({
-  icon,
-  lead,
-  label,
-  round,
-  disabled,
-}: {
+interface PillProps {
   readonly icon: IconName;
   /** Drawn in place of icon: the model chip's brand mark. */
   readonly lead?: ReactNode;
   readonly label?: string;
+  /** Just the icon in a ring (the photo button). */
   readonly round?: boolean;
   readonly disabled?: boolean;
-}) {
+  readonly accessibilityLabel?: string;
+  readonly accessibilityHint?: string;
+  /** A native menu (a picker with a checkmark on the current one)… */
+  readonly sections?: readonly MenuSection[];
+  /** …or an action. */
+  readonly onPress?: () => void;
+}
+
+/** A toolbar control: an icon, its label and a chevron (or just the icon when round). */
+function Pill({ icon, lead, label, round, disabled, sections, onPress, ...a11y }: PillProps) {
   const palette = usePalette();
-  if (round) {
-    return (
-      <View style={[styles.round, { opacity: disabled ? 0.45 : 1 }]}>
-        <View
-          style={[
-            styles.roundFill,
-            { borderWidth: StyleSheet.hairlineWidth, borderColor: palette.borderHeavy },
-          ]}
-        >
-          <Icon name={icon} color={palette.textMuted} size={15} weight="semibold" />
-        </View>
+  const face = round ? (
+    <View style={[styles.round, { opacity: disabled ? 0.45 : 1 }]}>
+      <View
+        style={[
+          styles.roundFill,
+          { borderWidth: StyleSheet.hairlineWidth, borderColor: palette.borderHeavy },
+        ]}
+      >
+        <Icon name={icon} color={palette.textMuted} size={15} weight="semibold" />
       </View>
-    );
-  }
-  return (
+    </View>
+  ) : (
     <View
       style={[
         styles.pill,
@@ -555,67 +548,23 @@ function PillFace({
       <Icon name="chevron.down" color={palette.textSoft} size={8} weight="bold" />
     </View>
   );
-}
-
-/** A toolbar control that opens a native menu (a picker with a checkmark on the current one). */
-function MenuPill({
-  sections,
-  icon,
-  lead,
-  label,
-  round,
-  disabled,
-  accessibilityLabel,
-  accessibilityHint,
-}: {
-  readonly sections: readonly MenuSection[];
-  readonly icon: IconName;
-  readonly lead?: ReactNode;
-  readonly label?: string;
-  readonly round?: boolean;
-  readonly disabled?: boolean;
-  readonly accessibilityLabel?: string;
-  readonly accessibilityHint?: string;
-}) {
-  return (
-    <MenuButton
-      accessibilityLabel={accessibilityLabel ?? label ?? ""}
-      disabled={disabled}
-      hitSlop={4}
-      pressedStyle={styles.pressed}
-      sections={sections}
-      {...(accessibilityHint ? { accessibilityHint } : {})}
-    >
-      <PillFace
+  if (sections) {
+    return (
+      <MenuButton
+        accessibilityLabel={a11y.accessibilityLabel ?? label ?? ""}
         disabled={disabled}
-        icon={icon}
-        lead={lead}
-        round={round}
-        {...(label ? { label } : {})}
-      />
-    </MenuButton>
-  );
-}
-
-/** A toolbar pill that runs an action instead of opening a menu. */
-function Pill({
-  label,
-  icon,
-  lead,
-  onPress,
-  disabled,
-  accessibilityHint,
-}: {
-  readonly label: string;
-  readonly icon: IconName;
-  readonly lead?: ReactNode;
-  readonly onPress: () => void;
-  readonly disabled?: boolean;
-  readonly accessibilityHint?: string;
-}) {
+        hitSlop={4}
+        pressedStyle={styles.pressed}
+        sections={sections}
+        {...(a11y.accessibilityHint ? { accessibilityHint: a11y.accessibilityHint } : {})}
+      >
+        {face}
+      </MenuButton>
+    );
+  }
   return (
     <PressableScale
-      accessibilityHint={accessibilityHint}
+      accessibilityHint={a11y.accessibilityHint}
       accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(disabled) }}
@@ -623,7 +572,7 @@ function Pill({
       hitSlop={{ top: 6, bottom: 6 }}
       onPress={onPress}
     >
-      <PillFace disabled={disabled} icon={icon} label={label} lead={lead} />
+      {face}
     </PressableScale>
   );
 }
@@ -677,6 +626,20 @@ function QueuedRow({
   readonly onRemove: () => void;
 }) {
   const palette = usePalette();
+  const iconButton = (icon: IconName, label: string, onPress: () => void, hint?: string) => (
+    <PressableScale
+      accessibilityHint={hint}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      pressedStyle={{ backgroundColor: palette.overlayActive }}
+      style={styles.round}
+    >
+      <Icon name={icon} color={palette.textMuted} size={13} />
+    </PressableScale>
+  );
   return (
     <View style={[styles.queuedRow, { borderTopColor: palette.borderDefault }]}>
       <View style={styles.queuedMessage}>
@@ -692,7 +655,7 @@ function QueuedRow({
           {message.text || "Photo"}
         </Text>
       </View>
-      <View style={[styles.queuedActions]}>
+      <View style={styles.queuedActions}>
         {message.mode !== "steer" ? (
           <PressableScale
             accessibilityHint="Sends it into the running turn now"
@@ -715,29 +678,8 @@ function QueuedRow({
             </Text>
           </PressableScale>
         ) : null}
-        <PressableScale
-          accessibilityHint="Puts it back in the message field to change it"
-          accessibilityLabel="Edit"
-          accessibilityRole="button"
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPress={onEdit}
-          pressedStyle={{ backgroundColor: palette.overlayActive }}
-          style={styles.round}
-        >
-          <Icon name="pencil" color={palette.textMuted} size={13} />
-        </PressableScale>
-        <PressableScale
-          accessibilityLabel="Remove from the queue"
-          accessibilityRole="button"
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPress={onRemove}
-          pressedStyle={{ backgroundColor: palette.overlayActive }}
-          style={styles.round}
-        >
-          <Icon name="xmark" color={palette.textMuted} size={13} />
-        </PressableScale>
+        {iconButton("pencil", "Edit", onEdit, "Puts it back in the message field to change it")}
+        {iconButton("xmark", "Remove from the queue", onRemove)}
       </View>
     </View>
   );
