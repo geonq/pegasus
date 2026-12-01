@@ -1,10 +1,9 @@
 import { useMemo } from "react";
-import { PegasusClient, PegasusError } from "../../api/client";
-import { usePegasus } from "../../state/PegasusProvider";
+import { usePegasusStore } from "../../state/PegasusProvider";
 import type { ImageAttachment, SessionPermission, UiAnswer } from "./wire";
 
 /**
- * Chat calls the provider does not wrap, each one a method of the PC's remote API
+ * Chat calls the store does not wrap, each one a method of the PC's remote API
  * (apps/desktop/electron/remote/remote-desktop-policy.ts validates the same arguments).
  * The new state arrives over the event stream; nothing here is applied optimistically.
  */
@@ -32,25 +31,19 @@ export interface ChatActions {
 }
 
 export function useChatActions(workspaceId: string, sessionId: string): ChatActions {
-  const { pairing } = usePegasus();
+  const store = usePegasusStore();
   return useMemo(() => {
-    const call = async (method: string, ...args: readonly unknown[]) => {
-      if (!pairing) throw new PegasusError("This phone is not paired.", "unpaired");
-      await new PegasusClient(pairing).invoke(method, ...args);
-    };
+    const call = (method: string, ...args: readonly unknown[]) =>
+      store.call(method, args).then(() => undefined);
     const target = { workspaceId, sessionId };
     return {
-      send: async (text, mode, images, sendId) => {
-        if (!pairing) throw new PegasusError("This phone is not paired.", "unpaired");
+      send: (text, mode, images, sendId) => {
         const options = {
           sessionId,
           ...(mode === "steer" ? { deliverAs: "steer" } : {}),
           ...(images.length > 0 ? { attachments: images } : {}),
         };
-        const client = new PegasusClient(pairing);
-        await (Object.keys(options).length > 0
-          ? client.invokeOnce(sendId, "sendText", text, options)
-          : client.invokeOnce(sendId, "sendText", text));
+        return store.call("sendText", [text, options], sendId).then(() => undefined);
       },
       setModel: (provider, modelId) =>
         call("setSessionModel", workspaceId, sessionId, provider, modelId),
@@ -64,7 +57,7 @@ export function useChatActions(workspaceId: string, sessionId: string): ChatActi
         call("answerGenerativeUi", workspaceId, sessionId, callId, answer),
       loadRuntime: () => call("loadWorkspaceRuntime", workspaceId),
     };
-  }, [pairing, workspaceId, sessionId]);
+  }, [store, workspaceId, sessionId]);
 }
 
 export function messageOf(reason: unknown): string {

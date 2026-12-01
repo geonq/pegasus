@@ -10,6 +10,19 @@ none), `Authorization: Bearer <token>`, no query string. Replies are
 `{"version":1,"result":...}` or `{"version":1,"error":{"code","message"}}`, Brotli with
 `Accept-Encoding: br` above 2 KB. TS types: `apps/mobile/src/api/phone.ts`.
 
+## `GET /v1/ws`: the phone's one connection
+
+Same gate as `/v1/invoke` (allowed Host, `Authorization: Bearer`, no query), then a WebSocket
+upgrade (version 13, no extensions). Host to phone: `{"type":"ready","version":1,"resumed":b}`,
+`{"type":"event","id":"<run>-<n>","event":{..}}` (the same frames, ids and resume log as
+`/v1/events`), `{"type":"reply","id":n,"result":..}` or `{"type":"reply","id":n,"error":{status,code,message}}`,
+`{"type":"pong","t":..}`. Phone to host: `{"id":n,"method":..,"args":[..],"key"?:..}` (`key` has
+`Idempotency-Key` semantics) and `{"type":"ping","t":..}`. A reconnect sends `Last-Event-ID`.
+The host closes a socket that sent nothing for 35 s; a new socket of the same client replaces the
+old one. Codec: `remote/ws.rs` (RFC 6455 by hand; tokio-tungstenite would add a dependency tree for
+the three frame types used). The phone stopped using `/v1/events` and `/v1/invoke`; the Mac client
+and the desktop still use them.
+
 ## Resuming `/v1/events` and sending once
 
 Every event frame carries `id: <host run>-<n>`. A reconnect sends the last one as `Last-Event-ID`;

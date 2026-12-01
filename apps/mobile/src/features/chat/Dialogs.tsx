@@ -121,11 +121,7 @@ function FromLine({ name }: { readonly name: string }) {
       <Icon color={palette.textSoft} name="person.2" size={11} />
       <Text
         maxFontSizeMultiplier={maxFontScale.chrome}
-        style={[
-          text.caption,
-          styles.flex,
-          { lineHeight: text.caption.lineHeight, color: palette.textMuted },
-        ]}
+        style={[text.caption, styles.flex, { color: palette.textMuted }]}
       >
         From {name}
       </Text>
@@ -157,7 +153,7 @@ function ReceiptRow({ receipt }: { readonly receipt: Receipt }) {
     >
       <Text
         maxFontSizeMultiplier={maxFontScale.chrome}
-        style={[text.footnote, { lineHeight: text.footnote.lineHeight, color: palette.text }]}
+        style={[text.footnote, { color: palette.text }]}
       >
         {receipt.title}
       </Text>
@@ -165,7 +161,7 @@ function ReceiptRow({ receipt }: { readonly receipt: Receipt }) {
         <Icon color={color} name={icon} size={12} />
         <Text
           maxFontSizeMultiplier={maxFontScale.chrome}
-          style={[text.caption, styles.flex, { lineHeight: text.caption.lineHeight, color }]}
+          style={[text.caption, styles.flex, { color }]}
         >
           {receipt.outcome}
           {receipt.from ? (

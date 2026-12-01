@@ -331,7 +331,6 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                 text.footnote,
                 styles.menuTitle,
                 {
-                  lineHeight: text.footnote.lineHeight,
                   color: palette.textMuted,
                 },
               ]}
@@ -358,7 +357,6 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                     text.caption,
                     styles.menuSection,
                     {
-                      lineHeight: text.caption.lineHeight,
                       color: palette.textSoft,
                     },
                   ]}
@@ -408,7 +406,6 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                     style={[
                       text.subheadline,
                       {
-                        lineHeight: text.subheadline.lineHeight,
                         color: ink,
                         fontWeight: item.selected ? weight.semibold : weight.normal,
                       },
@@ -422,7 +419,6 @@ function Menu({ state, onClosed }: { readonly state: MenuState; readonly onClose
                       style={[
                         text.caption,
                         {
-                          lineHeight: text.caption.lineHeight,
                           color: palette.textMuted,
                         },
                       ]}
@@ -515,11 +511,7 @@ function Sheet({ state, onClosed }: { readonly state: SheetState; readonly onClo
                 <Text
                   maxFontSizeMultiplier={maxFontScale.chrome}
                   accessibilityRole="header"
-                  style={[
-                    text.headline,
-                    styles.flex,
-                    { lineHeight: text.headline.lineHeight, color: palette.textStrong },
-                  ]}
+                  style={[text.headline, styles.flex, { color: palette.textStrong }]}
                 >
                   {state.title}
                 </Text>
@@ -586,59 +578,45 @@ function Dialog({
         <Text
           maxFontSizeMultiplier={maxFontScale.chrome}
           accessibilityRole="header"
-          style={[
-            text.headline,
-            styles.centerText,
-            { lineHeight: text.headline.lineHeight, color: palette.textStrong },
-          ]}
+          style={[text.headline, styles.centerText, { color: palette.textStrong }]}
         >
           {state.title}
         </Text>
         {state.message ? (
           <Text
             maxFontSizeMultiplier={maxFontScale.chrome}
-            style={[
-              text.subheadline,
-              styles.centerText,
-              { lineHeight: text.subheadline.lineHeight, color: palette.textMuted },
-            ]}
+            style={[text.subheadline, styles.centerText, { color: palette.textMuted }]}
           >
             {state.message}
           </Text>
         ) : null}
-        <View style={[styles.dialogActions]}>
-          <PressableScale
-            accessibilityRole="button"
-            onPress={() => pick(false)}
-            pressedStyle={{ backgroundColor: palette.overlayActive }}
-            style={[styles.dialogButton, { backgroundColor: palette.overlayHover }]}
-          >
-            <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[text.headline, { lineHeight: text.headline.lineHeight, color: palette.text }]}
+        <View style={styles.dialogActions}>
+          {(
+            [
+              [false, state.cancelLabel ?? "Cancel", palette.overlayHover, palette.text],
+              [
+                true,
+                state.confirmLabel,
+                state.destructive ? palette.danger : palette.primaryFill,
+                palette.onPrimary,
+              ],
+            ] as const
+          ).map(([ok, label, fill, ink]) => (
+            <PressableScale
+              accessibilityRole="button"
+              key={String(ok)}
+              onPress={() => pick(ok)}
+              pressedStyle={ok ? { opacity: 0.85 } : { backgroundColor: palette.overlayActive }}
+              style={[styles.dialogButton, { backgroundColor: fill }]}
             >
-              {state.cancelLabel ?? "Cancel"}
-            </Text>
-          </PressableScale>
-          <PressableScale
-            accessibilityRole="button"
-            onPress={() => pick(true)}
-            pressedStyle={{ opacity: 0.85 }}
-            style={[
-              styles.dialogButton,
-              { backgroundColor: state.destructive ? palette.danger : palette.primaryFill },
-            ]}
-          >
-            <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[
-                text.headline,
-                { lineHeight: text.headline.lineHeight, color: palette.onPrimary },
-              ]}
-            >
-              {state.confirmLabel}
-            </Text>
-          </PressableScale>
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.headline, { color: ink }]}
+              >
+                {label}
+              </Text>
+            </PressableScale>
+          ))}
         </View>
       </Animated.View>
     </View>
@@ -692,11 +670,7 @@ function Toast({ state, onClosed }: { readonly state: ToastState; readonly onClo
         <Icon color={ink} name={icon} size={15} />
         <Text
           maxFontSizeMultiplier={maxFontScale.chrome}
-          style={[
-            text.subheadline,
-            styles.flex,
-            { lineHeight: text.subheadline.lineHeight, color: palette.textStrong },
-          ]}
+          style={[text.subheadline, styles.flex, { color: palette.textStrong }]}
         >
           {state.message}
         </Text>
@@ -712,11 +686,7 @@ function Toast({ state, onClosed }: { readonly state: ToastState; readonly onClo
         >
           <Text
             maxFontSizeMultiplier={maxFontScale.chrome}
-            style={[
-              text.subheadline,
-              styles.semibold,
-              { lineHeight: text.subheadline.lineHeight, color: palette.accentText },
-            ]}
+            style={[text.subheadline, styles.semibold, { color: palette.accentText }]}
           >
             {state.action.label}
           </Text>

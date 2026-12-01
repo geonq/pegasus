@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { initialLiveState, reduceLive, type LiveState } from "./live-state.ts";
-import { SseParser } from "./sse.ts";
 import type { DesktopAppState, RemoteEvent, SessionRecord } from "./types.ts";
 
 const session = (id: string, extra: Partial<SessionRecord> = {}): SessionRecord => ({
@@ -22,22 +21,22 @@ const state = (revision: number, sessions: readonly SessionRecord[]): DesktopApp
   selectedSessionId: "",
 });
 
-/** The bytes crates/pegasus-host/src/remote.rs writes: `ready`, then `event: <type>` frames. */
-function stream(events: readonly RemoteEvent[]): string {
-  return (
-    'id: 0\nevent: ready\ndata: {"version":1}\n\n' +
-    events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("") +
-    ": keep-alive\n\n"
-  );
+/** The messages crates/pegasus-host/src/remote/ws.rs sends: `ready`, then `event` messages. */
+function stream(events: readonly RemoteEvent[]): string[] {
+  return [
+    '{"type":"ready","version":1,"resumed":false}',
+    ...events.map((event, i) => JSON.stringify({ type: "event", id: `run-${i + 1}`, event })),
+    '{"type":"pong","t":1}',
+  ];
 }
 
-/** What PegasusProvider does with a stream: `ready` opens it, each frame is an event. */
-function play(live: LiveState, wire: string): LiveState {
-  for (const message of new SseParser().push(wire)) {
-    live =
-      message.event === "ready"
-        ? reduceLive(live, { kind: "streamOpened" }).live
-        : reduceLive(live, { kind: "event", event: JSON.parse(message.data) as RemoteEvent }).live;
+/** What the store does with a link: a fresh `ready` opens a stream, each event is reduced. */
+function play(live: LiveState, wire: readonly string[]): LiveState {
+  for (const text of wire) {
+    const message = JSON.parse(text) as { type: string; event?: RemoteEvent };
+    if (message.type === "ready") live = reduceLive(live, { kind: "streamOpened" }).live;
+    else if (message.type === "event" && message.event)
+      live = reduceLive(live, { kind: "event", event: message.event }).live;
   }
   return live;
 }

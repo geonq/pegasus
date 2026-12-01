@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsePairingLink } from "./pairing.ts";
 import { parseChatLink } from "./deep-link.ts";
-import { SseParser } from "./sse.ts";
 import { buildHome, orderChats, relativeTime, waitingLabel } from "./chats.ts";
 import { planStatus } from "./usage.ts";
 
@@ -37,15 +36,6 @@ test("pairing links from Settings › Phone are read, others refused", () => {
     () => parsePairingLink("pegasus://pair?v=1&url=ftp%3A%2F%2Fx&token=" + token),
     /valid address/u,
   );
-});
-
-test("SSE frames split across chunks, comments and CRLF are parsed", () => {
-  const p = new SseParser();
-  assert.deepEqual(p.push('id: 1\nevent: ready\ndata: {"version":1}\n'), []);
-  assert.deepEqual(p.push('\n: keep-alive\n\nevent: stateChanged\r\ndata: {"a":'), [
-    { event: "ready", data: '{"version":1}', id: "1" },
-  ]);
-  assert.deepEqual(p.push("1}\r\n\r\n"), [{ event: "stateChanged", data: '{"a":1}' }]);
 });
 
 test("bug A: only a waiting dialog or an unseen failure needs you, as on the desktop", () => {

@@ -19,6 +19,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, Notify};
 
+/// `/v1/ws`: events and calls on one WebSocket (the phone).
+mod ws;
+
 const MAX_BODY_BYTES: usize = 48 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = 24 * 1024 * 1024;
 const MAX_SSE_STREAMS: usize = 32;
@@ -142,6 +145,8 @@ struct SseStream {
     in_body: Arc<std::sync::atomic::AtomicUsize>,
     /// Drops this stream's HTTP connection; a paused client never reads, so only that frees it.
     kill: Arc<Notify>,
+    /// A WebSocket session: a newer one of the same client replaces it (a phone has one link).
+    socket: bool,
 }
 
 impl SseStream {
@@ -317,7 +322,8 @@ impl Remote {
                         .timer(hyper_util::rt::TokioTimer::new())
                         .max_buf_size(64 * 1024)
                         .header_read_timeout(Duration::from_secs(10))
-                        .serve_connection(io, service);
+                        .serve_connection(io, service)
+                        .with_upgrades();
                     tokio::select! {
                         _ = conn => {}
                         _ = kill.notified() => {
@@ -490,7 +496,7 @@ impl Remote {
     }
 
     async fn route(self: &Arc<Self>, host: &Arc<Host>, server: &Arc<Server>, parts: hyper::http::request::Parts, body: Incoming, kill: Arc<Notify>) -> Routed {
-        let req = Request::from_parts(parts, ());
+        let mut req = Request::from_parts(parts, ());
         let headers = req.headers().clone();
         macro_rules! early {
             ($r:expr) => {
@@ -550,6 +556,9 @@ impl Remote {
         }
         if path.starts_with("/v1/phone/") {
             return self.handle_phone(host, &client_id, &method, &path, &headers, body, &origin).await;
+        }
+        if path == "/v1/ws" {
+            return early!(ws::accept(self, host, client_id, &mut req));
         }
         if method == Method::GET && path == "/v1/events" {
             let has_body = headers.contains_key("transfer-encoding") || header(&headers, "content-length").is_some_and(|l| l != "0");
@@ -760,20 +769,46 @@ impl Remote {
         if !header(headers, "accept").is_some_and(|a| a.split(',').any(|v| v.trim().starts_with("text/event-stream"))) {
             return error(406, "event_stream_required", "Accept: text/event-stream is required.", Some(origin));
         }
-        // Last-Event-ID `<epoch>-<id>` from this host run, with every frame after it still logged:
-        // the stream resumes from there instead of starting with the whole state and transcript.
-        let after = header(headers, "last-event-id")
+        let after = self.resume_point(header(headers, "last-event-id"));
+        let Some((stream, resumed)) = self.open_stream(host, client_id, after, kill, false) else {
+            return error(429, "too_many_event_streams", "The event-stream limit was reached.", Some(origin));
+        };
+        let brotli = accepts_brotli(headers);
+        let (tx, rx) = mpsc::channel::<(Bytes, usize)>(1);
+        // `resumed`: the frames after the client's Last-Event-ID follow, and no baseline.
+        let ready = format!("event: ready\ndata: {{\"version\":1,\"resumed\":{resumed}}}\n\n");
+        tokio::spawn(write_loop(self.clone(), stream.clone(), tx, brotli, ready));
+        self.event_response(stream, rx, brotli, origin)
+    }
+
+    /// A Last-Event-ID `<epoch>-<id>` from this host run, as the id to resume after.
+    fn resume_point(&self, last_event_id: Option<&str>) -> Option<u64> {
+        last_event_id
             .and_then(|v| v.split_once('-'))
             .filter(|(epoch, _)| *epoch == self.epoch)
-            .and_then(|(_, id)| id.parse::<u64>().ok());
+            .and_then(|(_, id)| id.parse::<u64>().ok())
+    }
+
+    /// Registers an event stream for the client (SSE or WebSocket). With every frame after `after`
+    /// still logged it resumes there (true); otherwise the current state and transcript are fetched
+    /// as its baseline. None: the stream limit is reached.
+    fn open_stream(self: &Arc<Self>, host: &Arc<Host>, client_id: &str, after: Option<u64>, kill: Arc<Notify>, socket: bool) -> Option<(Arc<SseStream>, bool)> {
         let mut logs = lock(&self.logs);
         let replay = after.and_then(|a| logs.get(client_id).and_then(|l| l.replay(a)));
         let stream = {
             let mut streams = lock(&self.streams);
+            if socket {
+                // The phone's older socket is dead or about to be (it reconnected): free its slot now
+                // instead of after the read timeout, so a flapping link never hits the limit.
+                for old in streams.iter().filter(|s| s.socket && s.client_id == client_id) {
+                    old.close();
+                    old.kill.notify_one();
+                }
+            }
             streams.retain(|s| !lock(&s.state).closed);
             let mine = streams.iter().filter(|s| s.client_id == client_id).count();
             if streams.len() >= MAX_SSE_STREAMS || mine >= MAX_SSE_PER_CLIENT {
-                return error(429, "too_many_event_streams", "The event-stream limit was reached.", Some(origin));
+                return None;
             }
             let queue: VecDeque<SseFrame> = replay.clone().unwrap_or_default().into();
             let s = Arc::new(SseStream {
@@ -790,6 +825,7 @@ impl Remote {
                 wake: Notify::new(),
                 in_body: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
                 kill,
+                socket,
             });
             streams.push(s.clone());
             s
@@ -799,15 +835,10 @@ impl Remote {
             log.seen = std::time::Instant::now();
         }
         drop(logs);
-        crate::info!("sse stream opened for {client_id} ({})", if resumed { "resumed" } else { "baseline" });
-        let brotli = accepts_brotli(headers);
-        let (tx, rx) = mpsc::channel::<(Bytes, usize)>(1);
-        // `resumed`: the frames after the client's Last-Event-ID follow, and no baseline.
-        let ready = format!("event: ready\ndata: {{\"version\":1,\"resumed\":{resumed}}}\n\n");
-        tokio::spawn(write_loop(self.clone(), stream.clone(), tx, brotli, ready));
+        crate::info!("{} stream opened for {client_id} ({})", if socket { "ws" } else { "sse" }, if resumed { "resumed" } else { "baseline" });
         if resumed {
             stream.wake.notify_one();
-            return self.event_response(stream, rx, brotli, origin);
+            return Some((stream, true));
         }
         // Bootstrap: the current state and transcript go out before anything queued meanwhile.
         let (me, host2, cid, s2) = (self.clone(), host.clone(), client_id.to_string(), stream.clone());
@@ -840,7 +871,7 @@ impl Remote {
             }
             me.bootstrap(&s2, frames);
         });
-        self.event_response(stream, rx, brotli, origin)
+        Some((stream, false))
     }
 
     fn event_response(&self, stream: Arc<SseStream>, rx: mpsc::Receiver<(Bytes, usize)>, brotli: bool, origin: &str) -> Response<Body> {
@@ -966,6 +997,25 @@ impl Encoder {
     }
 }
 
+/// The next frame to write, skipping snapshots older than one already sent; it counts as in flight.
+fn take_next(st: &mut StreamState) -> Option<SseFrame> {
+    if st.initializing {
+        return None;
+    }
+    while let Some(f) = st.queue.pop_front() {
+        st.queued_bytes -= f.text.len();
+        if f.is_state && matches!((st.last_sent_rev, f.revision), (Some(last), Some(r)) if r <= last) {
+            continue;
+        }
+        if f.is_state {
+            st.last_sent_rev = f.revision;
+        }
+        st.in_flight = f.text.len();
+        return Some(f);
+    }
+    None
+}
+
 /// Resolves once the stream is marked closed (byte cap, provider stop).
 async fn closed_signal(s: &SseStream) {
     loop {
@@ -988,28 +1038,12 @@ async fn write_loop(remote: Arc<Remote>, s: Arc<SseStream>, tx: mpsc::Sender<(By
         done.store(true, Ordering::Relaxed);
     }
     while !done.load(Ordering::Relaxed) {
-        // Next frame to write, skipping snapshots older than one already sent.
         let next = {
             let mut st = lock(&s.state);
             if st.closed {
                 break;
             }
-            let mut picked = None;
-            if !st.initializing {
-                while let Some(f) = st.queue.pop_front() {
-                    st.queued_bytes -= f.text.len();
-                    if f.is_state && matches!((st.last_sent_rev, f.revision), (Some(last), Some(r)) if r <= last) {
-                        continue;
-                    }
-                    if f.is_state {
-                        st.last_sent_rev = f.revision;
-                    }
-                    st.in_flight = f.text.len();
-                    picked = Some(f);
-                    break;
-                }
-            }
-            picked
+            take_next(&mut st)
         };
         match next {
             Some(f) => {
