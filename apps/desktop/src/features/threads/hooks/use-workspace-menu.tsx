@@ -49,6 +49,10 @@ export interface WorkspaceMenuState {
     result: Extract<WorkspaceFolderCreateResult, { device: "windows" }>,
   ) => Promise<void>;
   readonly workspaceMenuWrapRef: RefObject<HTMLSpanElement | null>;
+  /** The open menu's button, which it is placed against and returns focus to. */
+  readonly workspaceMenuButtonRef: RefObject<HTMLButtonElement | null>;
+  /** The open menu, drawn over the window outside the sidebar. */
+  readonly workspaceMenuRef: RefObject<HTMLDivElement | null>;
   readonly workspaceRenamePanelRef: RefObject<HTMLFormElement | null>;
   readonly workspaceRenameInputRef: RefObject<HTMLInputElement | null>;
   readonly workspaceDescriptionInputRef: RefObject<HTMLTextAreaElement | null>;
@@ -65,7 +69,7 @@ export interface WorkspaceMenuState {
     fromSessionId?: string,
   ) => void;
   readonly removeWorktree: (workspaceId: string, worktree: WorktreeRecord) => void;
-  readonly mapWorkspace: (workspaceId: string) => void;
+  /** Starts a chat in the project that writes the plain-English layer of its Atlas map. */
   readonly describeWorkspace: (workspaceId: string) => void;
   readonly selectWorkspace: (workspaceId: string) => void;
   readonly runWorkspaceMenuAction: (
@@ -88,6 +92,8 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
   const [focusDescription, setFocusDescription] = useState(false);
 
   const workspaceMenuWrapRef = useRef<HTMLSpanElement | null>(null);
+  const workspaceMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
   const workspaceRenamePanelRef = useRef<HTMLFormElement | null>(null);
   const workspaceRenameInputRef = useRef<HTMLInputElement | null>(null);
   const workspaceDescriptionInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -113,7 +119,9 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
       if (!(target instanceof Node)) {
         return;
       }
-      const menuContains = workspaceMenuWrapRef.current?.contains(target) ?? false;
+      const menuContains =
+        (workspaceMenuWrapRef.current?.contains(target) ?? false) ||
+        (workspaceMenuRef.current?.contains(target) ?? false);
       const renamePanelContains = workspaceRenamePanelRef.current?.contains(target) ?? false;
       if (!menuContains && !renamePanelContains) {
         setWorkspaceMenuId(null);
@@ -123,6 +131,7 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
 
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (workspaceMenuRef.current) workspaceMenuButtonRef.current?.focus();
         setWorkspaceMenuId(null);
         setWorkspaceRenameId(null);
       }
@@ -305,12 +314,6 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
     );
   };
 
-  const mapWorkspace = (workspaceId: string) => {
-    void api?.mapWorkspace(workspaceId).catch((error: unknown) => {
-      console.error("[renderer] mapWorkspace failed", error);
-    });
-  };
-
   // A normal chat in the project; the agent writes .atlas/story.json only because the user asked.
   const describeWorkspace = (workspaceId: string) => {
     if (!api) return;
@@ -344,6 +347,8 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
     handleFolderOpenResult,
     handleWindowsFolderCreated,
     workspaceMenuWrapRef,
+    workspaceMenuButtonRef,
+    workspaceMenuRef,
     workspaceRenamePanelRef,
     workspaceRenameInputRef,
     workspaceDescriptionInputRef,
@@ -356,7 +361,6 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
     removeWorkspace,
     createWorktree,
     removeWorktree,
-    mapWorkspace,
     describeWorkspace,
     selectWorkspace,
     runWorkspaceMenuAction,

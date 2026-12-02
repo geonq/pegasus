@@ -106,6 +106,13 @@ test("every floating surface is frosted glass whose blur reaches the content beh
     await expectGlass(window.locator(".floating-menu").getByRole("menu"));
     await window.keyboard.press("Escape");
 
+    // The project ⋯ menu, out of the sidebar list whose fade mask would stop its blur.
+    await window
+      .getByRole("button", { name: "Workspace actions for floating-glass-workspace", exact: true })
+      .click();
+    await expectGlass(window.getByRole("menu", { name: "floating-glass-workspace actions" }));
+    await window.keyboard.press("Escape");
+
     // Command palette.
     await window.keyboard.press(desktopShortcut("K"));
     await expectGlass(window.getByTestId("command-palette"));
