@@ -33,6 +33,8 @@ const durableStateOwners = [
       "apps/desktop/electron/scheduled-tasks/scheduled-task-store.ts",
       // Owns the Mac remote client's local display preferences file.
       "apps/desktop/electron/remote/remote-desktop-client-preferences.ts",
+      // Owns the phone notification settings file (ntfy server, topic, rules).
+      "apps/desktop/electron/remote/phone-notifier.ts",
       reviewedStore,
       checkpointStore,
     ],
