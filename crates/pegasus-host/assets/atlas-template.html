@@ -367,6 +367,23 @@ button.anode:hover { border-color: var(--line-3); }
 .dfn p { color: var(--fg-2); font-size: 13.5px; }
 .muted { color: var(--fg-3); font-size: 13px; }
 
+/* ---------- diagram zoom ---------- */
+.zoombar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0 0 8px; }
+.zoombar .btn { width: 32px; padding: 0; justify-content: center; font-size: 16px; }
+.zoombar .btn[data-z="fit"] { width: auto; padding: 0 12px; font-size: 13px; }
+.zoombar .btn:disabled { opacity: .4; pointer-events: none; }
+.zpct { min-width: 44px; text-align: center; color: var(--fg-2); font-size: 12px; }
+.zhint { margin-right: auto; color: var(--fg-3); font-size: 12px; }
+@media (pointer: fine) { .zhint { display: none; } }
+@media (pointer: coarse) { .zoombar .btn { width: 44px; height: 44px; } }
+/* Pinch on a diagram zooms the diagram, not the page. */
+.fcanvas-wrap, .amap-wrap { touch-action: pan-x pan-y; }
+.zsizer { position: relative; }
+.zsizer { min-width: 100%; }
+.zsizer > .fcanvas, .zsizer > .amap { transform-origin: 0 0; min-width: 0; }
+/* The dots stay on the sizer so they fill the frame at any zoom. */
+.amap-wrap .zsizer { background-image: radial-gradient(var(--line-2) 1px, transparent 1px); background-size: 22px 22px; } .zsizer > .amap { background: none; }
+
 /* ---------- files ---------- */
 .files-top { padding-top: 40px; display: grid; gap: 14px; }
 .crumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; color: var(--fg-3); }
@@ -574,6 +591,15 @@ html[data-nav="back"]::view-transition-new(root) { animation: vt-in-left .42s va
   .row { grid-template-columns: 10px minmax(0, 1fr) 64px; } .row .wh, .row .fl { display: none; }
   .filelist { padding-left: 0; } .filelist svg.arcs { display: none; }
   .hero { padding-top: 40px; }
+  /* Phone: all four tabs fit next to search and theme; the app's own bar already names the map. */
+  .top { padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); } .brand { display: none; }
+  .tab { padding: 6px 8px; }
+  .fdetail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  kbd { display: none; }
+  .search-btn { width: 40px; padding: 0; justify-content: center; }
+  .tab { display: inline-flex; align-items: center; } .tab, .icon-btn, .search-btn { min-height: 44px; } .icon-btn { width: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
@@ -685,6 +711,66 @@ const icon = {
   flow: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h5a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/></svg>',
   copy: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
 };
+/* ---------- diagram zoom: pinch inside a diagram, double tap or the buttons above it ---------- */
+// The canvas is scaled with a transform inside a sizer that takes the scaled size, so the wrapper
+// scrolls the zoomed diagram and the layout code keeps working in unscaled pixels.
+function zoomable(wrap, canvas) {
+  const sizer = document.createElement("div"), bar = document.createElement("div");
+  sizer.className = "zsizer"; canvas.before(sizer); sizer.append(canvas);
+  bar.className = "zoombar";
+  bar.innerHTML = `<span class="zhint">Pinch or double-tap the diagram to zoom</span>
+    <button class="btn" data-z="out" aria-label="Zoom out">−</button><span class="zpct num" aria-live="polite"></span>
+    <button class="btn" data-z="in" aria-label="Zoom in">+</button><button class="btn" data-z="fit">Fit</button>`;
+  wrap.before(bar);
+  let z = 1, pin = null;
+  const MAX = 2, lo = () => Math.min(1, Math.max(0.15, wrap.clientWidth / Math.max(1, canvas.offsetWidth)));
+  const size = () => { sizer.style.width = canvas.offsetWidth * z + "px"; sizer.style.height = canvas.offsetHeight * z + "px"; };
+  const at = (x, y) => { const r = wrap.getBoundingClientRect(); return [x - r.left, y - r.top]; };
+  const ui = () => {
+    const min = lo();
+    $(".zpct", bar).textContent = Math.round(z * 100) + "%";
+    $('[data-z="out"]', bar).disabled = z <= min + 0.001; $('[data-z="in"]', bar).disabled = z >= MAX - 0.001;
+  };
+  function set(next, cx = wrap.clientWidth / 2, cy = wrap.clientHeight / 2) {
+    const top = wrap.getBoundingClientRect().top, px = (wrap.scrollLeft + cx) / z, py = (wrap.scrollTop + cy) / z;
+    z = Math.min(MAX, Math.max(lo(), next));
+    canvas.style.transform = z === 1 ? "" : `scale(${z})`; size();
+    wrap.scrollLeft = px * z - cx; wrap.scrollTop = py * z - cy;
+    // The frames grow with the diagram instead of scrolling it vertically: keep the point under the
+    // fingers in place by scrolling the page by what the frame could not take.
+    const drift = wrap.getBoundingClientRect().top + py * z - wrap.scrollTop - (top + cy);
+    if (Math.abs(drift) > 0.5) scrollBy(0, drift);
+    ui();
+  }
+  bar.addEventListener("click", e => { const k = e.target.closest("[data-z]")?.dataset.z; if (k) set(k === "fit" ? lo() : k === "in" ? z * 1.25 : z / 1.25); });
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  wrap.addEventListener("touchstart", e => {
+    if (e.touches.length !== 2) return;
+    e.preventDefault();
+    pin = { d: dist(e.touches), z, c: at((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2) };
+  }, { passive: false });
+  wrap.addEventListener("touchmove", e => { if (!pin || e.touches.length !== 2) return; e.preventDefault(); set(pin.z * dist(e.touches) / pin.d, ...pin.c); }, { passive: false });
+  wrap.addEventListener("touchend", e => { if (e.touches.length < 2) pin = null; });
+  wrap.addEventListener("touchcancel", () => { pin = null; });
+  wrap.addEventListener("gesturestart", e => e.preventDefault());
+  // Trackpad pinch on the desktop arrives as a wheel event with ctrlKey.
+  wrap.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); set(z * Math.exp(-e.deltaY / 200), ...at(e.clientX, e.clientY)); }, { passive: false });
+  // Double tap steps 100% -> 200% -> whole diagram -> 100%. WebKit gives a touch double tap no
+  // dblclick where it might zoom the page, so taps are timed here; dblclick covers the mouse.
+  const step = (x, y) => set(z < 0.99 ? 1 : z < MAX - 0.01 ? MAX : lo(), ...at(x, y));
+  let tap = null, tapped = 0;
+  wrap.addEventListener("touchend", e => {
+    if (e.touches.length || e.changedTouches.length !== 1 || e.target.closest("button, a")) { tap = null; return; }
+    const t = e.changedTouches[0], now = e.timeStamp;
+    if (tap && now - tap.t < 320 && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) < 30) { e.preventDefault(); tap = null; tapped = now; step(t.clientX, t.clientY); }
+    else tap = { t: now, x: t.clientX, y: t.clientY };
+  });
+  wrap.addEventListener("touchmove", () => { tap = null; }, { passive: true });
+  wrap.addEventListener("dblclick", e => { if (e.timeStamp - tapped < 600 || e.target.closest("button, a")) return; step(e.clientX, e.clientY); });
+  new ResizeObserver(() => { size(); ui(); }).observe(canvas);
+  ui();
+  return { get z() { return z; } };
+}
 const kindbar = kinds => { const t = Object.values(kinds || {}).reduce((a, b) => a + b, 0) || 1;
   return `<div class="kindbar" aria-hidden="true">${Object.entries(kinds || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<i style="width:${(n / t * 100).toFixed(2)}%;background:${kc(k)}"></i>`).join("")}</div>`; };
 const statusEl = s => s ? `<span class="status ${esc(s)}">${esc(STATUS[s] || s)}</span>` : "";
@@ -950,6 +1036,7 @@ function renderArea(id) {
 
 function buildAreaMap(v, a, groups) {
   const id = a.id, map = $("#amap", v), svg = $("#asvg", v);
+  zoomable($("#amapWrap", v), map);
   const total = groups.reduce((s, g) => s + g.files.length, 0);
   const expanded = new Set(groups.slice(0, total <= 24 ? groups.length : Math.min(3, groups.length)).map(g => g.key));
   const shown = new Map(groups.map(g => [g.key, 6]));
@@ -1180,7 +1267,7 @@ function renderFlows(id) {
     </div></div>
     <div class="fdetail" id="fdetail"></div>`;
 
-  const canvas = $("#fcanvas", v), svg = $("#fsvg", v), wrap = $("#fwrap", v);
+  const canvas = $("#fcanvas", v), svg = $("#fsvg", v), wrap = $("#fwrap", v), zoom = zoomable(wrap, canvas);
   const nodes = $$(".fnode", v), laneEls = $$(".lane", v);
   const G = 150, CW = 216, GAP = 70, SH = 44, SG = 8, MAXSAT = 5;
   let pos = [], H = 0, W = 0, cur = 0;
@@ -1264,7 +1351,7 @@ function renderFlows(id) {
     laneEls.forEach((l, j) => l.classList.toggle("on", j === ln));
     $("#fprog", v).textContent = `Step ${cur + 1} of ${steps.length}: ${laneName(laneKey(steps[cur]))}`;
     sats(cur); detail(cur);
-    if (scroll && pos[cur]) wrap.scrollTo({ left: Math.max(0, pos[cur].x - wrap.clientWidth / 2 + CW / 2), behavior: RM.matches ? "auto" : "smooth" });
+    if (scroll && pos[cur]) wrap.scrollTo({ left: Math.max(0, (pos[cur].x + CW / 2) * zoom.z - wrap.clientWidth / 2), behavior: RM.matches ? "auto" : "smooth" });
   }
   function runDot(edge) {
     const path = $(`.fedge[data-e="${edge}"]`, svg), dot = $("#runner", svg); if (!path || RM.matches) return;
@@ -1389,7 +1476,8 @@ function renderFiles(arg) {
     const tm = $("#treemap", v), tip = $("#tip");
     tm.addEventListener("click", e => { const r = e.target.closest(".tm"); if (!r) return; if (r.dataset.folder != null) zoomTo(r.dataset.folder, r); else if (r.dataset.path) openFile(r.dataset.path); else if (r.dataset.bundle) openBundle(r.dataset.bundle); });
     tm.addEventListener("pointermove", e => {
-      const r = e.target.closest(".tm"); if (!r) { tip.classList.remove("on"); return; }
+      // A finger never sends pointerleave here, so a touch would leave the tip floating over the page.
+      const r = e.pointerType !== "touch" && e.target.closest(".tm"); if (!r) { tip.classList.remove("on"); return; }
       tip.innerHTML = r.dataset.tip; tip.classList.add("on");
       const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(e.clientY + 16, innerHeight - tip.offsetHeight - 8);
       tip.style.left = x + "px"; tip.style.top = y + "px";

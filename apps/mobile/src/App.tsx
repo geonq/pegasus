@@ -81,7 +81,13 @@ function Root() {
                 options={{ presentation: "modal" }}
               />
               <Stack.Screen name="Review" component={ReviewScreen} />
-              <Stack.Screen name="Atlas" component={AtlasScreen} />
+              <Stack.Screen
+                name="Atlas"
+                component={AtlasScreen}
+                // iOS 26 makes the back swipe start anywhere on the screen; on the map that swipe
+                // took the first finger of a pinch and every sideways drag. The edge swipe stays.
+                options={{ fullScreenGestureEnabled: false }}
+              />
               <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen
                 name="Usage"
