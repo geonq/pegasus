@@ -518,8 +518,14 @@ impl Remote {
         }
         // Browsers always send Origin on these requests, so a present one must be allowed. A native
         // app (the phone) sends none; it still needs its bearer token.
+        // iOS's WebSocket (SocketRocket) always sends Origin = http://<the Host it dialed>. A browser
+        // page cannot set Authorization on a WebSocket, so on /v1/ws that same-host origin is safe:
+        // the bearer token below still decides.
+        let same_host_ws = req.uri().path() == "/v1/ws"
+            && header(&headers, "origin").zip(header(&headers, "host")).is_some_and(|(o, h)| o.strip_prefix("http://") == Some(h));
         let origin = match header(&headers, "origin") {
             None => String::new(),
+            Some(_) if same_host_ws => String::new(),
             Some(o) if server.origins.contains(o) => o.to_string(),
             Some(_) => return early!(error(403, "origin_denied", "The request origin is not allowed.", None)),
         };
