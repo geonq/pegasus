@@ -101,9 +101,19 @@ test("the Atlas tab maps the project inside the side panel, sandboxed", async ()
     });
     await captureProof(window, "atlas-panel-dark.png");
 
+    // The map follows Pegasus into light mode.
+    await window.evaluate(() => globalThis.window.piApp?.setThemeMode("light"));
+    await expect(
+      window.frameLocator('[data-testid="atlas-frame"]').locator('html[data-theme="light"] #pname'),
+    ).toHaveText(basename(workspace));
+    await captureProof(window, "atlas-panel-light.png");
+    const lightFrame = await atlasFrame(window);
+
     // Rebuild shows the building state, then the map again.
     // Tag the current page: a rebuilt frame is a new document without the tag.
-    await frame.evaluate(() => document.documentElement.setAttribute("data-before-rebuild", ""));
+    await lightFrame.evaluate(() =>
+      document.documentElement.setAttribute("data-before-rebuild", ""),
+    );
     await panel.getByRole("button", { name: "Rebuild", exact: true }).click();
     const rebuilt = window.frameLocator('[data-testid="atlas-frame"]');
     await expect(rebuilt.locator("html:not([data-before-rebuild]) #pname")).toHaveText(
