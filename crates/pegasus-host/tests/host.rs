@@ -733,11 +733,16 @@ async fn ws_read(s: &mut tokio::net::TcpStream) -> Value {
 
 /// Opens /v1/ws; returns the stream after the 101 and the status line when it was refused.
 async fn ws_open(port: u16, token: Option<&str>, last_event_id: Option<&str>) -> Result<tokio::net::TcpStream, String> {
+    // iOS (SocketRocket SRHTTPConnectMessage.m) always sends Origin: http://<host:port it dialed>.
+    ws_open_from(port, token, last_event_id, &format!("http://127.0.0.1:{port}")).await
+}
+
+async fn ws_open_from(port: u16, token: Option<&str>, last_event_id: Option<&str>, origin: &str) -> Result<tokio::net::TcpStream, String> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let auth = token.map(|t| format!("Authorization: Bearer {t}\r\n")).unwrap_or_default();
     let resume = last_event_id.map(|id| format!("Last-Event-ID: {id}\r\n")).unwrap_or_default();
-    let req = format!("GET /v1/ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{auth}{resume}Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+    let req = format!("GET /v1/ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: {origin}\r\n{auth}{resume}Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
     s.write_all(req.as_bytes()).await.unwrap();
     let mut head = Vec::new();
     while !head.ends_with(b"\r\n\r\n") {
@@ -797,6 +802,8 @@ async fn websocket_carries_events_and_calls_resumes_and_keeps_the_gate() {
 
     // The gate: no token is 401, a plain GET is 400, both before anything reaches the desktop.
     assert!(ws_open(port, None, None).await.unwrap_err().contains("401"));
+    assert!(ws_open_from(port, Some(&token), None, "https://evil.example").await.unwrap_err().contains("403"));
+    assert!(ws_open_from(port, Some(&token), None, "http://127.0.0.2:1").await.unwrap_err().contains("403"));
     let (status, _) = http(port, &format!("GET /v1/ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\n"), "").await;
     assert_eq!(status, 400);
 
