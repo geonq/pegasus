@@ -42,7 +42,7 @@ async function acrylicOf(surface: Locator) {
 
 async function expectAcrylic(surface: Locator) {
   const acrylic = await acrylicOf(surface);
-  expect(acrylic.backdrop).toMatch(/blur\(32px\) saturate\(1\.8\)/);
+  expect(acrylic.backdrop).toMatch(/url\("#float-blur"\) saturate\(1\.8\)/);
   expect(acrylic.roots).toEqual([]);
 }
 
