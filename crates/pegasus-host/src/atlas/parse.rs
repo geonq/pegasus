@@ -76,7 +76,8 @@ fn clean_doc(raw: &str) -> String {
     let rest: Vec<&str> = it.collect();
     let indent = rest.iter().filter(|l| !l.trim().is_empty()).map(|l| l.len() - l.trim_start().len()).min().unwrap_or(0);
     let mut out = vec![first];
-    out.extend(rest.iter().map(|l| if l.len() >= indent { l[indent..].trim_end().to_string() } else { l.trim().to_string() }));
+    // `get`: Unicode whitespace in the indent can put `indent` mid-character.
+    out.extend(rest.iter().map(|l| l.get(indent..).map_or_else(|| l.trim(), str::trim_end).to_string()));
     out.join("\n").trim().to_string()
 }
 
@@ -101,7 +102,8 @@ fn classify_py(lines: &[&str]) -> Vec<L> {
         let mut i = 0;
         while i < b.len() {
             if let Some(d) = in_str {
-                if line[i..].starts_with(d) {
+                // Bytes, not `line[i..]`: inside a string `i` can land mid-character.
+                if b[i..].starts_with(d.as_bytes()) {
                     in_str = None;
                     i += 3;
                 } else if b[i] == b'\\' {
@@ -618,6 +620,14 @@ mod tests {
         let mods: Vec<String> = p["imports"].as_array().unwrap().iter().map(|i| format!("{}:{}", i["level"], i["module"].as_str().unwrap())).collect();
         assert_eq!(mods, ["0:os", "0:sys", "1:util", "2:"]);
         assert_eq!(p["imports"][2]["names"], json!(["a", "b"]));
+    }
+
+    #[test]
+    fn python_non_ascii_inside_a_triple_quoted_string_does_not_panic() {
+        let p = parse_python("x = \"\"\"\nhé \\ü — ok\n\"\"\"\n\ndef f():\n    return 1\n");
+        assert_eq!(p["symbols"][0]["name"], "f");
+        // A docstring indented with multi-byte whitespace (NBSP) next to an ASCII-indented line.
+        assert_eq!(clean_doc("Doc.\n é\n\u{a0}x"), "Doc.\né\nx");
     }
 
     #[test]
