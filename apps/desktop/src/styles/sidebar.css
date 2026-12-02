@@ -941,14 +941,15 @@
   z-index: 20;
 }
 
-/* Right-click menu: drawn over the whole window at the pointer (see ui/floating-menu.tsx), so
-   the scrolling chat list can no longer clip it. */
+/* Sidebar menus (a chat's right-click menu, a project's ⋯ menu) are drawn over the whole window
+   (see ui/floating-menu.tsx), so the scrolling list can neither clip them nor, with its fade mask,
+   stop their blur. */
 .floating-menu {
   position: fixed;
   z-index: 1000;
 }
 
-.floating-menu .session-row__menu--floating {
+.floating-menu > .workspace-menu {
   position: static;
 }
 

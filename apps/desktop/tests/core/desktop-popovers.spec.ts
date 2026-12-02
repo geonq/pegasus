@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   createNamedThread,
@@ -45,10 +46,101 @@ async function expectAcrylic(surface: Locator) {
   expect(acrylic.roots).toEqual([]);
 }
 
+/**
+ * Where a menu is cut off: its box outside the window, inside an ancestor that clips its overflow,
+ * or items that a click would not reach because something else is drawn on top of them.
+ */
+async function clippingOf(menu: Locator) {
+  return menu.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const problems: string[] = [];
+    if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
+      problems.push(`outside the window: ${JSON.stringify(box)}`);
+    for (let el = node.parentElement; el && el !== document.body; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (cs.overflowX === "visible" && cs.overflowY === "visible" && cs.clipPath === "none")
+        continue;
+      const clip = el.getBoundingClientRect();
+      if (
+        box.left < clip.left ||
+        box.top < clip.top ||
+        box.right > clip.right ||
+        box.bottom > clip.bottom
+      )
+        problems.push(`clipped by ${String(el.className || el.tagName)}`);
+    }
+    for (const item of Array.from(node.querySelectorAll<HTMLElement>("[role=menuitem]"))) {
+      const r = item.getBoundingClientRect();
+      for (const [x, y] of [
+        [r.left + 2, r.top + r.height / 2],
+        [r.right - 2, r.top + r.height / 2],
+      ] as const) {
+        if (!node.contains(document.elementFromPoint(x, y)))
+          problems.push(`"${item.textContent}" covered at ${Math.round(x)},${Math.round(y)}`);
+      }
+    }
+    return problems;
+  });
+}
+
 async function setTheme(window: Page, mode: "dark" | "light") {
   await window.evaluate((next) => globalThis.window.piApp?.setThemeMode(next), mode);
   await window.waitForTimeout(300);
 }
+
+test("the project menu floats over the sidebar, whole and frosted, even on the last project", async () => {
+  test.setTimeout(120_000);
+  const workspaces: string[] = [];
+  for (let i = 1; i <= 14; i += 1) workspaces.push(await makeWorkspace(`menu-project-${i}`));
+  const harness = await launchDesktop(await makeUserDataDir(), {
+    initialWorkspaces: workspaces,
+    testMode: "background",
+  });
+  try {
+    const window = await harness.firstWindow();
+    await setTheme(window, "dark");
+    for (const index of [0, workspaces.length - 1]) {
+      const name = basename(workspaces[index]!);
+      const button = window.getByRole("button", {
+        name: `Workspace actions for ${name}`,
+        exact: true,
+      });
+      await button.scrollIntoViewIfNeeded();
+      await button.click();
+      const menu = window.getByRole("menu", { name: `${name} actions`, exact: true });
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole("menuitem", { name: "Remove", exact: true })).toBeVisible();
+      await captureProof(window, `project-menu-${index === 0 ? "first" : "last"}-dark.png`);
+      expect(await clippingOf(menu)).toEqual([]);
+      await expectAcrylic(menu);
+      // Anchored to its button: right edges line up, and it opens just below or just above it.
+      const anchor = await rect(button);
+      const box = await rect(menu);
+      expect(Math.abs(box.x + box.width - (anchor.x + anchor.width))).toBeLessThanOrEqual(1);
+      const below = box.y >= anchor.y + anchor.height;
+      const above = box.y + box.height <= anchor.y;
+      expect(below || above).toBe(true);
+      // Escape closes it and gives focus back to the button.
+      await window.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(button).toBeFocused();
+    }
+
+    // The other sidebar menus: a chat's right-click menu on the last row.
+    await createNamedThread(window, "Menu check chat", {
+      workspaceName: basename(workspaces.at(-1)!),
+    });
+    const row = window.locator(".session-row", { hasText: "Menu check chat" }).first();
+    await row.click({ button: "right" });
+    const rowMenu = window.locator(".floating-menu").getByRole("menu");
+    await expect(rowMenu).toBeVisible();
+    expect(await clippingOf(rowMenu)).toEqual([]);
+    await expectAcrylic(rowMenu);
+    await window.keyboard.press("Escape");
+  } finally {
+    await harness.close();
+  }
+});
 
 test("popovers, the permission menu and the sidebar toggle tooltip sit where they belong", async () => {
   test.setTimeout(120_000);

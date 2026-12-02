@@ -999,6 +999,7 @@ function WorkspaceFolderContent(
               aria-haspopup="menu"
               className="icon-button workspace-row__menu-button"
               aria-expanded={wsMenu.workspaceMenuId === workspace.id}
+              ref={wsMenu.workspaceMenuId === workspace.id ? wsMenu.workspaceMenuButtonRef : undefined}
               type="button"
               onClick={(event) => {
                 event.preventDefault();
@@ -1009,6 +1010,7 @@ function WorkspaceFolderContent(
               <MoreIcon />
             </button>
             {wsMenu.workspaceMenuId === workspace.id ? (
+              <FloatingMenu anchor={wsMenu.workspaceMenuButtonRef} wrapRef={wsMenu.workspaceMenuRef}>
               <div aria-label={`${workspace.name} actions`} className="workspace-menu" role="menu">
                 <button
                   className="workspace-menu__item"
@@ -1024,26 +1026,7 @@ function WorkspaceFolderContent(
                 >
                   Open folder
                 </button>
-                <button
-                  className="workspace-menu__item"
-                  role="menuitem"
-                  type="button"
-                  onClick={(event) =>
-                    wsMenu.runWorkspaceMenuAction(event, () => wsMenu.mapWorkspace(workspace.id))
-                  }
-                >
-                  Map this project
-                </button>
-                <button
-                  className="workspace-menu__item"
-                  role="menuitem"
-                  type="button"
-                  onClick={(event) =>
-                    wsMenu.runWorkspaceMenuAction(event, () => wsMenu.describeWorkspace(workspace.id))
-                  }
-                >
-                  Describe map with AI
-                </button>                {linkedWorktree ? (
+                {linkedWorktree ? (
                   <button
                     className="workspace-menu__item workspace-menu__item--danger"
                     role="menuitem"
@@ -1094,6 +1077,7 @@ function WorkspaceFolderContent(
                   Remove
                 </button>
               </div>
+              </FloatingMenu>
             ) : null}
           </span>
         </span>
