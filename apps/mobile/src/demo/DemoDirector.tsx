@@ -31,6 +31,7 @@ export function DemoDirector() {
     if (screen === "Settings") navigation.navigate("Settings");
     if (screen === "NewChat") navigation.navigate("NewChat", { workspaceId: "pegasus" });
     if (screen === "Usage") navigation.navigate("Usage", target);
+    if (screen === "Atlas") navigation.navigate("Atlas", { workspaceId: "pegasus", title: "" });
     // Not cleared on re-render: it runs once, after the screen has settled.
     setTimeout(
       () => {

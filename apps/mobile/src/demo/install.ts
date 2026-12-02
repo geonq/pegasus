@@ -26,6 +26,8 @@ import {
  * `-PegasusDemoOffline <from>,<to>` drops the stand-in PC between those seconds after launch (the
  * stream breaks and every call fails), so an end-to-end run sees offline and reconnecting.
  * `-PegasusDemoStream <s>` adds a line to the running chat every <s> seconds.
+ * `-PegasusDemoAtlas <url>` answers POST /v1/phone/atlas with the page at <url>, a map the PC built
+ * from a real project (`-PegasusDemoScreen Atlas` opens it).
  */
 export const DEMO_ENABLED = process.env.EXPO_PUBLIC_PEGASUS_DEMO === "1";
 
@@ -98,7 +100,7 @@ function installDemo() {
       sessionExtensionUiBySession: dialogs,
     } as typeof base;
   };
-  const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
+  const frame = (event: unknown) => JSON.stringify(event);
   const publish = () => {
     revision += 1;
     for (const send of streams) send(frame({ type: "stateChanged", state: state() }));
@@ -483,6 +485,21 @@ function installDemo() {
     if (url.startsWith(DEMO_URL.replace(/^http/u, "ws"))) return new DemoSocket();
     return new (RealWebSocket as unknown as new (...a: unknown[]) => unknown)(url, ...rest);
   } as unknown as typeof WebSocket;
+
+  // The stand-in POST /v1/phone/atlas (crates/pegasus-host/src/remote.rs): a real built map page.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url !== `${DEMO_URL}/v1/phone/atlas`) return realFetch(input, init);
+    const page: unknown = Settings.get("PegasusDemoAtlas");
+    if (typeof page !== "string" || !page) {
+      const message = "No demo map: launch with -PegasusDemoAtlas <url>.";
+      return new Response(JSON.stringify({ error: { message } }), { status: 404 });
+    }
+    const html = await (await realFetch(page)).text();
+    const files = html.split('"described":').length - 1;
+    return new Response(JSON.stringify({ result: { html, files, reused: 0 } }), { status: 200 });
+  }) as typeof fetch;
 }
 
 if (DEMO_ENABLED) installDemo();
