@@ -557,6 +557,19 @@ export function DiffIcon() {
   );
 }
 
+export function MapIcon() {
+  return (
+    <Icon>
+      <path
+        d="M3.5 5.6 7.6 4l4.8 1.6 4.1-1.6v10.4l-4.1 1.6-4.8-1.6-4.1 1.6V5.6ZM7.6 4v10.4m4.8-8.8V16"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="1.35"
+      />
+    </Icon>
+  );
+}
+
 export function FileDiffIcon() {
   return (
     <Icon>

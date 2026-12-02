@@ -866,6 +866,8 @@ function createWindow({ deferContent = false }: { deferContent?: boolean } = {})
   });
   window.webContents.on("will-frame-navigate", (event) => {
     if (event.isMainFrame) return;
+    // The Atlas panel's map: inline HTML in a scripts-only sandbox (features/workbench/atlas-panel.tsx).
+    if (event.url === "about:srcdoc") return;
     try {
       const url = new URL(event.url);
       if (

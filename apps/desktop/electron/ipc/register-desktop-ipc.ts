@@ -5,6 +5,7 @@ import type {
   PhoneNotificationTestResult,
 } from "../../contracts/phone-notifications";
 import { ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { buildAtlas } from "../platform/files/atlas";
 import type { SessionRef } from "@pi-gui/session-driver";
@@ -408,10 +409,8 @@ export function registerDesktopIpc({
     if (!workspacePath) {
       throw new Error(`Unknown workspace: ${workspaceId}`);
     }
-    const index = await buildAtlas(workspacePath);
-    // No in-app browser exists; the map is one offline file, so the default browser shows it.
-    const failure = await shell.openPath(index);
-    if (failure) throw new Error(failure);
+    // The renderer shows the map in a sandboxed frame in the side panel, never a browser.
+    return readFile(await buildAtlas(workspacePath), "utf8");
   });
   ipcMain.handle(desktopIpc.createWorktree, (event, rawInput: unknown) =>
     run(event, () => owners.workspace.createWorktree(expectCreateWorktreeInput(rawInput))),
