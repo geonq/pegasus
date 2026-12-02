@@ -48,7 +48,6 @@ export function subscribeUrl(settings: PhoneNotificationSettings): string {
 
 /** HTTP headers carry latin-1 only, so ntfy gets RFC 2047 words for anything else. */
 function headerText(value: string): string {
-  // eslint-disable-next-line no-control-regex -- the check is for exactly this range
   return /^[\x20-\x7e]*$/u.test(value)
     ? value
     : `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
