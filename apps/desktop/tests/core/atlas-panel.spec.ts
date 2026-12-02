@@ -75,8 +75,9 @@ test("the Atlas tab maps the project inside the side panel, sandboxed", async ()
     const boundary = await frame.evaluate(async () => {
       let parentAccess = "open";
       try {
-        void (window.parent as unknown as { piApp?: unknown }).piApp;
-        void window.parent.document;
+        const parent = window.parent as unknown as { piApp?: unknown; document?: unknown };
+        void parent.piApp;
+        void parent.document;
       } catch {
         parentAccess = "blocked";
       }
@@ -87,7 +88,7 @@ test("the Atlas tab maps the project inside the side panel, sandboxed", async ()
         network = "blocked";
       }
       return {
-        origin: window.origin,
+        origin: (window as unknown as { origin: string }).origin,
         piApp: typeof (window as unknown as { piApp?: unknown }).piApp,
         parentAccess,
         network,
