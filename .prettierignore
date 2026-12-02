@@ -65,3 +65,6 @@ target/
 
 # Generated from crates/pegasus-core/src/protocol.rs; checked byte-for-byte by pnpm check:protocol.
 /packages/host-protocol/src/generated.ts
+
+# Atlas map template: copied as is from the Atlas skill, built into the host binary.
+/crates/pegasus-host/assets/atlas-template.html

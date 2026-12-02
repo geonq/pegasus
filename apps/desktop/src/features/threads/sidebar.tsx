@@ -999,7 +999,9 @@ function WorkspaceFolderContent(
               aria-haspopup="menu"
               className="icon-button workspace-row__menu-button"
               aria-expanded={wsMenu.workspaceMenuId === workspace.id}
-              ref={wsMenu.workspaceMenuId === workspace.id ? wsMenu.workspaceMenuButtonRef : undefined}
+              ref={
+                wsMenu.workspaceMenuId === workspace.id ? wsMenu.workspaceMenuButtonRef : undefined
+              }
               type="button"
               onClick={(event) => {
                 event.preventDefault();
@@ -1010,73 +1012,80 @@ function WorkspaceFolderContent(
               <MoreIcon />
             </button>
             {wsMenu.workspaceMenuId === workspace.id ? (
-              <FloatingMenu anchor={wsMenu.workspaceMenuButtonRef} wrapRef={wsMenu.workspaceMenuRef}>
-              <div aria-label={`${workspace.name} actions`} className="workspace-menu" role="menu">
-                <button
-                  className="workspace-menu__item"
-                  role="menuitem"
-                  type="button"
-                  onClick={(event) =>
-                    wsMenu.runWorkspaceMenuAction(event, () => {
-                      void api.openWorkspaceInFinder(workspace.id).catch((error: unknown) => {
-                        console.error("[renderer] openWorkspaceInFinder failed", error);
-                      });
-                    })
-                  }
+              <FloatingMenu
+                anchor={wsMenu.workspaceMenuButtonRef}
+                wrapRef={wsMenu.workspaceMenuRef}
+              >
+                <div
+                  aria-label={`${workspace.name} actions`}
+                  className="workspace-menu"
+                  role="menu"
                 >
-                  Open folder
-                </button>
-                {linkedWorktree ? (
-                  <button
-                    className="workspace-menu__item workspace-menu__item--danger"
-                    role="menuitem"
-                    type="button"
-                    onClick={(event) =>
-                      wsMenu.runWorkspaceMenuAction(event, () =>
-                        wsMenu.removeWorktree(
-                          linkedWorktree.rootWorkspaceId || workspace.id,
-                          linkedWorktree,
-                        ),
-                      )
-                    }
-                  >
-                    Remove worktree
-                  </button>
-                ) : (
                   <button
                     className="workspace-menu__item"
                     role="menuitem"
                     type="button"
                     onClick={(event) =>
-                      wsMenu.runWorkspaceMenuAction(event, () =>
-                        wsMenu.createWorktree(workspace.id),
-                      )
+                      wsMenu.runWorkspaceMenuAction(event, () => {
+                        void api.openWorkspaceInFinder(workspace.id).catch((error: unknown) => {
+                          console.error("[renderer] openWorkspaceInFinder failed", error);
+                        });
+                      })
                     }
                   >
-                    Create permanent worktree
+                    Open folder
                   </button>
-                )}
-                <button
-                  className="workspace-menu__item"
-                  role="menuitem"
-                  type="button"
-                  onClick={(event) =>
-                    wsMenu.runWorkspaceMenuAction(event, () => wsMenu.startRename(workspace))
-                  }
-                >
-                  Edit name and description
-                </button>
-                <button
-                  className="workspace-menu__item workspace-menu__item--danger"
-                  role="menuitem"
-                  type="button"
-                  onClick={(event) =>
-                    wsMenu.runWorkspaceMenuAction(event, () => wsMenu.removeWorkspace(workspace))
-                  }
-                >
-                  Remove
-                </button>
-              </div>
+                  {linkedWorktree ? (
+                    <button
+                      className="workspace-menu__item workspace-menu__item--danger"
+                      role="menuitem"
+                      type="button"
+                      onClick={(event) =>
+                        wsMenu.runWorkspaceMenuAction(event, () =>
+                          wsMenu.removeWorktree(
+                            linkedWorktree.rootWorkspaceId || workspace.id,
+                            linkedWorktree,
+                          ),
+                        )
+                      }
+                    >
+                      Remove worktree
+                    </button>
+                  ) : (
+                    <button
+                      className="workspace-menu__item"
+                      role="menuitem"
+                      type="button"
+                      onClick={(event) =>
+                        wsMenu.runWorkspaceMenuAction(event, () =>
+                          wsMenu.createWorktree(workspace.id),
+                        )
+                      }
+                    >
+                      Create permanent worktree
+                    </button>
+                  )}
+                  <button
+                    className="workspace-menu__item"
+                    role="menuitem"
+                    type="button"
+                    onClick={(event) =>
+                      wsMenu.runWorkspaceMenuAction(event, () => wsMenu.startRename(workspace))
+                    }
+                  >
+                    Edit name and description
+                  </button>
+                  <button
+                    className="workspace-menu__item workspace-menu__item--danger"
+                    role="menuitem"
+                    type="button"
+                    onClick={(event) =>
+                      wsMenu.runWorkspaceMenuAction(event, () => wsMenu.removeWorkspace(workspace))
+                    }
+                  >
+                    Remove
+                  </button>
+                </div>
               </FloatingMenu>
             ) : null}
           </span>

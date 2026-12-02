@@ -52,7 +52,10 @@ export type ReviewApi = ReturnType<typeof reviewApi>;
 
 export function useReviewApi(): ReviewApi | null {
   const store = usePegasusStore();
-  return useMemo(() => reviewApi({ invoke: (method, ...args) => store.call(method, args) }), [store]);
+  return useMemo(
+    () => reviewApi({ invoke: (method, ...args) => store.call(method, args) }),
+    [store],
+  );
 }
 
 export function errorMessage(error: unknown): string {

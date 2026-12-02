@@ -26,7 +26,8 @@ export function AtlasScreen({ route }: NativeStackScreenProps<RootStackParamList
     fetchAtlas(pairing, route.params.workspaceId, abort.signal)
       .then(setMap)
       .catch((reason: unknown) => {
-        if (!abort.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
+        if (!abort.signal.aborted)
+          setError(reason instanceof Error ? reason.message : String(reason));
       });
     return () => abort.abort();
   }, [pairing, route.params.workspaceId]);
@@ -37,16 +38,28 @@ export function AtlasScreen({ route }: NativeStackScreenProps<RootStackParamList
         back
         subtitle={map ? `${map.files} files` : "Built on your PC"}
         title="Map"
-        trailing={<BarButton accessibilityLabel="Close" icon="xmark" onPress={() => navigation.goBack()} tone="filled" />}
+        trailing={
+          <BarButton
+            accessibilityLabel="Close"
+            icon="xmark"
+            onPress={() => navigation.goBack()}
+            tone="filled"
+          />
+        }
       />
       {error ? (
-        <Text accessibilityRole="alert" style={[text.subheadline, styles.note, { color: palette.dangerText }]}>
+        <Text
+          accessibilityRole="alert"
+          style={[text.subheadline, styles.note, { color: palette.dangerText }]}
+        >
           {error}
         </Text>
       ) : map ? (
         <WebView
           // The page is self-contained; nothing it links to may replace it.
-          onShouldStartLoadWithRequest={(request) => request.url === "about:blank" || request.url.startsWith("data:")}
+          onShouldStartLoadWithRequest={(request) =>
+            request.url === "about:blank" || request.url.startsWith("data:")
+          }
           originWhitelist={["about:*"]}
           source={{ html: map.html }}
           style={{ backgroundColor: palette.background }}
@@ -54,7 +67,9 @@ export function AtlasScreen({ route }: NativeStackScreenProps<RootStackParamList
       ) : (
         <View style={styles.note}>
           <Skeleton height={16} />
-          <Text style={[text.footnote, { color: palette.textMuted }]}>Scanning the project on your PC…</Text>
+          <Text style={[text.footnote, { color: palette.textMuted }]}>
+            Scanning the project on your PC…
+          </Text>
         </View>
       )}
     </View>
