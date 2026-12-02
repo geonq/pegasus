@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { BUILTIN_TOOL_KINDS, type BuiltinToolKind } from "../../../contracts/workbench";
-import { DiffIcon, FileIcon, SparkIcon, TerminalIcon } from "../../ui/icons";
+import { DiffIcon, FileIcon, MapIcon, SparkIcon, TerminalIcon } from "../../ui/icons";
 
 interface BuiltinToolDefinition {
   readonly label: string;
@@ -35,6 +35,11 @@ export const BUILTIN_TOOLS = {
     description: "Run commands in this task's checkout",
     Icon: TerminalIcon,
     shortcutKey: "J",
+  },
+  atlas: {
+    label: "Atlas",
+    description: "See a map of this project's parts and how they connect",
+    Icon: MapIcon,
   },
 } as const satisfies Record<BuiltinToolKind, BuiltinToolDefinition>;
 

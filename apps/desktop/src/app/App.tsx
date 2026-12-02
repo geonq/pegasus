@@ -47,6 +47,7 @@ import {
   sessionPermissionSetter,
 } from "../features/conversation/permission-selector";
 
+import { AtlasPanel } from "../features/workbench/atlas-panel";
 import { DiffPanel } from "../features/workbench/diff-panel";
 
 import type { DiffPanelFileRequest } from "../features/workbench/diff-panel-types";
@@ -2122,6 +2123,17 @@ export default function App() {
                       This file checkout is unavailable.
                     </p>
                   ),
+
+                atlas: () => (
+                  <AtlasPanel
+                    key={selectedWorkspace.id}
+                    api={api}
+                    workspaceId={selectedWorkspace.id}
+                    workspaceName={selectedWorkspace.name}
+                    mode={activeTheme.variant}
+                    onDescribe={() => wsMenu.describeWorkspace(selectedWorkspace.id)}
+                  />
+                ),
 
                 terminal: () => (
                   <TerminalPanel

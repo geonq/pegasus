@@ -807,8 +807,8 @@ export interface PiDesktopApi {
   reorderWorkspaces(workspaceOrder: readonly string[]): Promise<DesktopAppState>;
   reorderPinnedSessions(pinnedSessionOrder: readonly string[]): Promise<DesktopAppState>;
   openWorkspaceInFinder(workspaceId: string): Promise<void>;
-  /** Builds the project map (.atlas/index.html) in the host and opens it in the default browser. */
-  mapWorkspace(workspaceId: string): Promise<void>;
+  /** Builds the project map (.atlas/index.html) in the host and returns that page's HTML. */
+  mapWorkspace(workspaceId: string): Promise<string>;
   createWorktree(input: CreateWorktreeInput): Promise<DesktopAppState>;
   removeWorktree(input: RemoveWorktreeInput): Promise<DesktopAppState>;
   openSkillInFinder(workspaceId: string, filePath: string): Promise<void>;

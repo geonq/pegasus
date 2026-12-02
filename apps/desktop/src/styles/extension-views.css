@@ -19,6 +19,19 @@
   font-weight: var(--font-medium);
 }
 
+.atlas-panel__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-panel__actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
 .extension-view-panel__header .button {
   flex-shrink: 0;
   white-space: nowrap;
