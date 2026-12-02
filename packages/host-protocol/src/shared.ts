@@ -162,6 +162,7 @@ let client: { readonly agentDir: string; readonly host: HostClient } | undefined
 let lastFailureAt = 0;
 let loggedMissing = false;
 const eventListeners = new Set<(event: HostEvent) => void>();
+const reconnectListeners = new Set<(host: HostClient) => void>();
 
 /**
  * The profile's host, attached on demand. `retryNow` skips the cooldown after a failed attach
@@ -188,7 +189,11 @@ export async function sharedHost(retryNow = false): Promise<HostClient | undefin
       }
       const host = await HostClient.attach(attachOptions(binary, agentDir));
       client = { agentDir, host };
-      for (const listener of eventListeners) host.onEvent(listener);
+      // Through the set, so a listener removed later stops on this connection too.
+      host.onEvent((event) => {
+        for (const listener of eventListeners) listener(event);
+      });
+      for (const listener of reconnectListeners) listener(host);
       return host;
     })
     .catch((error: unknown) => {
@@ -210,11 +215,16 @@ export function noteHostFailure(): void {
 /** Receive host events on this and every later connection (reconnects included). */
 export function onSharedHostEvent(listener: (event: HostEvent) => void): () => void {
   eventListeners.add(listener);
-  const off = client && !client.host.closed ? client.host.onEvent(listener) : undefined;
-  return () => {
-    eventListeners.delete(listener);
-    off?.();
-  };
+  return () => eventListeners.delete(listener);
+}
+
+/**
+ * Called with every connection made after registering: a host that crashed or was replaced comes
+ * back without the state earlier calls set up (the phone server), so its owner sets it up again.
+ */
+export function onSharedHostReconnect(listener: (host: HostClient) => void): () => void {
+  reconnectListeners.add(listener);
+  return () => reconnectListeners.delete(listener);
 }
 
 /** Drop this process's connection; the host keeps running for other clients until idle. */

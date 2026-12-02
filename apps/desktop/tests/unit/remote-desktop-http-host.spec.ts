@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import http from "node:http";
 import { createServer } from "node:net";
 import { expect, test } from "@playwright/test";
+import { sharedHost, stopSharedHost } from "@pi-gui/host-protocol/shared";
 import type { RemoteDesktopBroker } from "../../electron/remote/remote-desktop-broker";
 import { startRemoteDesktopHttpHost } from "../../electron/remote/remote-desktop-http-host";
 import { RemoteDesktopHttpClient } from "../../electron/remote/remote-desktop-http-client";
@@ -273,6 +274,53 @@ test("the client hears each time its event stream reconnects to a restarted host
     await waitUntil(() => ready === 2, 10_000);
   } finally {
     client.close();
+    await host.close();
+  }
+});
+
+test("the phone server comes back when the shared connection reconnects to a new host process", async () => {
+  const port = await freeLoopbackPort();
+  const token = randomBytes(32).toString("base64url");
+  const fake = createTestBroker(makeState(1));
+  const host = await startRemoteDesktopHttpHost({
+    port,
+    allowedOrigins: ["file://"],
+    clients: [{ id: "mac-client", token, workspaceIds: ["workspace"] }],
+    brokers: new Map([["mac-client", fake.broker]]),
+  });
+  const getState = () =>
+    sendRequest(port, {
+      pathname: "/v1/invoke",
+      token,
+      body: Buffer.from('{"method":"getState","args":[]}'),
+    }).then(
+      (reply) => reply.status,
+      () => 0,
+    );
+  try {
+    expect(await getState()).toBe(200);
+    // The host process exits (as after a crash) and the next caller starts a new one.
+    await stopSharedHost();
+    // Attach only once the old process is gone, or the attach may reach the exiting host.
+    let gone = false;
+    const goneBy = Date.now() + 10_000;
+    while (!gone && Date.now() < goneBy) {
+      gone = (await getState()) === 0;
+      if (!gone) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(gone).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await sharedHost(true)).toBeDefined();
+    let status = 0;
+    const deadline = Date.now() + 10_000;
+    while (status !== 200 && Date.now() < deadline) {
+      status = await getState();
+      if (status !== 200) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    // remote.serve was sent to the new host, and its invokes reach the broker on the new connection.
+    expect(status).toBe(200);
+    expect(fake.calls).toEqual(["getState", "getState"]);
+  } finally {
     await host.close();
   }
 });
