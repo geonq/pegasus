@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { HostClient, HostEvent, RemoteError } from "@pi-gui/host-protocol";
-import { onSharedHostEvent, sharedHost } from "@pi-gui/host-protocol/shared";
+import { onSharedHostEvent, onSharedHostReconnect, sharedHost } from "@pi-gui/host-protocol/shared";
 import type { RemoteDesktopBroker } from "./remote-desktop-broker";
 import { isRemoteDesktopMethod, type RemoteDesktopEvent } from "./remote-desktop-protocol";
 import { RemoteWorkspaceFolderError } from "./remote-workspace-folders";
@@ -143,8 +143,9 @@ export async function startRemoteDesktopHttpHost(
   }
   validateOrigins(config.allowedOrigins);
   const clients = validateClients(config.clients, config.brokers);
-  const host = await sharedHost(true);
-  if (!host) throw new Error("The Pegasus host is not running, so the remote desktop API is off.");
+  const first = await sharedHost(true);
+  if (!first) throw new Error("The Pegasus host is not running, so the remote desktop API is off.");
+  let host: HostClient = first;
 
   // A device's events are produced only while it listens. Its event stream opens with a getState
   // request, which starts the relay; the host answers a publish nobody received with
@@ -216,21 +217,29 @@ export async function startRemoteDesktopHttpHost(
       "[remote] phone access is on but this PC has no Tailscale address; phones cannot connect",
     );
   }
+  const serveParams = {
+    port: config.port,
+    allowedOrigins: [...config.allowedOrigins],
+    ...(tailscale ? { extraBinds: [tailscale] } : {}),
+    clients: config.clients.map((client) => ({
+      id: client.id,
+      tokenSha256: tokenDigest(client.token),
+    })),
+  };
   try {
-    await host.call("remote.serve", {
-      port: config.port,
-      allowedOrigins: [...config.allowedOrigins],
-      ...(tailscale ? { extraBinds: [tailscale] } : {}),
-      clients: config.clients.map((client) => ({
-        id: client.id,
-        tokenSha256: tokenDigest(client.token),
-      })),
-    });
+    await host.call("remote.serve", serveParams);
   } catch (error) {
     offInvoke();
     stopRelays();
     throw error;
   }
+  // A respawned host starts without the phone server: serve it again on the new connection.
+  const offReconnect = onSharedHostReconnect((next) => {
+    host = next;
+    next.call("remote.serve", serveParams).catch((error: unknown) => {
+      console.warn("[remote] could not serve again on the restarted host:", error);
+    });
+  });
 
   let closePromise: Promise<void> | undefined;
   return {
@@ -238,6 +247,7 @@ export async function startRemoteDesktopHttpHost(
     close: () => {
       closePromise ??= (async () => {
         offInvoke();
+        offReconnect();
         stopRelays();
         await host.call("remote.stop", {}).catch(() => undefined);
       })();
