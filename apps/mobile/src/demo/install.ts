@@ -460,7 +460,13 @@ function installDemo() {
     }
     send(text: string) {
       if (offline() || !this.listener) return;
-      const call = JSON.parse(text) as { type?: string; id?: number; method?: string; args?: unknown[]; t?: number };
+      const call = JSON.parse(text) as {
+        type?: string;
+        id?: number;
+        method?: string;
+        args?: unknown[];
+        t?: number;
+      };
       if (call.type === "ping") {
         this.receive({ type: "pong", t: call.t });
         return;

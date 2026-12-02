@@ -201,7 +201,9 @@ export function createStore(deps: StoreDeps) {
               .finally(() => probe.stop());
           } else if (s.state === "retrying" || s.state === "revoked") {
             probe.stop();
-            reject(new PegasusError(s.reason, s.state === "revoked" ? "unauthorized" : "unreachable"));
+            reject(
+              new PegasusError(s.reason, s.state === "revoked" ? "unauthorized" : "unreachable"),
+            );
           }
         },
         ...(deps.open ? { open: deps.open } : {}),
@@ -271,16 +273,24 @@ export function createStore(deps: StoreDeps) {
     /** Any other remote method; writes are sent once (see Link.call). */
     call: <T>(method: string, args: readonly unknown[] = [], key?: string) =>
       link().call<T>(method, args, key),
-    stop: (target: ChatTarget) => link().call("cancelCurrentRun", [target]).then(() => undefined),
+    stop: (target: ChatTarget) =>
+      link()
+        .call("cancelCurrentRun", [target])
+        .then(() => undefined),
     answer: (target: ChatTarget, response: PendingDialogAnswer) =>
       link()
         .call("respondToHostUiRequest", [target.workspaceId, target.sessionId, response])
         .then(() => undefined),
     removeQueued: (id: string) =>
-      link().call("removeQueuedComposerMessage", [id]).then(() => undefined),
+      link()
+        .call("removeQueuedComposerMessage", [id])
+        .then(() => undefined),
     steerQueued: (id: string) =>
-      link().call("steerQueuedComposerMessage", [id]).then(() => undefined),
-    setPinned: (t: ChatTarget, pinned: boolean) => act("setSessionPinned", t, pinned).then(() => undefined),
+      link()
+        .call("steerQueuedComposerMessage", [id])
+        .then(() => undefined),
+    setPinned: (t: ChatTarget, pinned: boolean) =>
+      act("setSessionPinned", t, pinned).then(() => undefined),
     archive: (t: ChatTarget) => act("archiveSession", t).then(() => undefined),
     unarchive: (t: ChatTarget) => act("unarchiveSession", t).then(() => undefined),
     markRead: (t: ChatTarget) => act("markSessionRead", t).then(() => undefined),

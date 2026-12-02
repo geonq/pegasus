@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { AppState, Linking, Platform, Settings } from "react-native";
 import { parsePairingLink } from "../api/pairing";
 import { transcriptFor } from "../api/transcript-cache";

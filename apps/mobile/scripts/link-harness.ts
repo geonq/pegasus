@@ -17,20 +17,29 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Socket } from "../src/api/link.ts";
-import { initialLiveState, reduceLive, type LiveInput, type LiveState } from "../src/api/live-state.ts";
+import {
+  initialLiveState,
+  reduceLive,
+  type LiveInput,
+  type LiveState,
+} from "../src/api/live-state.ts";
 import { createStore } from "../src/state/store.ts";
 
 const which = process.argv[2] ?? "both";
 const QUICK = process.argv.includes("--quick");
 /** `--offline=30,120`: which outages to run (default 5,30,120; --quick: 5). */
-const OFFLINE = (process.argv.find((a) => a.startsWith("--offline="))?.slice(10) ?? (QUICK ? "5" : "5,30,120"))
+const OFFLINE = (
+  process.argv.find((a) => a.startsWith("--offline="))?.slice(10) ?? (QUICK ? "5" : "5,30,120")
+)
   .split(",")
   .filter(Boolean)
   .map(Number);
 const BASE = process.env.HARNESS_BASE ?? "ed6f5957";
 const HOST_BIN =
   process.env.PEGASUS_HOST_BIN ??
-  path.resolve("../../crates/target/debug/pegasus-host" + (process.platform === "win32" ? ".exe" : ""));
+  path.resolve(
+    "../../crates/target/debug/pegasus-host" + (process.platform === "win32" ? ".exe" : ""),
+  );
 const TICK_MS = 50;
 const TOKEN = "harness0123456789abcdefghijklmnopqrstuv";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -137,7 +146,13 @@ class Desktop {
   }
 
   private reply() {
-    return { kind: "message", id: "reply", role: "assistant", text: this.text, createdAt: "2026-12-01T10:00:00.000Z" };
+    return {
+      kind: "message",
+      id: "reply",
+      role: "assistant",
+      text: this.text,
+      createdAt: "2026-12-01T10:00:00.000Z",
+    };
   }
 
   private state() {
@@ -151,7 +166,16 @@ class Desktop {
           name: "w",
           path: "w",
           kind: "primary",
-          sessions: [{ id: "s", title: "s", updatedAt: "2026-12-01T10:00:00.000Z", preview: "", status: "running", hasUnseenUpdate: false }],
+          sessions: [
+            {
+              id: "s",
+              title: "s",
+              updatedAt: "2026-12-01T10:00:00.000Z",
+              preview: "",
+              status: "running",
+              hasUnseenUpdate: false,
+            },
+          ],
         },
       ],
     };
@@ -194,7 +218,15 @@ class Desktop {
     }
   }
 
-  private async invoke({ requestId, method, args }: { requestId: number; method: string; args: unknown[] }) {
+  private async invoke({
+    requestId,
+    method,
+    args,
+  }: {
+    requestId: number;
+    method: string;
+    args: unknown[];
+  }) {
     let value: unknown = null;
     if (method === "getState") value = this.state();
     else if (method === "getSelectedTranscript" || method === "getTranscript")
@@ -302,10 +334,23 @@ function startHost(root: string): { proc: ChildProcess; pipe: string } {
     process.platform === "win32"
       ? `\\\\.\\pipe\\pegasus-harness-${process.pid}-${hostRuns}`
       : path.join(tmpdir(), `ph-harness-${process.pid}-${hostRuns}.sock`);
-  const proc = spawn(HOST_BIN, ["--endpoint", pipe, "--sessions-root", root, "--idle-exit-secs", "600", "--log-dir", path.join(root, "logs")], {
-    stdio: "ignore",
-    windowsHide: true,
-  });
+  const proc = spawn(
+    HOST_BIN,
+    [
+      "--endpoint",
+      pipe,
+      "--sessions-root",
+      root,
+      "--idle-exit-secs",
+      "600",
+      "--log-dir",
+      path.join(root, "logs"),
+    ],
+    {
+      stdio: "ignore",
+      windowsHide: true,
+    },
+  );
   children.add(proc);
   return { proc, pipe };
 }
@@ -327,7 +372,9 @@ interface Client {
 async function oldClient(url: string): Promise<Client> {
   const dir = mkdtempSync(path.join(tmpdir(), "old-client-"));
   for (const f of ["client.ts", "sse.ts"]) {
-    const src = execFileSync("git", ["show", `${BASE}:apps/mobile/src/api/${f}`], { encoding: "utf8" });
+    const src = execFileSync("git", ["show", `${BASE}:apps/mobile/src/api/${f}`], {
+      encoding: "utf8",
+    });
     writeFileSync(path.join(dir, f), src.replace('from "./sse"', 'from "./sse.ts"'));
   }
   const timing = { cpuMs: 0 };
@@ -350,19 +397,22 @@ async function oldClient(url: string): Promise<Client> {
     }
     send() {
       const u = new URL(this.url);
-      this.req = http.request({ host: u.hostname, port: u.port, path: u.pathname, headers: this.headers }, (res) => {
-        this.status = res.statusCode ?? 0;
-        res.setEncoding("utf8");
-        res.on("data", (d: string) => {
-          // RN appends every chunk to responseText, which the client then slices.
-          this.responseText += d;
-          const t0 = now();
-          this.onprogress?.();
-          timing.cpuMs += now() - t0;
-        });
-        res.on("end", () => !this.aborted && this.onload?.());
-        res.on("error", () => !this.aborted && this.onerror?.());
-      });
+      this.req = http.request(
+        { host: u.hostname, port: u.port, path: u.pathname, headers: this.headers },
+        (res) => {
+          this.status = res.statusCode ?? 0;
+          res.setEncoding("utf8");
+          res.on("data", (d: string) => {
+            // RN appends every chunk to responseText, which the client then slices.
+            this.responseText += d;
+            const t0 = now();
+            this.onprogress?.();
+            timing.cpuMs += now() - t0;
+          });
+          res.on("end", () => !this.aborted && this.onload?.());
+          res.on("error", () => !this.aborted && this.onerror?.());
+        },
+      );
       this.req.on("error", () => !this.aborted && this.onerror?.());
       this.req.end();
     }
@@ -377,7 +427,10 @@ async function oldClient(url: string): Promise<Client> {
     PegasusClient: new (p: object) => {
       invoke<T>(m: string, ...a: unknown[]): Promise<T>;
       invokeOnce<T>(k: string, m: string, ...a: unknown[]): Promise<T>;
-      follow(e: (ev: never) => void, s: (st: { state: string; resumed?: boolean }) => void): { stop(): void };
+      follow(
+        e: (ev: never) => void,
+        s: (st: { state: string; resumed?: boolean }) => void,
+      ): { stop(): void };
     };
   };
   const client = new PegasusClient({ url, token: TOKEN, hostName: "PC" });
@@ -400,7 +453,10 @@ async function oldClient(url: string): Promise<Client> {
       self.onText?.(self.text().length);
     }
     if (r.pullTranscript)
-      client.invoke("getSelectedTranscript").then((t) => feed({ kind: "pulledTranscript", transcript: t as never })).catch(() => undefined);
+      client
+        .invoke("getSelectedTranscript")
+        .then((t) => feed({ kind: "pulledTranscript", transcript: t as never }))
+        .catch(() => undefined);
   };
   const stream = client.follow(
     (event) => feed({ kind: "event", event }),
@@ -439,7 +495,9 @@ async function newClient(url: string): Promise<Client> {
     savePairing: async () => undefined,
     forgetPairing: async () => undefined,
     open: (u, headers) => {
-      const ws = new (WebSocket as unknown as new (u: string, o: object) => WebSocket)(u, { headers });
+      const ws = new (WebSocket as unknown as new (u: string, o: object) => WebSocket)(u, {
+        headers,
+      });
       const socket: Socket = {
         onopen: null,
         onmessage: null,
@@ -459,9 +517,11 @@ async function newClient(url: string): Promise<Client> {
       };
       return socket;
     },
-    probe: async (u, token) => (await fetch(u, { headers: { Authorization: `Bearer ${token}` } })).status,
+    probe: async (u, token) =>
+      (await fetch(u, { headers: { Authorization: `Bearer ${token}` } })).status,
   });
-  const text = () => (store.get().transcript?.transcript[0] as { text?: string } | undefined)?.text ?? "";
+  const text = () =>
+    (store.get().transcript?.transcript[0] as { text?: string } | undefined)?.text ?? "";
   let selected = CONSUMERS.map((sels) => sels.map((s) => s(store.get())));
   const self: Client = {
     text,
@@ -495,12 +555,18 @@ async function newClient(url: string): Promise<Client> {
 
 const stats = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
-  const q = (p: number) => Number((s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? NaN).toFixed(1));
+  const q = (p: number) =>
+    Number((s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? NaN).toFixed(1));
   return { n: s.length, p50: q(0.5), p95: q(0.95), max: q(1) };
 };
 
 /** How long after `since` the client shows everything the desktop had published by then. */
-async function caughtUp(c: Client, d: Desktop, since: number, timeoutMs: number): Promise<number | null> {
+async function caughtUp(
+  c: Client,
+  d: Desktop,
+  since: number,
+  timeoutMs: number,
+): Promise<number | null> {
   if (since > now()) await sleep(since - now());
   const t0 = now();
   while (now() - t0 < timeoutMs) {
@@ -524,7 +590,8 @@ async function run(kind: "old" | "new") {
   const url = `http://127.0.0.1:${proxy.port}`;
   const client = kind === "old" ? await oldClient(url) : await newClient(url);
   const out: Record<string, unknown> = { kind };
-  if ((await caughtUp(client, desktop, now() + 300, 20_000)) === null) throw new Error(`${kind}: never connected`);
+  if ((await caughtUp(client, desktop, now() + 300, 20_000)) === null)
+    throw new Error(`${kind}: never connected`);
 
   // Steady streaming: latency from the desktop's publish to the client's change, bytes, renders.
   const lat: number[] = [];
@@ -554,7 +621,10 @@ async function run(kind: "old" | "new") {
       (e: Error) => ({ outcome: `rejected: ${e.message}`, afterMs: Math.round(now() - t0) }),
     );
     return async () => {
-      const r = await Promise.race([result, sleep(60_000).then(() => ({ outcome: "no answer in 60 s", afterMs: 60_000 }))]);
+      const r = await Promise.race([
+        result,
+        sleep(60_000).then(() => ({ outcome: "no answer in 60 s", afterMs: 60_000 })),
+      ]);
       return { ...r, desktopCalls: desktop.sends.get(text) ?? 0 };
     };
   };
@@ -573,7 +643,10 @@ async function run(kind: "old" | "new") {
     await sleep(secs * 1000);
     proxy.down = false;
     const restored = now();
-    faults[`offline${secs}s`] = { recoveryAfterRestoreMs: await caughtUp(client, desktop, restored, 180_000), send: await sent() };
+    faults[`offline${secs}s`] = {
+      recoveryAfterRestoreMs: await caughtUp(client, desktop, restored, 180_000),
+      send: await sent(),
+    };
     console.error(kind, `offline${secs}s`, JSON.stringify(faults[`offline${secs}s`]));
   }
   // 3. Half-open: the link stops passing bytes but nothing errors; new connections work.
@@ -590,7 +663,9 @@ async function run(kind: "old" | "new") {
     host = startHost(root);
     await desktop.connect(host.pipe, port);
     const restored = now();
-    faults.hostRestart = { recoveryAfterRestartMs: await caughtUp(client, desktop, restored, 180_000) };
+    faults.hostRestart = {
+      recoveryAfterRestartMs: await caughtUp(client, desktop, restored, 180_000),
+    };
   }
   // 5. The link drops while a send is in flight on the PC: it must arrive exactly once.
   {

@@ -317,7 +317,9 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
   // A normal chat in the project; the agent writes .atlas/story.json only because the user asked.
   const describeWorkspace = (workspaceId: string) => {
     if (!api) return;
-    void updateSnapshot(setSnapshot, () => api.createSession({ workspaceId, title: "Describe project map" }))
+    void updateSnapshot(setSnapshot, () =>
+      api.createSession({ workspaceId, title: "Describe project map" }),
+    )
       .then(() => updateSnapshot(setSnapshot, () => api.submitComposer(ATLAS_DESCRIBE_PROMPT)))
       .catch((error: unknown) => {
         console.error("[renderer] describeWorkspace failed", error);

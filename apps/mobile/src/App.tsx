@@ -81,7 +81,7 @@ function Root() {
                 options={{ presentation: "modal" }}
               />
               <Stack.Screen name="Review" component={ReviewScreen} />
-        <Stack.Screen name="Atlas" component={AtlasScreen} />
+              <Stack.Screen name="Atlas" component={AtlasScreen} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen
                 name="Usage"
