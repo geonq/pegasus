@@ -7,6 +7,22 @@
     <meta name="description" content="Codex-style desktop shell for pi" />
   </head>
   <body>
+    <!--
+      Backdrop blurs for floating surfaces (base.css --float-blur, --glass-blur). CSS blur() keeps
+      the backdrop's alpha, and with window glass on the page behind a menu is see-through
+      (transparent root, 50-60% fills), so the blurred copy is see-through too and the sharp
+      original shows through it. These blur, then make the copy opaque.
+    -->
+    <svg aria-hidden="true" height="0" style="position: absolute" width="0">
+      <filter id="float-blur" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+        <feGaussianBlur edgeMode="duplicate" stdDeviation="32" />
+        <feComponentTransfer><feFuncA tableValues="1 1" type="table" /></feComponentTransfer>
+      </filter>
+      <filter id="glass-blur" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+        <feGaussianBlur edgeMode="duplicate" stdDeviation="12" />
+        <feComponentTransfer><feFuncA tableValues="1 1" type="table" /></feComponentTransfer>
+      </filter>
+    </svg>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
