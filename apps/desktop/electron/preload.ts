@@ -302,6 +302,14 @@ const localPiDesktopApi = {
     ipcRenderer.invoke(desktopIpc.openWorkspaceInFinder, workspaceId) as Promise<void>,
   mapWorkspace: (workspaceId: string) =>
     ipcRenderer.invoke(desktopIpc.mapWorkspace, workspaceId) as Promise<string>,
+  onAtlasRebuilt: (listener: (workspaceId: string) => void) => {
+    const handle = (_event: Electron.IpcRendererEvent, workspaceId: string) =>
+      listener(workspaceId);
+    ipcRenderer.on(desktopIpc.atlasRebuilt, handle);
+    return () => {
+      ipcRenderer.removeListener(desktopIpc.atlasRebuilt, handle);
+    };
+  },
   createWorktree: (input: CreateWorktreeInput) =>
     ipcRenderer.invoke(desktopIpc.createWorktree, input) as Promise<DesktopAppState>,
   removeWorktree: (input: RemoveWorktreeInput) =>
