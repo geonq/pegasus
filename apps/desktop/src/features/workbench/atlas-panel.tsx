@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PiDesktopApi } from "../../../contracts/ipc";
 import { RefreshIcon, SparkIcon } from "../../ui/icons";
 
@@ -56,6 +56,28 @@ export function AtlasPanel({
 }) {
   const [state, setState] = useState<AtlasState>({ kind: "building" });
   const [nonce, setNonce] = useState(0);
+  const frame = useRef<HTMLIFrameElement>(null);
+  // The page is written once per build with the mode it opened in; later switches go to the page
+  // as a message, so a light or dark switch keeps the reader's view, scroll and open file.
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const html = state.kind === "ready" ? state.html : undefined;
+  const srcDoc = useMemo(
+    () => (html === undefined ? undefined : atlasFrameDocument(html, modeRef.current)),
+    [html],
+  );
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage({ atlasTheme: mode }, "*");
+  }, [mode]);
+
+  // A chat that rewrote this project's map story makes Pegasus rebuild it; show the new map.
+  useEffect(
+    () =>
+      api?.onAtlasRebuilt((id) => {
+        if (id === workspaceId) setNonce((value) => value + 1);
+      }),
+    [api, workspaceId],
+  );
 
   useEffect(() => {
     if (!api) {
@@ -122,9 +144,10 @@ export function AtlasPanel({
           <iframe
             className="extension-view-panel__frame"
             data-testid="atlas-frame"
+            ref={frame}
             referrerPolicy="no-referrer"
             sandbox="allow-scripts"
-            srcDoc={atlasFrameDocument(state.html, mode)}
+            srcDoc={srcDoc}
             title={`Atlas map of ${workspaceName}`}
           />
         )}

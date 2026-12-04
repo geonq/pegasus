@@ -379,6 +379,10 @@ button.anode:hover { border-color: var(--line-3); }
 /* Pinch on a diagram zooms the diagram, not the page. */
 .fcanvas-wrap, .amap-wrap { touch-action: pan-x pan-y; }
 .zsizer { position: relative; }
+@media (pointer: fine) { .zwrap { cursor: grab; } .zwrap.panning, .zwrap.panning * { cursor: grabbing !important; user-select: none; } }
+.zwrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.navbtns { display: flex; gap: 2px; flex: none; }
+.navbtns .icon-btn:disabled { opacity: .35; pointer-events: none; }
 .zsizer { min-width: 100%; }
 .zsizer > .fcanvas, .zsizer > .amap { transform-origin: 0 0; min-width: 0; }
 /* The dots stay on the sizer so they fill the frame at any zoom. */
@@ -610,6 +614,10 @@ html[data-nav="back"]::view-transition-new(root) { animation: vt-in-left .42s va
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
+  <span class="navbtns" hidden>
+    <button class="icon-btn" id="navBack" aria-label="Back" title="Back (Alt+Left)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button class="icon-btn" id="navFwd" aria-label="Forward" title="Forward (Alt+Right)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </span>
   <a class="brand" href="#overview" aria-label="Atlas overview">
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 20H2Z" fill="currentColor"/></svg>
     <span class="atlas-word">Atlas</span><span class="slash">/</span><span class="pname" id="pname" translate="no"></span>
@@ -625,7 +633,7 @@ html[data-nav="back"]::view-transition-new(root) { animation: vt-in-left .42s va
   <span class="grow"></span>
   <button class="search-btn" id="openPalette" aria-label="Search files, functions and parts">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <span class="lbl">Search everything…</span><kbd>Ctrl&nbsp;K</kbd>
+    <span class="lbl">Search everything…</span><kbd id="searchKey">Ctrl&nbsp;K</kbd>
   </button>
   <button class="icon-btn" id="theme" aria-label="Switch light or dark theme">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg>
@@ -714,11 +722,16 @@ const icon = {
 /* ---------- diagram zoom: pinch inside a diagram, double tap or the buttons above it ---------- */
 // The canvas is scaled with a transform inside a sizer that takes the scaled size, so the wrapper
 // scrolls the zoomed diagram and the layout code keeps working in unscaled pixels.
+const FINE = matchMedia("(pointer: fine)");
+// Opening zoom with a mouse: the whole width when that stays legible, else this much and drag.
+const READABLE = 0.7;
 function zoomable(wrap, canvas) {
   const sizer = document.createElement("div"), bar = document.createElement("div");
   sizer.className = "zsizer"; canvas.before(sizer); sizer.append(canvas);
+  wrap.classList.add("zwrap"); wrap.tabIndex = 0;
+  wrap.setAttribute("aria-label", "Diagram. Drag or use the arrow keys to move, plus and minus to zoom, 0 to fit");
   bar.className = "zoombar";
-  bar.innerHTML = `<span class="zhint">Pinch or double-tap the diagram to zoom</span>
+  bar.innerHTML = `<span class="zhint">${FINE.matches ? "Drag to move, Ctrl and scroll to zoom" : "Pinch or double-tap the diagram to zoom"}</span>
     <button class="btn" data-z="out" aria-label="Zoom out">−</button><span class="zpct num" aria-live="polite"></span>
     <button class="btn" data-z="in" aria-label="Zoom in">+</button><button class="btn" data-z="fit">Fit</button>`;
   wrap.before(bar);
@@ -767,7 +780,46 @@ function zoomable(wrap, canvas) {
   });
   wrap.addEventListener("touchmove", () => { tap = null; }, { passive: true });
   wrap.addEventListener("dblclick", e => { if (e.timeStamp - tapped < 600 || e.target.closest("button, a")) return; step(e.clientX, e.clientY); });
+  // Mouse: press and drag anywhere, nodes included, to move the diagram. A press that moves less
+  // than the threshold stays a click, so nodes still open. Touch keeps the browser's own panning.
+  let drag = null, dragged = false;
+  wrap.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: wrap.scrollLeft, st: wrap.scrollTop, py: scrollY, on: false };
+    dragged = false;
+  });
+  wrap.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) {
+      if (Math.hypot(dx, dy) < 5) return;
+      drag.on = true; wrap.setPointerCapture(e.pointerId); wrap.classList.add("panning"); getSelection()?.removeAllRanges();
+    }
+    wrap.scrollLeft = drag.sl - dx;
+    // The frames grow with the diagram, so what they cannot scroll vertically moves the page.
+    const want = drag.st - dy; wrap.scrollTop = want;
+    scrollTo(scrollX, drag.py + (want - wrap.scrollTop));
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    dragged = drag.on; drag = null; wrap.classList.remove("panning");
+  };
+  wrap.addEventListener("pointerup", end); wrap.addEventListener("pointercancel", end);
+  wrap.addEventListener("lostpointercapture", end);
+  // The click that ends a drag is not a click on whatever node the pointer stopped over.
+  wrap.addEventListener("click", e => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  wrap.addEventListener("dragstart", e => e.preventDefault());
+  const keyZoom = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input, textarea")) return;
+    const k = e.key === "+" || e.key === "=" ? "in" : e.key === "-" || e.key === "_" ? "out" : e.key === "0" ? "fit" : null;
+    if (!k) return;
+    e.preventDefault(); e.stopPropagation();
+    set(k === "fit" ? lo() : k === "in" ? z * 1.25 : z / 1.25);
+  };
+  wrap.addEventListener("keydown", keyZoom); bar.addEventListener("keydown", keyZoom);
   new ResizeObserver(() => { size(); ui(); }).observe(canvas);
+  // The callers lay the diagram out right after this returns; zoom once it has its size.
+  requestAnimationFrame(() => { if (FINE.matches && lo() < 1) set(Math.max(lo(), READABLE), 0, 0); });
   ui();
   return { get z() { return z; } };
 }
@@ -783,6 +835,16 @@ async function copy(text, msg = "Copied") {
   try { await navigator.clipboard.writeText(text); toast(msg); }
   catch { const ta = document.createElement("textarea"); ta.value = text; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(msg); } catch { toast("Select and copy the text manually"); } ta.remove(); }
 }
+// In the Pegasus side panel the page is an about:srcdoc frame with an opaque origin: its links
+// resolve against the app's own URL, so following one is a blocked file:// navigation, and
+// history.replaceState and localStorage throw a SecurityError. There the route lives in memory
+// with its own back and forward; a page opened as a file keeps the URL hash and browser history.
+const EMBED = location.protocol === "about:";
+const mem = { hash: "", back: [], fwd: [] };
+// A view transition in the sandboxed frame stops its rendering for good (no animation frame runs
+// after the first one), which froze every view after the first switch. The panel switches without.
+if (EMBED) document.startViewTransition = undefined;
+const hashNow = () => EMBED ? mem.hash : location.hash.slice(1);
 const store = { get(k) { try { return localStorage.getItem("atlas:" + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("atlas:" + k, v); } catch {} } };
 
 /* ---------- pointer spotlight ---------- */
@@ -807,11 +869,41 @@ $("#theme").addEventListener("click", () => {
 let current = { view: null, arg: null };
 const ORDER = { overview: 0, area: 1, flows: 2, files: 3, health: 4, file: 5 };
 function parseHash() {
-  const h = decodeURIComponent(location.hash.slice(1) || "overview");
+  const h = decodeURIComponent(hashNow() || "overview");
   const [view, ...rest] = h.split("/");
   return { view: ORDER[view] != null ? view : "overview", arg: rest.join("/") || null };
 }
-function go(hash) { if (location.hash.slice(1) === hash) route(); else location.hash = hash; }
+// The route without rendering it (a folder zoom in Files).
+function setHash(hash) { if (EMBED) mem.hash = hash; else history.replaceState(null, "", "#" + hash); }
+function go(hash) {
+  if (hashNow() === hash) return route();
+  if (!EMBED) { location.hash = hash; return; }
+  mem.back.push(mem.hash); mem.fwd.length = 0; mem.hash = hash; navButtons(); route();
+}
+/** Embedded back (-1) and forward (+1); a page opened as a file uses the browser's. */
+function travel(dir) {
+  const from = dir < 0 ? mem.back : mem.fwd, to = dir < 0 ? mem.fwd : mem.back;
+  if (!EMBED || !from.length) return;
+  to.push(mem.hash); mem.hash = from.pop(); navButtons(); route();
+}
+function navButtons() { $("#navBack").disabled = !mem.back.length; $("#navFwd").disabled = !mem.fwd.length; }
+if (EMBED) {
+  $(".navbtns").hidden = false; $("#theme").hidden = true; navButtons();
+  // Pegasus keeps Ctrl+K for its own palette, so the panel advertises the key that reaches the page.
+  $("#searchKey").textContent = "/";
+  $("#navBack").addEventListener("click", () => travel(-1));
+  $("#navFwd").addEventListener("click", () => travel(1));
+  // Every in-page link would otherwise navigate the frame to the app's own file and be blocked.
+  document.addEventListener("click", e => {
+    const a = e.target.closest?.('a[href^="#"]'); if (!a) return;
+    e.preventDefault();
+    const h = a.getAttribute("href").slice(1), el = ORDER[h.split("/")[0]] == null && h && document.getElementById(h);
+    if (el) { el.tabIndex = -1; el.focus(); } else go(h || "overview");
+  });
+  addEventListener("mouseup", e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); travel(e.button === 3 ? -1 : 1); } });
+  // Pegasus switches light and dark without reloading the page, so the reader keeps their place.
+  addEventListener("message", e => { const t = e.source === parent && e.data?.atlasTheme; if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; });
+}
 function route() {
   const next = parseHash();
   if (next.view === "file") { const [p, sym] = (next.arg || "").split("::"); if (!current.view) render({ view: "overview", arg: null }); openFile(p, sym || null); return; }
@@ -1489,7 +1581,7 @@ function renderFiles(arg) {
 }
 function zoomTo(path, fromEl) {
   const tm = $("#treemap");
-  const apply = () => { fstate.folder = path; fstate.limit = 200; history.replaceState(null, "", "#files" + (path ? "/" + encodeURIComponent(path) : "")); current.arg = path || null; drawTreemap(); drawTable(); };
+  const apply = () => { fstate.folder = path; fstate.limit = 200; setHash("files" + (path ? "/" + encodeURIComponent(path) : "")); current.arg = path || null; drawTreemap(); drawTable(); };
   if (document.startViewTransition && !RM.matches && fromEl) {
     fromEl.style.viewTransitionName = "tmzoom";
     document.documentElement.dataset.nav = "none";
@@ -1717,7 +1809,7 @@ function openFile(path, symbol) {
       ${syms.map(s => fnCard(f, s, lang)).join("")}</div>` : ""}
     ${f.kind === "secret" ? `<div class="note">Atlas never opens files like this one, so their contents never end up in the map.</div>` : ""}
     <div class="chips"><button class="chip" data-copy="${esc(path)}" data-msg="Path copied">${icon.copy}Copy Path</button>
-      <button class="chip" data-copy="${esc(location.href.split("#")[0] + "#file/" + encodeURIComponent(path))}" data-msg="Link copied">${icon.copy}Copy Link</button>
+      ${EMBED ? "" : `<button class="chip" data-copy="${esc(location.href.split("#")[0] + "#file/" + encodeURIComponent(path))}" data-msg="Link copied">${icon.copy}Copy Link</button>`}
       <button class="chip" data-copy="${esc(`[${projName}] In ${path}: <describe the change>\nContext: ${f.what}`)}" data-msg="Change prompt copied">${icon.copy}Copy Change Prompt</button></div>`;
   showSheet();
   sbody.scrollTop = 0;
@@ -1839,6 +1931,7 @@ addEventListener("keydown", e => {
   if (e.key === "Escape") { if (pw.classList.contains("on")) closePalette(); else if (sheet.classList.contains("on")) closeSheet(); return; }
   if (typing) return;
   if (e.key === "/") { e.preventDefault(); openPalette(); }
+  if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); travel(e.key === "ArrowLeft" ? -1 : 1); return; }
   const map = { 1: "overview", 2: "flows", 3: "files", 4: "health" }; if (map[e.key] && !e.metaKey && !e.ctrlKey && !e.altKey) go(map[e.key]);
 });
 
