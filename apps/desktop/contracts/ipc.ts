@@ -154,6 +154,7 @@ export const desktopIpc = {
   reorderPinnedSessions: "pi-gui:reorder-pinned-sessions",
   openWorkspaceInFinder: "pi-gui:open-workspace-in-finder",
   mapWorkspace: "pi-gui:map-workspace",
+  atlasRebuilt: "pi-gui:atlas-rebuilt",
   createWorktree: "pi-gui:create-worktree",
   removeWorktree: "pi-gui:remove-worktree",
   openSkillInFinder: "pi-gui:open-skill-in-finder",
@@ -809,6 +810,8 @@ export interface PiDesktopApi {
   openWorkspaceInFinder(workspaceId: string): Promise<void>;
   /** Builds the project map (.atlas/index.html) in the host and returns that page's HTML. */
   mapWorkspace(workspaceId: string): Promise<string>;
+  /** A chat run rewrote a workspace's map story and Pegasus rebuilt the map. */
+  onAtlasRebuilt(listener: (workspaceId: string) => void): () => void;
   createWorktree(input: CreateWorktreeInput): Promise<DesktopAppState>;
   removeWorktree(input: RemoveWorktreeInput): Promise<DesktopAppState>;
   openSkillInFinder(workspaceId: string, filePath: string): Promise<void>;

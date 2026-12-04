@@ -78,6 +78,8 @@ import {
   type ScheduledTaskRuntimeBridge,
 } from "./scheduled-tasks/scheduled-task-runtime";
 import { getChangedFiles, getFileDiff, stageFile } from "./platform/files/app-store-diff";
+import { buildAtlas } from "./platform/files/atlas";
+import { watchAtlasRuns } from "./platform/files/atlas-auto-open";
 import { listWorkspaceFiles, readWorkspaceFile } from "./platform/files/app-store-files";
 import { readAccountLimits } from "./usage/account-limits";
 import { readClaudeSlots } from "./usage/claude-slots";
@@ -1809,9 +1811,23 @@ app
     if (!remoteNotifications) {
       // Chats run on this PC only; a Mac client's phone alerts come from the PC itself.
       const stopPhone = phoneNotifier.start(store);
+      const stopAtlas = watchAtlasRuns({
+        subscribe: (listener) => store.subscribeToSessionEvents((event) => listener(event)),
+        workspacePath: (workspaceId) => store.getWorkspacePath(workspaceId),
+        build: buildAtlas,
+        // Tests never open the owner's browser.
+        openExternal: appTestMode ? async () => {} : (url) => shell.openExternal(url),
+        rebuilt: (workspaceId) => {
+          for (const window of windowOwner.allWindows()) {
+            if (canPublishToWindow(window))
+              window.webContents.send(desktopIpc.atlasRebuilt, workspaceId);
+          }
+        },
+      });
       const stopDesktop = stopNotifications;
       stopNotifications = () => {
         stopPhone();
+        stopAtlas();
         stopDesktop();
       };
     }
