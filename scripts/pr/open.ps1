@@ -12,17 +12,18 @@ param(
     [Parameter(Mandatory)][string]$Why,
     [Parameter(Mandatory)][string[]]$Acceptance,
     [string]$Evidence = '',
-    [string]$StateDir = 'D:\Pi\scratch\local-ci-state'
+    [string]$StateDir = 'D:\Pi\scratch\local-ci-state',
+    # The runner takes pnpm from the main checkout's install; it still checks the exact SHA in its own worktree.
+    [string]$Repo = 'D:\Pi\pi-gui'
 )
 $ErrorActionPreference = 'Stop'
 $Acceptance = @($Acceptance | ForEach-Object { $_ -split '\s*\|\s*' } | Where-Object { $_ })
-$root = (git rev-parse --show-toplevel).Trim()
 $branch = (git branch --show-current).Trim()
 if ($branch -notlike 'task/*') { throw "Run this on a task/<slug> branch in its own worktree, not '$branch'." }
 if (git status --porcelain) { throw 'Commit your changes first; the PR is opened for the committed HEAD only.' }
 $head = (git rev-parse HEAD).Trim()
 
-& (Join-Path $root 'scripts/local-ci/run-ci.ps1') -Sha $head -SkipIos -WaitSeconds 1800 -StateDir $StateDir
+& (Join-Path $Repo 'scripts/local-ci/run-ci.ps1') -Sha $head -Repo $Repo -SkipIos -WaitSeconds 1800 -StateDir $StateDir
 if ($LASTEXITCODE -ne 0) { throw "Local CI failed for $($head.Substring(0, 10)) (exit $LASTEXITCODE); fix it before opening a PR." }
 
 git push -q geonq "HEAD:refs/heads/$branch"
