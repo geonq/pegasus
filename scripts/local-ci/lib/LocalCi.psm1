@@ -18,6 +18,8 @@ $script:NativePatterns = @(
 )
 # Files that ship to the phone over the air.
 $script:OtaPatterns = @('^apps/mobile/src/', '^apps/mobile/assets/', '^apps/mobile/index\.ts$')
+# Files that change what the built desktop app does: the e2e-smoke stage launches it (docs do not).
+$script:E2ePatterns = @('^apps/desktop/', '^packages/', '^scripts/verify/', '^pnpm-lock\.yaml$', '^patches/')
 
 <#
 .SYNOPSIS Maps changed repo paths to the check areas they affect.
@@ -25,9 +27,9 @@ $Files = $null means "unknown base" (first run or unreachable last green): every
 #>
 function Get-CiAreas {
     param([AllowNull()][string[]]$Files)
-    $a = [ordered]@{ desktop = $false; rust = $false; mobile = $false; ios = $false; ota = $false; ci = $false; files = 0 }
+    $a = [ordered]@{ desktop = $false; rust = $false; mobile = $false; ios = $false; ota = $false; ci = $false; e2e = $false; files = 0 }
     if ($null -eq $Files) {
-        foreach ($k in 'desktop', 'rust', 'mobile', 'ios', 'ota', 'ci') { $a[$k] = $true }
+        foreach ($k in 'desktop', 'rust', 'mobile', 'ios', 'ota', 'ci', 'e2e') { $a[$k] = $true }
         $a.files = -1
         return [pscustomobject]$a
     }
@@ -50,6 +52,7 @@ function Get-CiAreas {
             if ($f -like 'crates/pegasus-core/*') { $a.desktop = $true }
             continue
         }
+        if ($script:E2ePatterns.Where({ $f -match $_ }, 'First')) { $a.e2e = $true }
         if ($f -like 'packages/host-protocol/*') { $a.rust = $true; $a.desktop = $true; continue }
         if ($f -like 'scripts/local-ci/*') { $a.ci = $true; continue }
         # A separate experimental crate that no CI ever built; it has its own Cargo.lock.

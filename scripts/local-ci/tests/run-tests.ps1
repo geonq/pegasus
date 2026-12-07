@@ -18,11 +18,22 @@ $noLog = { param($m) }
 # ---------------------------------------------------------------- change detection
 It 'unknown base runs everything' {
     $a = Get-CiAreas -Files $null
-    Assert ($a.desktop -and $a.rust -and $a.mobile -and $a.ios -and $a.ota) 'all areas expected'
+    Assert ($a.desktop -and $a.rust -and $a.mobile -and $a.ios -and $a.ota -and $a.e2e) 'all areas expected'
 }
 It 'no changed files runs nothing' {
     $a = Get-CiAreas -Files @()
-    Assert (-not ($a.desktop -or $a.rust -or $a.mobile -or $a.ios -or $a.ota)) 'no area expected'
+    Assert (-not ($a.desktop -or $a.rust -or $a.mobile -or $a.ios -or $a.ota -or $a.e2e)) 'no area expected'
+}
+It 'desktop app code, shared packages, the lockfile and the smoke itself run e2e-smoke' {
+    foreach ($f in 'apps/desktop/src/App.tsx', 'apps/desktop/electron/main.ts', 'packages/session-driver/src/index.ts', 'pnpm-lock.yaml', 'scripts/verify/smoke.mjs', 'apps\desktop\tests\core\verify-smoke.spec.ts') {
+        $a = Get-CiAreas -Files @($f)
+        Assert ($a.e2e -and $a.desktop) "$f -> $($a | Out-String)"
+    }
+}
+It 'docs, workflows, website, rust-only and phone-only changes skip e2e-smoke' {
+    foreach ($f in 'docs/x.md', '.github/workflows/ci.yml', 'apps/website/src/page.tsx', 'crates/pegasus-host/src/remote.rs', 'apps/mobile/src/App.tsx', 'scripts/local-ci/run-ci.ps1') {
+        Assert (-not (Get-CiAreas -Files @($f)).e2e) "$f ran e2e"
+    }
 }
 It 'phone source only: mobile checks and OTA, no desktop, rust or iOS' {
     $a = Get-CiAreas -Files @('apps/mobile/src/screens/ChatScreen.tsx')

@@ -10,6 +10,8 @@
     1 static   desktop: prettier, eslint, architecture guards, typecheck | mobile: tsc
     2 unit     desktop: guards, package tests, extension examples, release helpers, desktop unit
                specs | rust: cargo test (pegasus-core + pegasus-host) | mobile: node --test
+    e2e      e2e-smoke: builds the desktop app and runs scripts/verify/smoke.mjs (hidden window,
+             isolated profile, stub model), only when desktop app code changed; -SkipE2e opts out
     3 build    iOS compile on the Mac (unsigned), only when native phone files changed
     4 deploy   OTA publish (main, green, phone change, never twice per SHA)
     5 verify   fetch the live manifest; on mismatch roll "latest" back and fail
@@ -32,6 +34,8 @@ param(
     # Explicit opt-out for when the Mac is offline. The run is then never recorded as green, so the
     # native change is checked again by the next run.
     [switch]$SkipIos,
+    # Skips the e2e-smoke stage (a desktop build plus a hidden app run, a few minutes).
+    [switch]$SkipE2e,
     [int]$WaitSeconds = 0,
     [string]$Repo = 'D:\Pi\pi-gui',
     [string]$StateDir = 'D:\Pi\pi-ecosystem\.state\local-ci',
@@ -125,7 +129,7 @@ try {
     $areas = Get-CiAreas -Files $files
     # Changing the CI itself re-runs everything once, so a broken runner cannot report green.
     if ($areas.ci -and $null -ne $files) { $areas = Get-CiAreas -Files $null; Log 'changes: scripts/local-ci changed, every check runs' }
-    Log ("areas: desktop={0} rust={1} mobile={2} ios-native={3} phone-ota={4}" -f $areas.desktop, $areas.rust, $areas.mobile, $areas.ios, $areas.ota)
+    Log ("areas: desktop={0} rust={1} mobile={2} ios-native={3} phone-ota={4} e2e={5}" -f $areas.desktop, $areas.rust, $areas.mobile, $areas.ios, $areas.ota, $areas.e2e)
 
     # ---------------------------------------------------------------- stage 0: clean worktree of the exact SHA
     $prep = [Diagnostics.Stopwatch]::StartNew()
@@ -215,7 +219,14 @@ try {
         $unit += New-CiStep -Name 'mobile-test' -Stage unit -Kind test -Cwd $mobileDir -TimeoutSec 300 -Command (@($Node, '--test', '--experimental-strip-types', '--test-reporter=dot') + $mobileTests)
     }
 
-    foreach ($stage in @(@{ n = 'static'; s = $static }, @{ n = 'unit'; s = $unit })) {
+    $e2e = @()
+    if ($areas.e2e -and $SkipE2e) { Log 'stage e2e: desktop app changed, but -SkipE2e: smoke NOT run' }
+    elseif ($areas.e2e) {
+        # Report and screenshots land in the run folder; the step's exit code is the verdict.
+        $e2e += New-CiStep -Name 'e2e-smoke' -Stage e2e -Kind test -Cwd $Work -TimeoutSec 1200 -Command @($Node, 'scripts/verify/smoke.mjs', '--out', (Join-Path $RunDir 'e2e-smoke'))
+    }
+
+    foreach ($stage in @(@{ n = 'static'; s = $static }, @{ n = 'unit'; s = $unit }, @{ n = 'e2e'; s = $e2e })) {
         if (-not $stage.s) { Log "stage $($stage.n): nothing affected"; continue }
         Log "stage $($stage.n): $(($stage.s | ForEach-Object Name) -join ', ')"
         $stage.s | ForEach-Object { $steps.Add($_) }

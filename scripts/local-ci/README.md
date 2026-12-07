@@ -11,14 +11,15 @@ paid service is involved.
 uncommitted files in `D:\Pi\pi-gui` can't make a run pass or fail. Stages run in order and stop at the
 first failure:
 
-| Stage   | Steps (only for areas changed since the last green SHA)                                                                                                                          |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| prepare | lock; reset the worktree; `pnpm install --frozen-lockfile` only when the lockfile hash changed                                                                                   |
-| static  | desktop: build:shared, prettier, architecture guards, workspace check, eslint (cached), typecheck, example typecheck · mobile: `tsc --noEmit`                                    |
-| unit    | desktop: guard tests, package tests, extension examples, release helpers, `tests/unit` (Playwright) · rust: `cargo test -p pegasus-core -p pegasus-host` · mobile: `node --test` |
-| build   | iOS compile on the Mac (unsigned, `CODE_SIGNING_ALLOWED=NO`), only when native phone files changed                                                                               |
-| deploy  | `apps/mobile/scripts/publish-update.mjs --json`: main only, green only, only when phone files changed, never twice for the same SHA                                              |
-| verify  | GET `http://127.0.0.1:47831/v1/updates/manifest` like an iPhone. On a mismatch it runs `--rollback <previous>`, verifies the rollback and fails the run                          |
+| Stage   | Steps (only for areas changed since the last green SHA)                                                                                                                                                                                                          |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| prepare | lock; reset the worktree; `pnpm install --frozen-lockfile` only when the lockfile hash changed                                                                                                                                                                   |
+| static  | desktop: build:shared, prettier, architecture guards, workspace check, eslint (cached), typecheck, example typecheck · mobile: `tsc --noEmit`                                                                                                                    |
+| unit    | desktop: guard tests, package tests, extension examples, release helpers, `tests/unit` (Playwright) · rust: `cargo test -p pegasus-core -p pegasus-host` · mobile: `node --test`                                                                                 |
+| e2e     | `e2e-smoke`: builds the desktop app and runs `scripts/verify/smoke.mjs` (hidden window, isolated profile, stub model; report and screenshots in the run folder). Only when desktop app code, `packages/`, the lockfile or the smoke changed; `-SkipE2e` opts out |
+| build   | iOS compile on the Mac (unsigned, `CODE_SIGNING_ALLOWED=NO`), only when native phone files changed                                                                                                                                                               |
+| deploy  | `apps/mobile/scripts/publish-update.mjs --json`: main only, green only, only when phone files changed, never twice for the same SHA                                                                                                                              |
+| verify  | GET `http://127.0.0.1:47831/v1/updates/manifest` like an iPhone. On a mismatch it runs `--rollback <previous>`, verifies the rollback and fails the run                                                                                                          |
 
 The area map (which file triggers which check) is `Get-CiAreas` in `lib/LocalCi.psm1`.
 
