@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { commitAllInGitRepo, initGitRepo } from "./electron-app";
 
@@ -56,7 +56,7 @@ export async function createExamplePrFixture(options: {
   return {
     base,
     head,
-    envOverrides: { PATH: `${bin}:${process.env.PATH ?? ""}` },
+    envOverrides: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` },
     async advanceHead(source) {
       await writeFile(join(workspacePath, "search.ts"), source);
       await commitAllInGitRepo(workspacePath, "Move the PR head");

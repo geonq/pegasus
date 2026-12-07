@@ -1,9 +1,10 @@
 //! Runtime worker entry point. It is deliberately a plain Node process: Electron main only
 //! forwards typed frames and never imports the agent runtime on its UI lifecycle.
 import { stdin, stdout } from "node:process";
+import { FrameReader } from "./runtime-worker-frames";
 
 const VERSION = 1;
-let buffer = Buffer.alloc(0);
+const frames = new FrameReader(32 * 1024 * 1024);
 
 function write(message: unknown): void {
   const body = Buffer.from(JSON.stringify(message));
@@ -35,17 +36,14 @@ function dispatch(body: Buffer): void {
 }
 
 stdin.on("data", (chunk: Buffer) => {
-  buffer = Buffer.concat([buffer, chunk]);
-  while (buffer.length >= 4) {
-    const length = buffer.readUInt32BE(0);
-    if (length > 32 * 1024 * 1024) {
-      console.error(`[runtime-worker] frame too large: ${length}`);
-      process.exit(1);
-    }
-    if (buffer.length < 4 + length) return;
-    dispatch(buffer.subarray(4, 4 + length));
-    buffer = buffer.subarray(4 + length);
+  let complete: Buffer[];
+  try {
+    complete = frames.push(chunk);
+  } catch (error) {
+    console.error(`[runtime-worker] ${String(error)}`);
+    process.exit(1);
   }
+  for (const body of complete) dispatch(body);
 });
 
 console.error(`[runtime-worker] started pid=${process.pid}`);

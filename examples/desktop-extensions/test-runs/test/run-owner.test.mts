@@ -182,6 +182,21 @@ await test("output truncation is explicit and a null exit is never success", asy
   assert.ok(!run.output.includes("�"));
 });
 
+await test("output keeps exactly the newest OUTPUT_LIMIT bytes across many small chunks", async () => {
+  const bytes = Buffer.from(
+    Array.from({ length: 3 * OUTPUT_LIMIT }, (_, i) => String.fromCharCode(97 + (i % 26))).join(""),
+  );
+  const { owner } = setup({
+    exec: async (_command, _cwd, options) => {
+      for (let i = 0; i < bytes.length; i += 100) options.onData(bytes.subarray(i, i + 100));
+      return { exitCode: 0 };
+    },
+  });
+  const run = await owner.wait(owner.start({ suiteId: "passing", requestId: "chunks" }).runId);
+  assert.equal(run.truncated, true);
+  assert.equal(run.output, bytes.subarray(-OUTPUT_LIMIT).toString("utf8"));
+});
+
 await test("pre-aborted requests and failed initial persistence never launch work", () => {
   let launched = false;
   const operations: BashOperations = {

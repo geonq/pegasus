@@ -25,7 +25,10 @@ const piGuiResponses = join(example, "test", "fixtures", "pi-gui.json");
 async function fakeGhPath(): Promise<{ readonly path: string; readonly log: string }> {
   const directory = await mkdtemp(join(tmpdir(), "pi-gui-fake-gh-"));
   await symlink(join(example, "test", "fake-gh.mjs"), join(directory, "gh"));
-  return { path: `${directory}:${process.env.PATH ?? ""}`, log: join(directory, "calls.log") };
+  return {
+    path: `${directory}${delimiter}${process.env.PATH ?? ""}`,
+    log: join(directory, "calls.log"),
+  };
 }
 
 /** A PATH with only the tools the app needs, so no `gh` is found even where CI installs one. */

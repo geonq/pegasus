@@ -232,10 +232,13 @@ export class TestRunOwner {
   }
 
   private async execute(run: RunRecord, suite: Suite, signal: AbortSignal): Promise<RunRecord> {
-    let tail = Buffer.alloc(0);
+    // The newest output, at most OUTPUT_LIMIT bytes plus one chunk; joined only when shown.
+    const chunks: Buffer[] = [];
+    let held = 0;
     let updateTimer: ReturnType<typeof setTimeout> | undefined;
     const flushOutput = () => {
       updateTimer = undefined;
+      const tail = Buffer.concat(chunks, held).subarray(-OUTPUT_LIMIT);
       let start = 0;
       // A byte-limited UTF-8 tail can start inside a character.
       if (run.truncated) {
@@ -250,8 +253,9 @@ export class TestRunOwner {
         timeout: suite.timeoutSeconds,
         onData: (data) => {
           run.outputBytes += data.length;
-          tail = Buffer.concat([tail, data]);
-          if (tail.length > OUTPUT_LIMIT) tail = tail.subarray(-OUTPUT_LIMIT);
+          chunks.push(data);
+          held += data.length;
+          while (held - chunks[0]!.length >= OUTPUT_LIMIT) held -= chunks.shift()!.length;
           run.truncated = run.outputBytes > OUTPUT_LIMIT;
           updateTimer ??= setTimeout(flushOutput, 75);
         },
