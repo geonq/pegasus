@@ -9,6 +9,9 @@ import test from "node:test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
+// Hang guard for a Playwright CLI launch, not a speed check: one launch takes ~13 s idle and over 30 s
+// while the local CI runs four steps in parallel.
+const PLAYWRIGHT_LAUNCH_TIMEOUT = 120_000;
 
 test("root e2e delegates to the built, isolated desktop core lane", async () => {
   const manifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
@@ -42,7 +45,12 @@ test("root Playwright entrypoint preserves desktop safeguards and rejects focuse
     spawnSync(
       process.execPath,
       [require.resolve("@playwright/test/cli"), "test", "--config", configPath, "--list"],
-      { cwd: root, env: { ...process.env, CI: "true" }, encoding: "utf8", timeout: 30_000 },
+      {
+        cwd: root,
+        env: { ...process.env, CI: "true" },
+        encoding: "utf8",
+        timeout: PLAYWRIGHT_LAUNCH_TIMEOUT,
+      },
     );
   const playwrightEntry = require.resolve("@playwright/test");
   for (const focused of [true, false]) {
@@ -107,7 +115,7 @@ test("the public Electron helper loads through Playwright and the marketing scri
       cwd: root,
       env: { ...process.env, PI_APP_TEST_MODE: "background" },
       encoding: "utf8",
-      timeout: 30_000,
+      timeout: PLAYWRIGHT_LAUNCH_TIMEOUT,
     },
   );
   assert.ifError(result.error);
