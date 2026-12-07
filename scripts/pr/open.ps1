@@ -4,7 +4,8 @@
   Opens a PR on geonq/pegasus for the current task branch after the local CI passes on its exact HEAD.
   Run inside the task worktree (D:\Pi\worktrees\task-<slug>, branch task/<slug>).
 .EXAMPLE
-  pwsh -File scripts/pr/open.ps1 -What "Fix model picker losing GPT models" -Why "..." -Acceptance "...", "..."
+  pwsh -File scripts/pr/open.ps1 -What "Fix model picker losing GPT models" -Why "..." -Acceptance "first check | second check"
+  (pwsh -File passes one string per parameter, so separate criteria with |)
 #>
 param(
     [Parameter(Mandatory)][string]$What,
@@ -14,6 +15,7 @@ param(
     [string]$StateDir = 'D:\Pi\scratch\local-ci-state'
 )
 $ErrorActionPreference = 'Stop'
+$Acceptance = @($Acceptance | ForEach-Object { $_ -split '\s*\|\s*' } | Where-Object { $_ })
 $root = (git rev-parse --show-toplevel).Trim()
 $branch = (git branch --show-current).Trim()
 if ($branch -notlike 'task/*') { throw "Run this on a task/<slug> branch in its own worktree, not '$branch'." }

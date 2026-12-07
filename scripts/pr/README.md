@@ -3,7 +3,8 @@
 Every change lands through a PR on geonq/pegasus, checked by a fresh agent that runs it.
 
 1. **Work** in your own worktree: `git -C D:\Pi\pi-gui worktree add D:\Pi\worktrees\task-<slug> -b task/<slug> main`.
-2. **Open**: commit, then `pwsh -File scripts/pr/open.ps1 -What ... -Why ... -Acceptance "...", "..."`.
+2. **Open**: commit, then `pwsh -File scripts/pr/open.ps1 -What ... -Why ... -Acceptance "first | second"`
+   (criteria separated by `|`).
    It runs the local CI on the exact HEAD, pushes the branch and opens (or updates) the PR.
 3. **Check**: start a fresh child (`reviewer` role) with only the PR number, head SHA and acceptance
    criteria; use the prompt below. It posts the verdict as a PR comment.
