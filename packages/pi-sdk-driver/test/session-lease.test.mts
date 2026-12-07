@@ -252,14 +252,15 @@ await test("releaseLeaseFile removes only the caller's own lease", async () => {
 });
 
 async function raceForLease(leasePath: string, processes: number): Promise<string[]> {
-  const startAt = Date.now() + 1_000;
   const leaseModule = new URL("../dist/session-lease.js", import.meta.url).href;
-  // Each child waits for a shared start time, races, prints its result, then
-  // stays alive (so its lease is live) until the parent closes stdin.
+  // Each child loads the module, reports "ready", and blocks on stdin (no CPU
+  // spin) until the parent has seen every child ready and sends "go". It then
+  // races, prints its result, and stays alive (so its lease is live) until the
+  // parent closes stdin.
   const script = `
     const { acquireLeaseFile, currentLeaseIdentity, defaultIsPidAlive } = await import(${JSON.stringify(leaseModule)});
-    if (Date.now() > ${startAt}) { process.stdout.write("late\\n"); }
-    while (Date.now() < ${startAt}) {}
+    process.stdout.write("ready\\n");
+    await new Promise((resolve) => process.stdin.once("data", resolve));
     const result = await acquireLeaseFile(${JSON.stringify(leasePath)}, {
       now: Date.now(), ttlMs: 60000, self: currentLeaseIdentity(), isPidAlive: defaultIsPidAlive,
     });
@@ -273,21 +274,24 @@ async function raceForLease(leasePath: string, processes: number): Promise<strin
     }),
   );
   try {
-    return await Promise.all(
-      children.map(
-        (child) =>
-          new Promise<string>((resolve, reject) => {
-            let out = "";
-            child.stdout.on("data", (chunk: Buffer) => {
-              out += chunk.toString();
-              const lines = out.split("\n").filter(Boolean);
-              if (lines.includes("late")) reject(new Error("child started after the race"));
-              if (lines.length > 0) resolve(lines[0]!);
-            });
-            child.on("exit", (code) => reject(new Error(`child exited early (${code})`)));
-          }),
-      ),
-    );
+    const ready: Promise<void>[] = [];
+    const results = children.map((child) => {
+      let out = "";
+      let markReady!: () => void;
+      ready.push(new Promise<void>((resolve) => (markReady = resolve)));
+      return new Promise<string>((resolve, reject) => {
+        child.stdout.on("data", (chunk: Buffer) => {
+          out += chunk.toString();
+          const lines = out.split("\n").filter(Boolean);
+          if (lines.includes("ready")) markReady();
+          if (lines.length > 1) resolve(lines[1]!);
+        });
+        child.on("exit", (code) => reject(new Error(`child exited early (${code})`)));
+      });
+    });
+    await Promise.race([Promise.all(ready), Promise.all(results)]);
+    for (const child of children) child.stdin.write("go\n");
+    return await Promise.all(results);
   } finally {
     const running = children.filter((child) => child.exitCode === null);
     for (const child of running) {
