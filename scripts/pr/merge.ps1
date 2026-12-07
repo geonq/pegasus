@@ -30,7 +30,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "PR #$Pr is behind geonq/main. Rebase task branch $($info.headRefName) onto main in its worktree, push it, and get a new checker verdict for the new head."
 }
 
-& $ci -Sha $head -SkipIos -WaitSeconds 1800 -StateDir $StateDir
+& $ci -Sha $head -Repo $Repo -SkipIos -WaitSeconds 1800 -StateDir $StateDir
 if ($LASTEXITCODE -ne 0) { throw "Local CI failed for $($head.Substring(0, 10)) (exit $LASTEXITCODE); not merged." }
 
 $env:PEGASUS_MERGE = '1'
