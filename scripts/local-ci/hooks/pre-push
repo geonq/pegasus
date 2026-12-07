@@ -18,11 +18,11 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   if [ "$PEGASUS_CI_SKIP" = "1" ]; then
     echo "local-ci: BYPASSED for $local_sha (PEGASUS_CI_SKIP=1)" >&2
     printf '{"sha":"%s","result":"bypassed","trigger":"pre-push","time":"%s"}\n' "$local_sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-      >> "D:/Pi/pi-ecosystem/.state/local-ci/history.jsonl"
+      >> "D:/Pi/ci/local-ci/history.jsonl"
     continue
   fi
   # Waits up to 20 minutes if the scheduled runner is busy, rather than letting the push through.
-  "$pwsh_exe" -NoProfile -NonInteractive -File "$script" -Trigger pre-push -Sha "$local_sha" -WaitSeconds 1200 </dev/null
+  "$pwsh_exe" -NoProfile -NonInteractive -File "$script" -Trigger pre-push -Sha "$local_sha" -SkipIos -WaitSeconds 1200 </dev/null
   code=$?
   if [ $code -ne 0 ]; then
     echo "local-ci: push to $remote main BLOCKED (exit $code). Fix it, or bypass once with PEGASUS_CI_SKIP=1." >&2

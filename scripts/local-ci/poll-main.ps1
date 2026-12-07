@@ -6,7 +6,7 @@ Called every 2 minutes by the scheduled task from install-scheduler.ps1. An unch
 #>
 param(
     [string]$Repo = 'D:\Pi\pi-gui',
-    [string]$StateDir = 'D:\Pi\pi-ecosystem\.state\local-ci'
+    [string]$StateDir = 'D:\Pi\ci\local-ci'
 )
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
