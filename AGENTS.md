@@ -6,7 +6,7 @@ These rules apply for the full session.
 
 - Define success criteria before coding; if unclear, stop and clarify.
 - For non-trivial work, plan verification before editing: name the affected user flow, observable result, failure cases, and existing commands that prove them. Start with the checked-in [desktop verification skill](.agents/skills/verify-pi-gui/SKILL.md) for desktop flows and [baseline checks](docs/ci-baseline.md) for repository checks.
-- Do not create or switch to new branches to start work unless the user explicitly asks; respect the current branch or worktree as intentional.
+- Every change lands through a PR checked by a fresh agent: work in your own worktree on `task/<slug>`, open with `scripts/pr/open.ps1`, land with `scripts/pr/merge.ps1` ([PR flow](scripts/pr/README.md)). Never commit to `main` in `D:\Pi\pi-gui` directly; never switch branches in another agent's worktree.
 - Commit in small focused checkpoints; don’t batch unrelated changes.
 - Before closing non-trivial implementation work, review the diff for unnecessary abstractions, duplicate paths, unsafe escapes, and obsolete code; simplify within scope and rerun affected checks.
 
