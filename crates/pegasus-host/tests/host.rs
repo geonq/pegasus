@@ -232,6 +232,8 @@ async fn detached_host_holds_no_launcher_pipes_and_reaps_orphaned_terminals() {
     })).await;
     let pid = r["result"]["info"]["pid"].as_u64().unwrap();
     let host_pid = call(&mut c, 2, "status", json!({})).await["result"]["pid"].as_u64().unwrap() as u32;
+    // Pin both processes now: a bare PID lookup later can match an unrelated process that reused it.
+    let (shell_watch, host_watch) = (Watch::open(pid as u32), Watch::open(host_pid));
     drop(c);
     // No client re-attaches: after the 1 s grace the terminal is killed, then the idle host exits.
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -239,23 +241,48 @@ async fn detached_host_holds_no_launcher_pipes_and_reaps_orphaned_terminals() {
     while Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(250)).await;
         // Poll the process, not the endpoint: a probe connection would count as a client.
-        if !process_alive(host_pid) { host_gone = true; break; }
+        if !host_watch.alive() { host_gone = true; break; }
     }
     let log = std::fs::read_to_string(root.join("logs").join("pegasus-host.log")).unwrap_or_default();
     assert!(host_gone, "host still running; log:\n{log}");
     assert!(log.contains("terminal orphan: no client re-attached"), "{log}");
-    assert!(!process_alive(pid as u32), "shell {pid} survived");
+    assert!(!shell_watch.alive(), "shell {pid} survived");
 }
 
-fn process_alive(pid: u32) -> bool {
-    if cfg!(windows) {
-        let out = Command::new("tasklist").args(["/FI", &format!("PID eq {pid}"), "/NH"]).output().unwrap();
-        String::from_utf8_lossy(&out.stdout).contains(&pid.to_string())
-    } else {
-        Command::new("kill").args(["-0", &pid.to_string()]).status().is_ok_and(|s| s.success())
+/// A process pinned by an open handle (Windows) so its PID cannot be recycled for another process
+/// while we watch it; Windows reuses PIDs within moments, which made a PID lookup report "alive".
+struct Watch {
+    pid: u32,
+    #[cfg(windows)]
+    handle: windows_sys::Win32::Foundation::HANDLE,
+}
+
+impl Watch {
+    #[cfg(windows)]
+    fn open(pid: u32) -> Watch {
+        use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
+        let handle = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+        assert!(!handle.is_null(), "cannot open process {pid}: {}", std::io::Error::last_os_error());
+        Watch { pid, handle }
+    }
+    #[cfg(not(windows))]
+    fn open(pid: u32) -> Watch { Watch { pid } }
+
+    #[cfg(windows)]
+    fn alive(&self) -> bool {
+        use windows_sys::Win32::{Foundation::WAIT_TIMEOUT, System::Threading::WaitForSingleObject};
+        unsafe { WaitForSingleObject(self.handle, 0) == WAIT_TIMEOUT }
+    }
+    #[cfg(not(windows))]
+    fn alive(&self) -> bool {
+        Command::new("kill").args(["-0", &self.pid.to_string()]).status().is_ok_and(|s| s.success())
     }
 }
 
+#[cfg(windows)]
+impl Drop for Watch {
+    fn drop(&mut self) { unsafe { windows_sys::Win32::Foundation::CloseHandle(self.handle) }; }
+}
 fn sha256_hex(s: &str) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
