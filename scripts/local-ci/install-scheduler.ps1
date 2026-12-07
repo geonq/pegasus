@@ -21,4 +21,4 @@ $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -Execution
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
     -Description 'Local CI for D:\Pi\pi-gui: runs scripts/local-ci/run-ci.ps1 on new geonq/main commits and deploys the phone update.' -Force | Out-Null
-"installed scheduled task '$TaskName' (every 2 minutes); log: D:\Pi\pi-ecosystem\.state\local-ci\scheduler.log"
+"installed scheduled task '$TaskName' (every 2 minutes); log: D:\Pi\ci\local-ci\scheduler.log"

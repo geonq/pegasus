@@ -10,7 +10,7 @@
 param(
     [Parameter(Mandatory)][int]$Pr,
     [string]$Repo = 'D:\Pi\pi-gui',
-    [string]$StateDir = 'D:\Pi\scratch\local-ci-state'
+    [string]$StateDir = 'D:\Pi\ci\local-ci'
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'PrFlow.psm1') -Force

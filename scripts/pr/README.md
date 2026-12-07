@@ -24,7 +24,7 @@ Verify PR #<n> on geonq/pegasus at head <sha> against these criteria:
 <acceptance list>
 Do not read the implementer's chat. Steps:
 1. git -C D:\Pi\pi-gui fetch geonq; git -C D:\Pi\pi-gui worktree add --detach D:\Pi\worktrees\check-<sha7> <sha>
-2. pwsh -File scripts/local-ci/run-ci.ps1 -Sha <sha> -SkipIos -StateDir D:\Pi\scratch\local-ci-state
+2. pwsh -File scripts/local-ci/run-ci.ps1 -Sha <sha> -SkipIos -StateDir D:\Pi\ci\local-ci
 3. Exercise each criterion on the real app (verify-pi-gui skill; smoke checker when present); keep screenshots.
 4. gh pr comment <n> -R geonq/pegasus --body-file <file>, first line exactly:
    Verdict for <full 40-char sha>: PASS   (or FAIL)

@@ -6,7 +6,7 @@ paid service is involved.
 ## What runs
 
 `run-ci.ps1` checks one exact commit in its own worktree
-(`D:\Pi\pi-ecosystem\.state\local-ci\work\pi-gui`). That worktree is reset with
+(`D:\Pi\ci\local-ci\work\pi-gui`). That worktree is reset with
 `git checkout --force <sha>` and `git clean -fdx`, keeping only `node_modules`, so
 uncommitted files in `D:\Pi\pi-gui` can't make a run pass or fail. Stages run in order and stop at the
 first failure:
@@ -59,7 +59,7 @@ Exit codes: 0 green, 1 a check failed, 2 the runner failed, 3 another run holds 
   at most 2 times with backoff, and every retry is logged. A failed test gets one diagnostic rerun. If
   that rerun passes, the test is marked **flaky**, and the run still fails.
 
-## Files (`D:\Pi\pi-ecosystem\.state\local-ci\`)
+## Files (`D:\Pi\ci\local-ci\`)
 
 `status.json` is the last run: SHA, result, steps with durations, flaky tests. `history.jsonl` has one
 line per run. `runs\<time>-<sha>\` holds the per-step logs; the last 30 are kept. `last-green.txt`

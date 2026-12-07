@@ -12,7 +12,7 @@ param(
     [Parameter(Mandatory)][string]$Why,
     [Parameter(Mandatory)][string[]]$Acceptance,
     [string]$Evidence = '',
-    [string]$StateDir = 'D:\Pi\scratch\local-ci-state',
+    [string]$StateDir = 'D:\Pi\ci\local-ci',
     # The runner takes pnpm from the main checkout's install; it still checks the exact SHA in its own worktree.
     [string]$Repo = 'D:\Pi\pi-gui'
 )

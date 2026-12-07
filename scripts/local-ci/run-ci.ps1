@@ -38,7 +38,7 @@ param(
     [switch]$SkipE2e,
     [int]$WaitSeconds = 0,
     [string]$Repo = 'D:\Pi\pi-gui',
-    [string]$StateDir = 'D:\Pi\pi-ecosystem\.state\local-ci',
+    [string]$StateDir = 'D:\Pi\ci\local-ci',
     [string]$MacHost = 'mac-user@100.64.0.20',
     [string]$MacRepo = '~/Pi/pi-gui-attachments',
     [string]$ManifestUrl = 'http://127.0.0.1:47831/v1/updates/manifest'
