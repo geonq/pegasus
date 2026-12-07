@@ -189,6 +189,7 @@ const ACQUIRE_RETRY_DELAY_MS = 25;
  * written or used by a live process, so it is not treated as abandoned yet.
  */
 const LEASE_SETTLE_MS = 3_000;
+const LEASE_READ_RETRIES = 5;
 
 /**
  * Claim `leasePath` for `opts.self`. Succeeds when the lease is absent, already
@@ -385,16 +386,26 @@ interface LeaseFileState {
 async function readLeaseFileState(leasePath: string): Promise<LeaseFileState | undefined> {
   let raw: string;
   let mtimeMs: number;
-  try {
-    [raw, mtimeMs] = await Promise.all([
-      readFile(leasePath, "utf8"),
-      stat(leasePath).then((stats) => stats.mtimeMs),
-    ]);
-  } catch (error) {
-    if (isMissingFileError(error)) {
-      return undefined;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      [raw, mtimeMs] = await Promise.all([
+        readFile(leasePath, "utf8"),
+        stat(leasePath).then((stats) => stats.mtimeMs),
+      ]);
+      break;
+    } catch (error) {
+      if (isMissingFileError(error)) {
+        return undefined;
+      }
+      // Windows refuses to open a lease for a moment while another process renames a
+      // new one over it (a takeover); the same transient case atomic-write retries.
+      const code = (error as NodeJS.ErrnoException).code;
+      const transient = code === "EPERM" || code === "EACCES" || code === "EBUSY";
+      if (!transient || attempt >= LEASE_READ_RETRIES) {
+        throw error;
+      }
+      await delay(10 * (attempt + 1));
     }
-    throw error;
   }
   const info = parseLeaseInfo(raw);
   return { raw, mtimeMs, snapshot: info ? { info, mtimeMs } : undefined };
