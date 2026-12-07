@@ -2,16 +2,23 @@
 // report a host still running from an outdated copy, so a same-version install replaces it.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, statSync, utimesSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { runnableCopy } from "../dist/shared.js";
 
 const name = process.platform === "win32" ? "pegasus-host.exe" : "pegasus-host";
 
+// Each setup copies the node binary (~90 MB); left behind they filled C: by gigabytes per CI run.
+const dirs = [];
+after(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+});
+
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), "pegasus-stage-"));
+  dirs.push(dir);
   const bundled = join(dir, name);
   // Any runnable executable works as a stand-in host binary.
   copyFileSync(process.execPath, bundled);
