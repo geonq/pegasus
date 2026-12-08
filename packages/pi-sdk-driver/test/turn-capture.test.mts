@@ -129,7 +129,7 @@ async function fixture(
         "capture-test": {
           baseUrl: "http://127.0.0.1:9/never-contact",
           apiKey: "LOCAL_TEST_CANARY",
-          api: "openai-completions",
+          api: "scripted-api",
           models: [{ id: "scripted", input: ["text"], contextWindow: 128000, maxTokens: 4096 }],
         },
       },
@@ -770,6 +770,9 @@ await test(
       await h.send();
       await observerAborted.promise;
       assertSuccessfulWrites(h, 1);
+      // The closing observer reads the file before it records, and the 30 ms deadline can end the
+      // send first on a loaded machine.
+      await h.until(() => h.closings().length === 1);
       assert.equal(h.openings()[0]!.signal.aborted, true);
       assert.equal(await h.fileContent(), "after-timeout");
       assert.equal(h.closings().length, 1);

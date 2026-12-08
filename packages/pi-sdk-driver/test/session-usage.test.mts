@@ -68,7 +68,7 @@ async function runOneTurn(t: TestContext, promptCache: Record<string, number> | 
         "usage-test": {
           baseUrl: "http://127.0.0.1:9/never-contact",
           apiKey: "LOCAL_TEST_CANARY",
-          api: "openai-completions",
+          api: "scripted-api",
           models: [
             {
               id: "scripted",
