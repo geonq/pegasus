@@ -104,7 +104,7 @@ await test(
           "builtin-test": {
             baseUrl: "http://127.0.0.1:9/never-contact",
             apiKey: "LOCAL_TEST_CANARY",
-            api: "openai-completions",
+            api: "scripted-api",
             models: [{ id: "scripted", contextWindow: 8192, maxTokens: 1024 }],
           },
         },

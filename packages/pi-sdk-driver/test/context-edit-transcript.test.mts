@@ -15,7 +15,7 @@ import { forcePersistPiSession } from "../dist/compat/pi-session-persistence.js"
 const assistant = (text: string) => ({
   role: "assistant" as const,
   content: [{ type: "text" as const, text }],
-  api: "openai-completions" as const,
+  api: "scripted-api" as const,
   provider: "fixture",
   model: "fixture",
   usage: {

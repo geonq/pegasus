@@ -29,7 +29,7 @@ async function startSupervisor(options: readonly { id: string; label: string }[]
         factory: (pi) => {
           pi.registerProvider(PROVIDER, {
             baseUrl: "http://localhost:9/v1",
-            api: "openai-completions",
+            api: "scripted-api",
             models: [
               {
                 id: "model",

@@ -38,7 +38,7 @@ await test("a card button's failing command leaves the thread's running turn alo
         "button-test": {
           baseUrl: "http://127.0.0.1:9/never-contact",
           apiKey: "LOCAL_TEST_CANARY",
-          api: "openai-completions",
+          api: "scripted-api",
           models: [{ id: "scripted", input: ["text"], contextWindow: 128000, maxTokens: 4096 }],
         },
       },
