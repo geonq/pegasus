@@ -121,6 +121,7 @@ import {
 } from "./session-supervisor-utils.js";
 import { listSessionInfos, openTranscriptSource } from "./host-sessions.js";
 import { forcePersistPiSession } from "./compat/pi-session-persistence.js";
+import { warmProviderApi } from "./provider-module-warmup.js";
 import { createTurnCaptureExtension } from "./turn-capture.js";
 import { createTranscriptIdentityExtension } from "./transcript-identity.js";
 import { createPlanLimitsExtension, readSessionUsage } from "./session-usage.js";
@@ -1270,6 +1271,8 @@ export class SessionSupervisor {
       } else {
         record.promptPending = true;
         try {
+          // Stop during the wait is the startup case above: agent_start applies the abort.
+          await warmProviderApi(session.model?.api);
           await session.prompt(promptText, {
             ...(images && images.length > 0 ? { images } : {}),
             source: "interactive",

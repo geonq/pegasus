@@ -9,6 +9,7 @@ import {
   type ResourceLoader,
 } from "@earendil-works/pi-coding-agent";
 import type { SessionModelSelection, WorkspaceRef } from "@pi-gui/session-driver";
+import { warmProviderApi } from "./provider-module-warmup.js";
 import { messageText as sessionMessageText } from "./session-supervisor-utils.js";
 
 export interface GenerateThreadTitleOptions {
@@ -109,6 +110,7 @@ export async function generateThreadTitle(
       return null;
     }
 
+    await warmProviderApi(session.model.api);
     await session.prompt(buildTitlePrompt(prompt), { source: "interactive" });
     return normalizeThreadTitle(extractLastAssistantText(session));
   } finally {
