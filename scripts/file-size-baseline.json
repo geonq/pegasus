@@ -1,5 +1,5 @@
 {
-  "apps/desktop/electron/application/app-store.ts": 5586,
+  "apps/desktop/electron/application/app-store.ts": 4740,
   "packages/pi-sdk-driver/src/session-supervisor.ts": 3722,
   "apps/desktop/electron/main.ts": 2671,
   "apps/desktop/tests/helpers/electron-app.ts": 2390,
