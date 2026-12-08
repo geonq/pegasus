@@ -71,7 +71,7 @@ async function setUp(t: TestContext, extensionFactories: ExtensionFactory[] = []
         "queue-test": {
           baseUrl: "http://127.0.0.1:9/never-contact",
           apiKey: "LOCAL_TEST_CANARY",
-          api: "openai-completions",
+          api: "scripted-api",
           models: [{ id: "scripted", input: ["text"], contextWindow: 128000, maxTokens: 4096 }],
         },
       },
