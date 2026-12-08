@@ -119,6 +119,7 @@ import {
   workspaceToRef,
   type RunOutcome,
 } from "./session-supervisor-utils.js";
+import { queuedMessageFromInput } from "./queued-message.js";
 import { listSessionInfos, openTranscriptSource } from "./host-sessions.js";
 import { forcePersistPiSession } from "./compat/pi-session-persistence.js";
 import { warmProviderApi } from "./provider-module-warmup.js";
@@ -1298,6 +1299,7 @@ export class SessionSupervisor {
       // A card button's command failing says nothing about the thread, which may be mid-run:
       // leave its state alone and let the app report the failure.
       if (input.extensionCommandOnly) throw error;
+      if (!isQueuedMessage && !isExtensionCommand) await this.requeueNeverStartedMessage(record);
       if (!isQueuedMessage) {
         record.runningRunId = undefined;
       }
@@ -1479,18 +1481,7 @@ export class SessionSupervisor {
         try {
           await sent;
         } catch (error) {
-          const neverStarted = record.startingQueuedMessage === starting;
-          if (neverStarted && !record.closed) {
-            // pi never took it: back to the front, and no more starts until the person acts.
-            await this.changeQueue(record, () => {
-              record.startedQueuedMessageIds.delete(starting.id);
-              record.queuedStartFailed = true;
-              record.queuedMessages = [starting, ...record.queuedMessages];
-            });
-            record.updatedAt = nowIso();
-            await this.persistSnapshot(record);
-            await this.emit(record, sessionUpdatedEvent(record));
-          }
+          await this.requeueNeverStartedMessage(record);
           throw error;
         } finally {
           if (record.startingQueuedMessage === starting) record.startingQueuedMessage = undefined;
@@ -1507,6 +1498,21 @@ export class SessionSupervisor {
         // A message queued as the started turn ended is now the next one's.
         if (started || record.queuedStartRecheck) this.startQueuedMessageWhenIdle(record);
       });
+  }
+
+  /** pi never took the queued message: back to the front, no more starts until the person acts. */
+  private async requeueNeverStartedMessage(record: ManagedSessionRecord): Promise<void> {
+    const starting = record.startingQueuedMessage;
+    if (!starting || record.closed) return;
+    record.startingQueuedMessage = undefined;
+    await this.changeQueue(record, () => {
+      record.startedQueuedMessageIds.delete(starting.id);
+      record.queuedStartFailed = true;
+      record.queuedMessages = [starting, ...record.queuedMessages];
+    });
+    record.updatedAt = nowIso();
+    await this.persistSnapshot(record);
+    await this.emit(record, sessionUpdatedEvent(record));
   }
 
   async cancelCurrentRun(sessionRef: SessionRef): Promise<void> {
@@ -3571,24 +3577,6 @@ function cloneQueuedMessage(message: SessionQueuedMessage): SessionQueuedMessage
           ),
         }
       : {}),
-  };
-}
-
-function queuedMessageFromInput(
-  input: SessionMessageInput,
-  timestamp: string,
-): SessionQueuedMessage {
-  return {
-    id: crypto.randomUUID(),
-    mode: input.deliverAs!,
-    text: input.text,
-    ...(input.attachments
-      ? {
-          attachments: input.attachments.map((attachment) => ({ ...attachment })),
-        }
-      : {}),
-    createdAt: timestamp,
-    updatedAt: timestamp,
   };
 }
 
