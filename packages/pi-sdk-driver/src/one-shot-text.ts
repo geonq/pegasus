@@ -9,6 +9,7 @@ import {
   type ResourceLoader,
 } from "@earendil-works/pi-coding-agent";
 import type { SessionModelSelection, WorkspaceRef } from "@pi-gui/session-driver";
+import { warmProviderApi } from "./provider-module-warmup.js";
 import { messageText } from "./session-supervisor-utils.js";
 
 export interface GenerateOneShotTextOptions {
@@ -63,6 +64,7 @@ export async function generateOneShotText(
     if (options.signal?.aborted || !session.model) return null;
     const auth = await session.modelRuntime.getAuth(session.model.provider);
     if (!auth?.auth.apiKey) return null;
+    await warmProviderApi(session.model.api);
     await session.prompt(options.prompt, { source: "interactive" });
     const messages: readonly unknown[] = session.messages;
     for (let index = messages.length - 1; index >= 0; index -= 1) {
