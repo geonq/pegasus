@@ -139,7 +139,7 @@ try {
         GitOut $Repo @('worktree', 'add', '--detach', '--force', $Work, $Sha) | Out-Null
     }
     GitOut $Work @('checkout', '--quiet', '--force', '--detach', $Sha) | Out-Null
-    # -x removes ignored files too (stale builds, test output); only node_modules stays. Other caches\n    # (cargo target, eslint) live outside the worktree in $CacheDir.
+    # -x removes ignored files too (stale builds, test output); only node_modules stays. Other caches\n    # (cargo target) live outside the worktree in $CacheDir.
     GitOut $Work @('clean', '-fdxq', '-e', 'node_modules') | Out-Null
     $head = (GitOut $Work @('rev-parse', 'HEAD')).Trim()
     if ($head -ne $Sha) { throw "worktree is at $head, expected $Sha" }
@@ -193,7 +193,9 @@ try {
         $static += New-CiStep -Name 'desktop-build-shared' -Stage static -Cwd $Work -TimeoutSec 300 -Command ($pnpm + @('run', 'build:shared'))
         $static += New-CiStep -Name 'desktop-format' -Stage static -Cwd $Work -TimeoutSec 300 -Command ($pnpm + @('exec', 'prettier', '--check', '.', '--log-level', 'warn'))
         $static += New-CiStep -Name 'desktop-architecture' -Stage static -Cwd $Work -TimeoutSec 120 -Command ($pnpm + @('run', 'check:architecture'))
-        $static += New-CiStep -Name 'desktop-lint' -Stage static -Cwd $Work -TimeoutSec 600 -Needs 'desktop-build-shared' -Command @($Node, '--max-old-space-size=8192', 'node_modules/eslint/bin/eslint.js', '.', '--max-warnings', '0', '--cache', '--cache-location', (Join-Path $CacheDir 'eslint\'), '--cache-strategy', 'content')
+        # No --cache: it is per file, so a typed rule keeps a stale result when a type changes in another file
+        # (typescript-eslint FAQ: https://typescript-eslint.io/troubleshooting/faqs/eslint/). It failed e562582f.
+        $static += New-CiStep -Name 'desktop-lint' -Stage static -Cwd $Work -TimeoutSec 600 -Needs 'desktop-build-shared' -Command @($Node, '--max-old-space-size=8192', 'node_modules/eslint/bin/eslint.js', '.', '--max-warnings', '0')
         # Desktop unit specs start the Rust host (packages/host-protocol/src/shared.ts): build it from
         # this SHA instead of letting them find a stale binary or none.
         $static += New-CiStep -Name 'host-build' -Stage static -Cwd $Work -TimeoutSec 900 -Command ($cargo + @('build', '--manifest-path', 'crates/Cargo.toml', '-q', '-p', 'pegasus-host'))
