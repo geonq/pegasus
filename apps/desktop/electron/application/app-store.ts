@@ -9,9 +9,7 @@ import { stat } from "node:fs/promises";
 import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
-  applyHostUiRequestToExtensionUiState,
   type GenerateThreadTitleOptions,
-  isExtensionUiDialogRequest,
   PiSdkDriver,
   type PiSdkDriverConfig,
   SessionLeasedError,
@@ -25,7 +23,6 @@ import type {
   SessionTreeSnapshot,
 } from "@pi-gui/session-driver/types";
 import type {
-  HostUiResponse,
   SessionConfig,
   SessionUsageSnapshot,
   SessionDriverEvent,
@@ -35,7 +32,6 @@ import type {
   WorkspaceRef,
 } from "@pi-gui/session-driver";
 import type {
-  RuntimeCommandRecord,
   RuntimeSettingsSnapshot,
   RuntimeSnapshot,
 } from "@pi-gui/session-driver/runtime-types";
@@ -58,7 +54,6 @@ import {
   type SendChildThreadFollowUpInput,
   type SetChildSupervisionLoopInput,
   type SelectedTranscriptRecord,
-  type SessionExtensionNoticeRecord,
   type StartThreadInput,
   type StartupDiagnostic,
   type ThemeMode,
@@ -95,9 +90,7 @@ import {
 import { AttachmentStore } from "../persistence/attachment-store";
 import {
   type PendingRuntimeCommandExecution,
-  getLearnedCommandCompatibility,
   pruneCompatibilityForRuntimeSnapshot,
-  recordLearnedCommandCompatibility,
   restoreCompatibilityByWorkspace,
   serializeCompatibilityByWorkspace,
 } from "../conversation/extension-command-compatibility";
@@ -118,17 +111,7 @@ import { composerImageSavedSkipMessage } from "../../contracts/composer-attachme
 import { extensionToolLabels } from "../../contracts/tool-labels";
 import { quarantinePersistedComposerAttachments } from "../ipc/composer-attachment-pixels";
 import { SessionStateMap, type QueuedComposerEditState } from "../conversation/session-state-map";
-import {
-  createEmptyExtensionUiState,
-  serializeExtensionUiState,
-} from "../conversation/session-state-map";
-import {
-  EXTENSION_NOTICE_TIMEOUT_MS,
-  appendExtensionNotice,
-  extensionNoticeFromRequest,
-  extensionNoticeTimerId,
-  removeExtensionNotice,
-} from "../extensions/extension-notices";
+import { serializeExtensionUiState } from "../conversation/session-state-map";
 import { appWorktreeRootMatcher } from "../platform/worktrees/app-worktree-roots";
 import { GitWorktreeManager } from "../platform/worktrees/worktree-manager";
 import { createWorkspaceOwner, type WorkspaceOwner } from "../workspace/app-store-workspace";
@@ -151,6 +134,9 @@ import {
 } from "../scheduled-tasks/app-store-scheduled-tasks";
 import { earliestScheduledWakeAt } from "../scheduled-tasks/scheduled-task-schedule";
 import { RuntimeSettingsOwner } from "../runtime-settings/runtime-settings-owner";
+import { ExtensionDialogs } from "../extensions/extension-dialogs";
+import { SessionCommands } from "../conversation/session-commands";
+import { FocusReconcile } from "../workspace/focus-reconcile";
 import {
   ModelSettingsScope,
   hasStoredModelSettings,
@@ -178,13 +164,6 @@ type SessionEventListener = (
   event: SessionDriverEvent,
   state: DesktopAppState,
 ) => void | Promise<void>;
-type ExtensionUiDialogRequest = Extract<
-  SessionDriverEvent,
-  { type: "hostUiRequest" }
->["request"] & {
-  readonly requestId: string;
-  readonly timeoutMs?: number;
-};
 export interface DesktopAppStoreOptions {
   readonly userDataDir: string;
   readonly initialWorkspacePaths: readonly string[];
@@ -225,13 +204,6 @@ export class DesktopAppStore {
   private readonly sessionEventListeners = new Set<SessionEventListener>();
   private readonly sessionEventQueues = new Map<string, Promise<void>>();
   /**
-   * Trailing-edge coalescers for per-session command refreshes, keyed by session
-   * key. A refresh request that arrives while one is already in flight marks it
-   * dirty instead of starting another driver round-trip; the runner then does one
-   * trailing refresh so the final state is never dropped.
-   */
-  private readonly sessionCommandRefreshers = new Map<string, { dirty: boolean }>();
-  /**
    * Coalesce token-level assistantDelta / redundant sessionUpdated publishes so
    * the renderer does not apply a full DesktopAppState snapshot per token.
    */
@@ -241,24 +213,6 @@ export class DesktopAppStore {
   });
   /** App state for streaming ticks: the sidebar preview, at STREAMING_STATE_PUBLISH_INTERVAL_MS. */
   private readonly streamingStatePublisher = new TrailingThrottle(() => this.emit());
-  /** Per-workspace serial queue so focus reconciles never overlap or race. */
-  private readonly externalChangeQueues = new Map<string, Promise<void>>();
-  /**
-   * Last-seen `mtimeMs` per watched settings file (global + per-workspace). Focus
-   * reconcile reloads runtime only when a file's mtime moved since the last check,
-   * and the app records its own settings writes here so a self-write is never
-   * mistaken for an external edit (which would clobber the just-applied selection).
-   */
-  private readonly settingsFileMtimes = new Map<string, number>();
-  /**
-   * Last-seen `{ mtimeMs, size }` of the selected session's JSONL, keyed by session
-   * key. Focus reconcile republishes the viewed transcript only when the on-disk
-   * file actually changed, so an unchanged session never re-triggers scroll restore.
-   */
-  private readonly selectedTranscriptFileStats = new Map<
-    string,
-    { readonly mtimeMs: number; readonly size: number }
-  >();
   /** Cached session schema info (version-skew flag) projected onto the transcript payload. */
   private readonly sessionSchemaInfoCache = new Map<string, SessionSchemaInfo>();
   private readonly sessionSchemaInfoInFlight = new Set<string>();
@@ -294,7 +248,6 @@ export class DesktopAppStore {
   private scheduledOrchestrationSupervisionRunAt: string | undefined;
   private scheduledTaskTimer: NodeJS.Timeout | undefined;
   private scheduledTaskWakeAt: string | undefined;
-  private readonly extensionDialogTimeoutTimers = new Map<string, NodeJS.Timeout>();
   private readonly restoredSelectedSessionKeysAwaitingSelection = new Set<string>();
   private initPromise: Promise<void> | undefined;
   private selectionEpoch = 0;
@@ -305,6 +258,9 @@ export class DesktopAppStore {
   private readonly scheduledTaskOwner: ScheduledTaskOwner;
   private readonly modelSettings: ModelSettingsScope;
   private readonly runtimeSettings: RuntimeSettingsOwner;
+  private readonly extensionDialogs: ExtensionDialogs;
+  private readonly sessionCommands: SessionCommands;
+  private readonly focusReconcile: FocusReconcile;
   private readonly limitResumeAt: (() => Promise<number>) | undefined;
   /** Auto-continues per thread since its last finished turn, so a thread cannot loop forever. */
   private readonly limitContinues = new Map<string, number>();
@@ -622,13 +578,94 @@ export class DesktopAppStore {
       withErrorHandling: (fn) => this.withErrorHandling(fn),
       persistUiState: () => this.persistUiState(),
       workspaceRefFromState: (workspaceId) => this.workspaceRefFromState(workspaceId),
-      recordSettingsSelfWrite: () => this.recordSettingsSelfWrite(),
+      recordSettingsSelfWrite: () => this.focusReconcile.recordSettingsSelfWrite(),
       reloadOpenSessions: (workspaceIds) => this.reloadOpenSessions(workspaceIds),
       refreshSessionCommandsForWorkspace: (workspaceId) =>
-        this.refreshSessionCommandsForWorkspace(workspaceId),
+        this.sessionCommands.refreshSessionCommandsForWorkspace(workspaceId),
       resolveModelSettingsWorkspaceId: (workspaceId) =>
         this.modelSettings.resolveModelSettingsWorkspaceId(workspaceId),
     });
+
+    this.extensionDialogs = new ExtensionDialogs({
+      driver: this.driver,
+      sessionState: this.sessionState,
+      state: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      initialize: () => this.initialize(),
+      emit: () => this.emit(),
+      refreshState: (refreshOptions) => this.refreshState(refreshOptions),
+      withErrorHandling: (fn) => this.withErrorHandling(fn),
+      syncDerivedSessionState: (state, sessionRef) =>
+        this.syncDerivedSessionState(state, sessionRef),
+      setComposerDraftForSession: (sessionRef, draft, source) =>
+        this.setComposerDraftForSession(sessionRef, draft, source),
+      shouldKeepSessionDialogs: (sessionRef) => this.shouldKeepSessionDialogs(sessionRef),
+    });
+
+    this.sessionCommands = new SessionCommands({
+      driver: this.driver,
+      sessionState: this.sessionState,
+      extensionCommandCompatibilityByWorkspace: this.extensionCommandCompatibilityByWorkspace,
+      pendingRuntimeCommandsBySession: this.pendingRuntimeCommandsBySession,
+      reportedCompatibilityIssuesBySession: this.reportedCompatibilityIssuesBySession,
+      state: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      emit: () => this.emit(),
+      syncDerivedSessionState: (state, sessionRef) =>
+        this.syncDerivedSessionState(state, sessionRef),
+    });
+
+    this.focusReconcile = new FocusReconcile({
+      driver: this.driver,
+      runtimeByWorkspace: this.runtimeByWorkspace,
+      sessionState: this.sessionState,
+      state: () => this.state,
+      refreshState: (refreshOptions) => this.refreshState(refreshOptions),
+      selectedSessionRef: () => this.selectedSessionRef(),
+      reloadTranscriptFromDriver: (sessionRef) => this.reloadTranscriptFromDriver(sessionRef),
+      workspaceRefFromState: (workspaceId) => this.workspaceRefFromState(workspaceId),
+      invalidateSessionSchemaInfoForWorkspace: (workspaceId) =>
+        this.invalidateSessionSchemaInfoForWorkspace(workspaceId),
+    });
+  }
+
+  cancelPendingDialogsForSession(
+    ...args: Parameters<ExtensionDialogs["cancelPendingDialogsForSession"]>
+  ) {
+    return this.extensionDialogs.cancelPendingDialogsForSession(...args);
+  }
+  cancelPendingDialogsWithoutVisibleWindow(
+    ...args: Parameters<ExtensionDialogs["cancelPendingDialogsWithoutVisibleWindow"]>
+  ) {
+    return this.extensionDialogs.cancelPendingDialogsWithoutVisibleWindow(...args);
+  }
+  respondToHostUiRequest(...args: Parameters<ExtensionDialogs["respondToHostUiRequest"]>) {
+    return this.extensionDialogs.respondToHostUiRequest(...args);
+  }
+  clearExtensionUiForSession(...args: Parameters<ExtensionDialogs["clearExtensionUiForSession"]>) {
+    return this.extensionDialogs.clearExtensionUiForSession(...args);
+  }
+  refreshSessionCommandsFor(...args: Parameters<SessionCommands["refreshSessionCommandsFor"]>) {
+    return this.sessionCommands.refreshSessionCommandsFor(...args);
+  }
+  getLearnedRuntimeCommandCompatibility(
+    ...args: Parameters<SessionCommands["getLearnedRuntimeCommandCompatibility"]>
+  ) {
+    return this.sessionCommands.getLearnedRuntimeCommandCompatibility(...args);
+  }
+  beginRuntimeCommandExecution(
+    ...args: Parameters<SessionCommands["beginRuntimeCommandExecution"]>
+  ) {
+    return this.sessionCommands.beginRuntimeCommandExecution(...args);
+  }
+  finishRuntimeCommandExecution(
+    ...args: Parameters<SessionCommands["finishRuntimeCommandExecution"]>
+  ) {
+    return this.sessionCommands.finishRuntimeCommandExecution(...args);
   }
 
   /* ── Lifecycle ──────────────────────────────────────────── */
@@ -1353,7 +1390,7 @@ export class DesktopAppStore {
   /** Shows why a card button did nothing, as the same toast an extension's notify uses. */
   reportExtensionActionFailure(sessionRef: SessionRef, error: unknown): DesktopAppState {
     const message = error instanceof Error ? error.message : String(error);
-    this.addExtensionNotice(sessionRef, {
+    this.extensionDialogs.addExtensionNotice(sessionRef, {
       id: `action-failure:${randomUUID()}`,
       level: "error",
       message: `Couldn't run that button: ${message}`,
@@ -1918,7 +1955,7 @@ export class DesktopAppStore {
   private async reloadOpenSessions(workspaceIds: readonly string[]): Promise<boolean> {
     const reloads = await Promise.allSettled(
       workspaceIds
-        .flatMap((workspaceId) => this.sessionRefsForWorkspace(workspaceId))
+        .flatMap((workspaceId) => this.sessionCommands.sessionRefsForWorkspace(workspaceId))
         // The driver resets the thread's extension UI as it reloads (a "reset" host UI
         // request, before the extensions start again), whether now or after the turn.
         .map((sessionRef) => this.driver.reloadSessionWhenIdle(sessionRef)),
@@ -2647,7 +2684,7 @@ export class DesktopAppStore {
       this.updateSessionConfig(sessionRef, snapshot.config);
     }
     await this.ensureSessionSubscribed(sessionRef);
-    await this.refreshSessionCommands(sessionRef);
+    await this.sessionCommands.refreshSessionCommands(sessionRef);
     return snapshot;
   }
 
@@ -2672,7 +2709,7 @@ export class DesktopAppStore {
     );
     this.sessionState.loadedTranscriptKeys.add(key);
     this.sessionState.transcriptCache.set(key, transcript);
-    await this.recordSelectedTranscriptFileStat(sessionRef);
+    await this.focusReconcile.recordSelectedTranscriptFileStat(sessionRef);
   }
 
   async reloadTranscriptFromDriver(sessionRef: SessionRef): Promise<void> {
@@ -2683,168 +2720,8 @@ export class DesktopAppStore {
     );
     this.sessionState.loadedTranscriptKeys.add(key);
     this.sessionState.transcriptCache.set(key, transcript);
-    await this.recordSelectedTranscriptFileStat(sessionRef);
+    await this.focusReconcile.recordSelectedTranscriptFileStat(sessionRef);
     this.publishSelectedTranscriptFor(sessionRef);
-  }
-
-  /* ── CLI ↔ GUI reconcile (startup / workspace switch / window focus) ─────── */
-
-  /**
-   * Reconcile the active workspace against pi's on-disk state when the window
-   * gains focus (the Codex-style sync model — no live filesystem watcher). Runs
-   * through a per-workspace serial queue so focus bursts never overlap or race.
-   * A rejection is logged and swallowed so it can't wedge the queue.
-   */
-  private reconcileWorkspaceOnFocus(workspaceId: string): void {
-    this.enqueueWorkspaceReconcile(workspaceId, () => this.reconcileWorkspaceFromDisk(workspaceId));
-  }
-
-  private enqueueWorkspaceReconcile(workspaceId: string, work: () => Promise<void>): void {
-    const previous = this.externalChangeQueues.get(workspaceId) ?? Promise.resolve();
-    const next = previous.then(work).catch((error) => {
-      console.error(`[app-store] workspace reconcile failed for ${workspaceId}`, error);
-    });
-    this.externalChangeQueues.set(workspaceId, next);
-    void next
-      .finally(() => {
-        if (this.externalChangeQueues.get(workspaceId) === next) {
-          this.externalChangeQueues.delete(workspaceId);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error("[app-store] workspace reconcile cleanup failed", error);
-      });
-  }
-
-  private async reconcileWorkspaceFromDisk(workspaceId: string): Promise<void> {
-    // Re-scan the pi session dir into the catalog so a CLI-created session appears.
-    // We deliberately do NOT call reloadOpenSessions here: reloadSession
-    // resets a session's live extension UI (dropping pending dialogs, including
-    // ones shared across windows). The catalog resync updates the session list,
-    // and the selected session's transcript is refreshed non-destructively below.
-    await this.driver.reconcileWorkspace(workspaceId);
-    // An out-of-band file replacement can change the schema version, so drop
-    // cached schema info for this workspace; it is re-read on the next publish.
-    this.invalidateSessionSchemaInfoForWorkspace(workspaceId);
-
-    // Pick up external settings edits without a restart, before the refreshState
-    // below so a single emit carries the reloaded runtime.
-    await this.reloadSettingsIfChangedOnFocus(workspaceId);
-
-    await this.refreshState({ persistState: false });
-
-    await this.reloadSelectedTranscriptIfChangedOnFocus(workspaceId);
-  }
-
-  /**
-   * Stat the global and per-workspace settings files and reload the runtime only
-   * when one changed since the last check. Cheap (a couple of stats per focus)
-   * and reload-storm-free: the first check just seeds the baseline, and the app's
-   * own settings writes update the baseline (see {@link recordSettingsSelfWrite})
-   * so a self-write never triggers a refresh that would clobber the selection.
-   */
-  private async reloadSettingsIfChangedOnFocus(workspaceId: string): Promise<void> {
-    const workspacePath = this.state.workspaces.find((entry) => entry.id === workspaceId)?.path;
-    if (!workspacePath) {
-      return;
-    }
-    const files = [resolveGlobalSettingsPath(), join(workspacePath, ".pi", "settings.json")];
-    let changed = false;
-    for (const file of files) {
-      const mtimeMs = await statMtimeMs(file);
-      if (mtimeMs === undefined) {
-        continue;
-      }
-      const previous = this.settingsFileMtimes.get(file);
-      if (previous !== undefined && previous !== mtimeMs) {
-        changed = true;
-      }
-      this.settingsFileMtimes.set(file, mtimeMs);
-    }
-    if (!changed) {
-      return;
-    }
-    const ws = this.workspaceRefFromState(workspaceId);
-    if (ws) {
-      this.runtimeByWorkspace.set(
-        workspaceId,
-        await this.driver.runtimeSupervisor.refreshRuntime(ws),
-      );
-    }
-  }
-
-  /**
-   * Republish the viewed transcript only when its on-disk JSONL actually changed
-   * (an external CLI append). Comparing mtime/size against the baseline recorded
-   * when the transcript was last loaded means an unchanged session never
-   * re-triggers scroll restore. A streaming session is skipped: its live events
-   * already drive the transcript and the file churns continuously.
-   */
-  private async reloadSelectedTranscriptIfChangedOnFocus(workspaceId: string): Promise<void> {
-    const selected = this.selectedSessionRef();
-    if (
-      !selected ||
-      selected.workspaceId !== workspaceId ||
-      this.sessionState.runningSinceBySession.has(sessionKey(selected))
-    ) {
-      return;
-    }
-    const previous = this.selectedTranscriptFileStats.get(sessionKey(selected));
-    const current = await this.statSelectedTranscriptFile(selected);
-    if (!current) {
-      return;
-    }
-    if (previous && previous.mtimeMs === current.mtimeMs && previous.size === current.size) {
-      return;
-    }
-    // reloadTranscriptFromDriver re-records the baseline, so a later unchanged
-    // focus is a no-op.
-    await this.reloadTranscriptFromDriver(selected);
-  }
-
-  private async statSelectedTranscriptFile(
-    sessionRef: SessionRef,
-  ): Promise<{ readonly mtimeMs: number; readonly size: number } | undefined> {
-    let path: string | undefined;
-    try {
-      path = await this.driver.getSessionFilePath(sessionRef);
-    } catch {
-      path = undefined;
-    }
-    if (!path) {
-      return undefined;
-    }
-    try {
-      const stats = await stat(path);
-      return { mtimeMs: stats.mtimeMs, size: stats.size };
-    } catch {
-      return undefined;
-    }
-  }
-
-  private async recordSelectedTranscriptFileStat(sessionRef: SessionRef): Promise<void> {
-    const stats = await this.statSelectedTranscriptFile(sessionRef);
-    const key = sessionKey(sessionRef);
-    if (stats) {
-      this.selectedTranscriptFileStats.set(key, stats);
-    } else {
-      this.selectedTranscriptFileStats.delete(key);
-    }
-  }
-
-  /**
-   * Record the current mtime of every tracked settings file after the app writes
-   * settings itself, so the write is not mistaken for an external edit on the
-   * next focus (which would refresh the runtime and resurrect models the user
-   * just narrowed away).
-   */
-  private async recordSettingsSelfWrite(): Promise<void> {
-    for (const file of this.settingsFileMtimes.keys()) {
-      const mtimeMs = await statMtimeMs(file);
-      if (mtimeMs !== undefined) {
-        this.settingsFileMtimes.set(file, mtimeMs);
-      }
-    }
   }
 
   private invalidateSessionSchemaInfoForWorkspace(workspaceId: string): void {
@@ -2897,19 +2774,7 @@ export class DesktopAppStore {
     this.runtimeByWorkspace.set(workspaceId, snapshot);
     // Seed the settings-file baseline so an external edit made before the first
     // focus is still detected as changed rather than swallowed by that first check.
-    await this.seedSettingsMtimeBaseline(ws.path);
-  }
-
-  private async seedSettingsMtimeBaseline(workspacePath: string): Promise<void> {
-    for (const file of [resolveGlobalSettingsPath(), join(workspacePath, ".pi", "settings.json")]) {
-      if (this.settingsFileMtimes.has(file)) {
-        continue;
-      }
-      const mtimeMs = await statMtimeMs(file);
-      if (mtimeMs !== undefined) {
-        this.settingsFileMtimes.set(file, mtimeMs);
-      }
-    }
+    await this.focusReconcile.seedSettingsMtimeBaseline(ws.path);
   }
 
   async ensureSessionSubscribed(sessionRef: SessionRef): Promise<void> {
@@ -2986,77 +2851,6 @@ export class DesktopAppStore {
     this.sessionState.sessionSubscriptions.set(targetKey, unsubscribe);
   }
 
-  async cancelPendingDialogsForSession(
-    sessionRef: SessionRef,
-    options: { readonly force?: boolean } = {},
-  ): Promise<void> {
-    if (!options.force && this.shouldKeepSessionDialogs(sessionRef)) {
-      return;
-    }
-    const key = sessionKey(sessionRef);
-    const uiState = this.sessionState.extensionUiBySession.get(key);
-    if (!uiState || uiState.pendingDialogs.length === 0) {
-      return;
-    }
-
-    const pendingDialogs = [...uiState.pendingDialogs];
-    uiState.pendingDialogs = [];
-    for (const dialog of pendingDialogs) {
-      this.clearExtensionDialogTimeout(sessionRef, dialog.requestId);
-    }
-    this.state = this.syncDerivedSessionState(
-      {
-        ...this.state,
-        revision: this.state.revision + 1,
-      },
-      sessionRef,
-    );
-    this.emit();
-    await Promise.all(
-      pendingDialogs.map((dialog) =>
-        this.driver.respondToHostUiRequest(sessionRef, {
-          requestId: dialog.requestId,
-          cancelled: true,
-        } satisfies HostUiResponse),
-      ),
-    );
-  }
-
-  async cancelPendingDialogsWithoutVisibleWindow(
-    isSessionVisible: (sessionRef: SessionRef) => boolean,
-  ): Promise<void> {
-    await this.initialize();
-    const pendingSessionRefs: SessionRef[] = [];
-    for (const workspace of this.state.workspaces) {
-      for (const session of workspace.sessions) {
-        const sessionRef = { workspaceId: workspace.id, sessionId: session.id };
-        const uiState = this.sessionState.extensionUiBySession.get(sessionKey(sessionRef));
-        if (uiState && uiState.pendingDialogs.length > 0 && !isSessionVisible(sessionRef)) {
-          pendingSessionRefs.push(sessionRef);
-        }
-      }
-    }
-
-    await Promise.all(
-      pendingSessionRefs.map((sessionRef) =>
-        this.cancelPendingDialogsForSession(sessionRef, { force: true }),
-      ),
-    );
-  }
-
-  async respondToHostUiRequest(
-    sessionRef: SessionRef,
-    response: HostUiResponse,
-  ): Promise<DesktopAppState> {
-    this.removePendingExtensionDialog(sessionRef, response.requestId);
-    this.clearExtensionDialogTimeout(sessionRef, response.requestId);
-
-    return this.withErrorHandling(async () => {
-      await this.driver.respondToHostUiRequest(sessionRef, response);
-      return this.refreshState({ clearLastError: true });
-    });
-  }
-
   async answerGenerativeUi(
     sessionRef: SessionRef,
     callId: string,
@@ -3066,338 +2860,6 @@ export class DesktopAppStore {
       this.generativeUiQuestions.answer(sessionRef, callId, answer);
       return this.refreshState({ clearLastError: true });
     });
-  }
-
-  private async refreshSessionCommands(sessionRef: SessionRef): Promise<void> {
-    const key = sessionKey(sessionRef);
-    const commands = await this.driver.getSessionCommands(sessionRef);
-    this.sessionState.sessionCommandsBySession.set(key, [...commands]);
-  }
-
-  async refreshSessionCommandsFor(sessionRef: SessionRef): Promise<void> {
-    await this.refreshSessionCommands(sessionRef);
-  }
-
-  /**
-   * Coalesce command refreshes for a single session. Status-change bursts
-   * (`sessionUpdated`) used to await one `getSessionCommands` round-trip per
-   * event on the serialized event queue, amplifying drain latency. Instead we run
-   * at most one refresh at a time per session: requests arriving mid-flight mark
-   * it dirty so exactly one trailing refresh runs afterward, keeping commands
-   * correct for the final event without a redundant call per event. Runs detached
-   * from the event queue and publishes the fresh commands itself once settled.
-   */
-  private refreshSessionCommandsCoalesced(sessionRef: SessionRef): void {
-    const key = sessionKey(sessionRef);
-    const existing = this.sessionCommandRefreshers.get(key);
-    if (existing) {
-      existing.dirty = true;
-      return;
-    }
-
-    const entry = { dirty: false };
-    this.sessionCommandRefreshers.set(key, entry);
-    void (async () => {
-      let refreshed = false;
-      try {
-        do {
-          entry.dirty = false;
-          if (!this.sessionState.sessionSubscriptions.has(key)) {
-            break;
-          }
-          try {
-            await this.refreshSessionCommands(sessionRef);
-            refreshed = true;
-          } catch (error) {
-            // A transient refresh failure must not drop the trailing refresh a
-            // later status-change event already requested: keep the dirty bit so
-            // the loop re-runs for it instead of aborting the burst.
-            console.error(`[app-store] coalesced session command refresh failed for ${key}`, error);
-          }
-        } while (entry.dirty);
-      } finally {
-        this.sessionCommandRefreshers.delete(key);
-        // The session can close (deleting its commands + unsubscribing) while a
-        // refresh is in flight; the resolved refresh would then resurrect a stale
-        // commands entry for a gone session, so drop it instead of publishing.
-        if (!this.sessionState.sessionSubscriptions.has(key)) {
-          this.sessionState.sessionCommandsBySession.delete(key);
-        } else if (refreshed) {
-          this.state = this.syncDerivedSessionState(this.state, sessionRef);
-          this.emit();
-        }
-      }
-    })().catch((error: unknown) => {
-      console.error("[app-store] session command refresh publication failed", error);
-    });
-  }
-
-  getLearnedRuntimeCommandCompatibility(
-    workspaceId: string,
-    command: RuntimeCommandRecord,
-  ): ExtensionCommandCompatibilityRecord | undefined {
-    return getLearnedCommandCompatibility(
-      this.extensionCommandCompatibilityByWorkspace,
-      workspaceId,
-      command,
-    );
-  }
-
-  beginRuntimeCommandExecution(sessionRef: SessionRef, command: RuntimeCommandRecord): void {
-    this.pendingRuntimeCommandsBySession.set(sessionKey(sessionRef), { command });
-  }
-
-  finishRuntimeCommandExecution(
-    sessionRef: SessionRef,
-    timestamp = new Date().toISOString(),
-  ): PendingRuntimeCommandExecution | undefined {
-    const key = sessionKey(sessionRef);
-    const pending = this.pendingRuntimeCommandsBySession.get(key);
-    if (!pending) {
-      return undefined;
-    }
-
-    this.pendingRuntimeCommandsBySession.delete(key);
-    if (!pending.blockedMessage) {
-      recordLearnedCommandCompatibility(
-        this.extensionCommandCompatibilityByWorkspace,
-        sessionRef.workspaceId,
-        {
-          commandName: pending.command.name,
-          extensionPath: pending.command.sourceInfo.path,
-          status: "supported",
-          message: "Observed working in pi-gui.",
-          capability: "gui-safe",
-          updatedAt: timestamp,
-        },
-      );
-    }
-
-    return pending;
-  }
-
-  clearExtensionUiForSession(sessionRef: SessionRef): void {
-    const key = sessionKey(sessionRef);
-    if (!this.sessionState.extensionUiBySession.has(key)) {
-      return;
-    }
-
-    this.clearExtensionDialogTimeoutsForSession(sessionRef);
-    this.sessionState.extensionUiBySession.delete(key);
-    this.state = this.syncDerivedSessionState(this.state, sessionRef);
-  }
-
-  private async refreshSessionCommandsForWorkspace(workspaceId: string): Promise<void> {
-    const sessionRefs = this.sessionRefsForWorkspace(workspaceId);
-    await Promise.all(sessionRefs.map((sessionRef) => this.refreshSessionCommands(sessionRef)));
-  }
-
-  private reportExtensionCompatibilityIssue(
-    sessionRef: SessionRef,
-    issue: Extract<SessionDriverEvent, { type: "extensionCompatibilityIssue" }>["issue"],
-    timestamp: string,
-  ): void {
-    const key = sessionKey(sessionRef);
-    const pending = this.pendingRuntimeCommandsBySession.get(key);
-    if (pending) {
-      const message = `/${pending.command.name} requires terminal-only ${formatCapabilityLabel(issue.capability)} and is not supported in pi-gui yet. Use pi in the terminal for this command.`;
-      pending.blockedMessage = message;
-      recordLearnedCommandCompatibility(
-        this.extensionCommandCompatibilityByWorkspace,
-        sessionRef.workspaceId,
-        {
-          commandName: pending.command.name,
-          extensionPath: pending.command.sourceInfo.path,
-          status: "terminal-only",
-          message,
-          capability: issue.capability,
-          updatedAt: timestamp,
-        },
-      );
-      this.sessionState.sessionErrorsBySession.set(key, message);
-      return;
-    }
-
-    const fingerprint = `${issue.extensionPath ?? "<unknown>"}:${issue.eventName ?? "<unknown>"}:${issue.capability}`;
-    const seen = this.reportedCompatibilityIssuesBySession.get(key) ?? new Set<string>();
-    if (seen.has(fingerprint)) {
-      return;
-    }
-
-    seen.add(fingerprint);
-    this.reportedCompatibilityIssuesBySession.set(key, seen);
-    this.sessionState.sessionErrorsBySession.set(key, issue.message);
-  }
-
-  private sessionRefsForWorkspace(workspaceId: string): SessionRef[] {
-    const workspace = this.state.workspaces.find((entry) => entry.id === workspaceId);
-    if (!workspace) {
-      return [];
-    }
-
-    return workspace.sessions
-      .map((session) => ({
-        workspaceId,
-        sessionId: session.id,
-      }))
-      .filter((sessionRef) => {
-        const key = sessionKey(sessionRef);
-        return (
-          (this.state.selectedWorkspaceId === workspaceId &&
-            this.state.selectedSessionId === sessionRef.sessionId) ||
-          this.sessionState.sessionCommandsBySession.has(key) ||
-          this.sessionState.sessionSubscriptions.has(key)
-        );
-      });
-  }
-
-  private getOrCreateExtensionUiState(sessionRef: SessionRef) {
-    const key = sessionKey(sessionRef);
-    const existing = this.sessionState.extensionUiBySession.get(key);
-    if (existing) {
-      return existing;
-    }
-
-    const created = createEmptyExtensionUiState();
-    this.sessionState.extensionUiBySession.set(key, created);
-    return created;
-  }
-
-  private applyHostUiRequest(event: Extract<SessionDriverEvent, { type: "hostUiRequest" }>): void {
-    const key = sessionKey(event.sessionRef);
-    if (event.request.kind === "reset") {
-      this.clearExtensionDialogTimeoutsForSession(event.sessionRef);
-      this.sessionState.extensionUiBySession.delete(key);
-      return;
-    }
-    if (event.request.kind === "dismiss") {
-      this.clearExtensionDialogTimeout(event.sessionRef, event.request.requestId);
-      this.removePendingExtensionDialog(event.sessionRef, event.request.requestId);
-      return;
-    }
-
-    const uiState = this.getOrCreateExtensionUiState(event.sessionRef);
-    applyHostUiRequestToExtensionUiState(uiState, event.request);
-
-    switch (event.request.kind) {
-      case "editorText":
-        this.setComposerDraftForSession(
-          event.sessionRef,
-          event.request.text,
-          "extension-editor-text",
-        );
-        break;
-      case "notify":
-        this.addExtensionNotice(
-          event.sessionRef,
-          extensionNoticeFromRequest(event.request, event.timestamp),
-        );
-        break;
-      default:
-        if (isExtensionUiDialogRequest(event.request)) {
-          const dialog = event.request;
-          this.clearExtensionDialogTimeout(event.sessionRef, dialog.requestId);
-          uiState.pendingDialogs = [
-            ...uiState.pendingDialogs.filter((entry) => entry.requestId !== dialog.requestId),
-            dialog,
-          ];
-          this.scheduleExtensionDialogTimeout(event.sessionRef, dialog);
-        }
-        break;
-    }
-  }
-
-  private extensionDialogTimeoutKey(sessionRef: SessionRef, requestId: string): string {
-    return `${sessionKey(sessionRef)}:${requestId}`;
-  }
-
-  private clearExtensionDialogTimeout(sessionRef: SessionRef, requestId: string): void {
-    const key = this.extensionDialogTimeoutKey(sessionRef, requestId);
-    const timer = this.extensionDialogTimeoutTimers.get(key);
-    if (!timer) {
-      return;
-    }
-    clearTimeout(timer);
-    this.extensionDialogTimeoutTimers.delete(key);
-  }
-
-  private clearExtensionDialogTimeoutsForSession(sessionRef: SessionRef): void {
-    const prefix = `${sessionKey(sessionRef)}:`;
-    for (const [key, timer] of this.extensionDialogTimeoutTimers) {
-      if (!key.startsWith(prefix)) {
-        continue;
-      }
-      clearTimeout(timer);
-      this.extensionDialogTimeoutTimers.delete(key);
-    }
-  }
-
-  private removePendingExtensionDialog(sessionRef: SessionRef, requestId: string): boolean {
-    const key = sessionKey(sessionRef);
-    const uiState = this.sessionState.extensionUiBySession.get(key);
-    if (!uiState) {
-      return false;
-    }
-
-    const nextDialogs = uiState.pendingDialogs.filter((entry) => entry.requestId !== requestId);
-    if (nextDialogs.length === uiState.pendingDialogs.length) {
-      return false;
-    }
-
-    uiState.pendingDialogs = nextDialogs;
-    this.state = this.syncDerivedSessionState(
-      {
-        ...this.state,
-        revision: this.state.revision + 1,
-      },
-      sessionRef,
-    );
-    this.emit();
-    return true;
-  }
-
-  /** Notices share the dialog timer map, so session reset and close clear both. */
-  private addExtensionNotice(sessionRef: SessionRef, notice: SessionExtensionNoticeRecord): void {
-    const dropped = appendExtensionNotice(this.getOrCreateExtensionUiState(sessionRef), notice);
-    for (const entry of dropped) {
-      this.clearExtensionDialogTimeout(sessionRef, extensionNoticeTimerId(entry.id));
-    }
-    this.scheduleExtensionNoticeExpiry(sessionRef, notice.id);
-  }
-
-  private scheduleExtensionNoticeExpiry(sessionRef: SessionRef, noticeId: string): void {
-    const timerId = extensionNoticeTimerId(noticeId);
-    this.clearExtensionDialogTimeout(sessionRef, timerId);
-    const timerKey = this.extensionDialogTimeoutKey(sessionRef, timerId);
-    const timer = setTimeout(() => {
-      this.extensionDialogTimeoutTimers.delete(timerKey);
-      const uiState = this.sessionState.extensionUiBySession.get(sessionKey(sessionRef));
-      if (!uiState || !removeExtensionNotice(uiState, noticeId)) {
-        return;
-      }
-      this.state = this.syncDerivedSessionState(
-        { ...this.state, revision: this.state.revision + 1 },
-        sessionRef,
-      );
-      this.emit();
-    }, EXTENSION_NOTICE_TIMEOUT_MS);
-    this.extensionDialogTimeoutTimers.set(timerKey, timer);
-  }
-
-  private scheduleExtensionDialogTimeout(
-    sessionRef: SessionRef,
-    dialog: ExtensionUiDialogRequest,
-  ): void {
-    if (dialog.timeoutMs === undefined) {
-      return;
-    }
-
-    const timerKey = this.extensionDialogTimeoutKey(sessionRef, dialog.requestId);
-    const timer = setTimeout(() => {
-      this.extensionDialogTimeoutTimers.delete(timerKey);
-      this.removePendingExtensionDialog(sessionRef, dialog.requestId);
-    }, dialog.timeoutMs);
-    this.extensionDialogTimeoutTimers.set(timerKey, timer);
   }
 
   private async handleSessionEvent(
@@ -3465,14 +2927,14 @@ export class DesktopAppStore {
           this.updateSessionConfig(event.sessionRef, event.snapshot.config);
           this.updateSessionUsage(event.sessionRef, event.snapshot.usage);
           this.updateQueuedComposerMessages(event.sessionRef, event.snapshot.queuedMessages);
-          await this.refreshSessionCommands(event.sessionRef);
+          await this.sessionCommands.refreshSessionCommands(event.sessionRef);
           break;
         case "sessionUpdated":
           this.updateSessionConfig(event.sessionRef, event.snapshot.config);
           this.updateSessionUsage(event.sessionRef, event.snapshot.usage);
           this.updateQueuedComposerMessages(event.sessionRef, event.snapshot.queuedMessages);
           if (event.snapshot.status !== "running") {
-            this.refreshSessionCommandsCoalesced(event.sessionRef);
+            this.sessionCommands.refreshSessionCommandsCoalesced(event.sessionRef);
           }
           break;
         case "runFailed":
@@ -3480,13 +2942,17 @@ export class DesktopAppStore {
             ...this.state,
             lastError: event.error.message,
           };
-          await this.refreshSessionCommands(event.sessionRef);
+          await this.sessionCommands.refreshSessionCommands(event.sessionRef);
           break;
         case "extensionCompatibilityIssue":
-          this.reportExtensionCompatibilityIssue(event.sessionRef, event.issue, event.timestamp);
+          this.sessionCommands.reportExtensionCompatibilityIssue(
+            event.sessionRef,
+            event.issue,
+            event.timestamp,
+          );
           break;
         case "sessionClosed":
-          this.clearExtensionDialogTimeoutsForSession(event.sessionRef);
+          this.extensionDialogs.clearExtensionDialogTimeoutsForSession(event.sessionRef);
           this.sessionState.extensionUiBySession.delete(key);
           this.sessionState.sessionCommandsBySession.delete(key);
           this.sessionState.sessionUsageBySession.delete(key);
@@ -3501,7 +2967,7 @@ export class DesktopAppStore {
         case "toolFinished":
           break;
         case "hostUiRequest":
-          this.applyHostUiRequest(event);
+          this.extensionDialogs.applyHostUiRequest(event);
           break;
         default:
           break;
@@ -3995,7 +3461,7 @@ export class DesktopAppStore {
     // settings) — the Codex-style sync model, with no live filesystem watcher.
     const activeWorkspaceId = this.state.selectedWorkspaceId;
     if (activeWorkspaceId) {
-      this.reconcileWorkspaceOnFocus(activeWorkspaceId);
+      this.focusReconcile.reconcileWorkspaceOnFocus(activeWorkspaceId);
     }
 
     if (!this.markSelectedSessionViewedIfVisible()) {
@@ -4655,27 +4121,7 @@ function isSessionLeasedError(error: unknown): error is SessionLeasedError {
   );
 }
 
-/**
- * Path to pi's global settings file, mirroring the runtime's own resolution
- * (`getAgentDir()/settings.json`). We resolve it locally rather than importing
- * the runtime's helper because `@earendil-works/pi-coding-agent` is ESM-only and
- * cannot be `require`d from the CJS Electron main bundle; the app store passes no
- * custom `agentDir`, so the default resolution here matches the driver's.
- */
-/** `mtimeMs` of a file, or undefined if it does not exist / cannot be stat'd. */
-async function statMtimeMs(path: string): Promise<number | undefined> {
-  try {
-    return (await stat(path)).mtimeMs;
-  } catch {
-    return undefined;
-  }
-}
-
 export { resolveAgentDir } from "../platform/agent-dir";
-
-function resolveGlobalSettingsPath(): string {
-  return join(resolveAgentDir(), "settings.json");
-}
 
 function reconcilePinnedSessionOrder(
   pinnedAtBySession: ReadonlyMap<string, string>,
@@ -4692,23 +4138,6 @@ function reconcilePinnedSessionOrder(
       return rightPinnedAt.localeCompare(leftPinnedAt);
     });
   return [...ordered, ...missing];
-}
-
-function formatCapabilityLabel(capability: string): string {
-  switch (capability) {
-    case "custom":
-      return "custom UI";
-    case "onTerminalInput":
-      return "terminal input";
-    case "setEditorComponent":
-      return "custom editor UI";
-    case "setFooter":
-      return "footer UI";
-    case "setHeader":
-      return "header UI";
-    default:
-      return capability.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-  }
 }
 
 function resolveSelectedWorkspaceIdFromCatalog(
