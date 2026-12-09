@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import {
   createNamedThread,
+  desktopShortcut,
   emitTestSessionEvent,
   getDesktopState,
   launchDesktop,
@@ -269,7 +270,9 @@ async function resolveDelayedOpenDialog(harness: DesktopHarness): Promise<void> 
   });
 }
 
-test("selects an empty workspace from the sidebar row", async () => {
+// Since 26cf6be8 a Folders-view row folds its chats (even when it has none) instead of
+// selecting the folder (sidebar.tsx WorkspaceFolderContent); the palette's Workspaces list selects it.
+test("selects an empty workspace from the command palette", async () => {
   const userDataDir = await makeUserDataDir();
   const alphaPath = await makeWorkspace("empty-workspace-alpha");
   const betaPath = await makeWorkspace("empty-workspace-beta");
@@ -283,7 +286,13 @@ test("selects an empty workspace from the sidebar row", async () => {
     await waitForWorkspaceByPath(window, alphaPath);
     await waitForWorkspaceByPath(window, betaPath);
 
-    await window.locator(".workspace-row__select", { hasText: basename(betaPath) }).click();
+    await window.keyboard.press(desktopShortcut("K"));
+    const palette = window.getByTestId("command-palette");
+    await expect(palette).toBeVisible();
+    await window.keyboard.type(basename(betaPath));
+    await expect(palette.getByRole("option").first()).toContainText(basename(betaPath));
+    await window.keyboard.press("Enter");
+    await expect(palette).toHaveCount(0);
     await expect
       .poll(() => selectedSummary(window), { timeout: 15_000 })
       .toEqual({
