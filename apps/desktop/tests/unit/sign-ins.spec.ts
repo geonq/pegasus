@@ -154,6 +154,12 @@ test("a signed-out sign-in is checked again within minutes, so signing in clears
     expect(monitor.current()).toEqual([ok]);
     expect(delays).toEqual([2 * 60_000]);
     expect(checks).toBe(2);
+    // Each Claude check spawns a ~300 MB CLI: an account left signed out stops being re-checked
+    // after an hour of tries and falls back to the hourly cycle.
+    world = [signedOut];
+    delays.length = 0;
+    for (let tick = 0; tick < 40; tick += 1) await monitor.checkNow();
+    expect(delays).toEqual(Array(30).fill(2 * 60_000));
   } finally {
     globalThis.setTimeout = realSetTimeout;
     monitor.stop();
