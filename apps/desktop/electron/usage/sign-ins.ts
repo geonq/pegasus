@@ -16,7 +16,11 @@ interface SignInPaths {
   readonly claudeCommand?: string;
 }
 
-/** A check that could not finish is tried again this soon, a few times, before the hourly cycle. */
+/**
+ * A check that could not finish is tried again this soon, a few times, before the hourly cycle. A
+ * signed-out sign-in is re-checked this often until it works: the owner fixes it outside the app
+ * (Login-Claude.ps1), and the hourly cycle alone left "Signed out" up for up to an hour after that.
+ */
 const RETRY_UNKNOWN_MS = 2 * 60_000;
 const MAX_UNKNOWN_RETRIES = 5;
 const CLAUDE_STATUS_TIMEOUT_MS = 30_000;
@@ -203,11 +207,14 @@ export function startSignInMonitor(
     latest = keepKnownStates(latest, statuses);
     if (retry) clearTimeout(retry);
     retry = undefined;
+    let again = statuses.some((status) => status.state === "signed-out");
     if (!statuses.some((status) => status.state === "unknown")) retriesLeft = MAX_UNKNOWN_RETRIES;
-    else if (!stopped && retriesLeft > 0) {
+    else if (retriesLeft > 0) {
       retriesLeft -= 1;
-      retry = setTimeout(() => void tick().catch(() => undefined), RETRY_UNKNOWN_MS);
+      again = true;
     }
+    if (again && !stopped)
+      retry = setTimeout(() => void tick().catch(() => undefined), RETRY_UNKNOWN_MS);
     const notified = (await readJson<Record<string, string>>(paths.memoryFile)) ?? {};
     const next: Record<string, string> = {};
     for (const status of statuses) {

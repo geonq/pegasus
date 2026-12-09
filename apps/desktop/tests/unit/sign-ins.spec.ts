@@ -120,6 +120,47 @@ test("a check that could not finish keeps the last answer and is retried, not sh
   }
 });
 
+test("a signed-out sign-in is checked again within minutes, so signing in clears it without a restart", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-signins-"));
+  const paths = { stateDir: dir, memoryFile: join(dir, "notices.json") };
+  const signedOut: SignInStatus = {
+    id: "claude-code-account-1",
+    name: "Claude",
+    state: "signed-out",
+  };
+  const ok: SignInStatus = { ...signedOut, state: "ok" };
+  let world: SignInStatus[] = [signedOut];
+  let checks = 0;
+  const realSetTimeout = globalThis.setTimeout;
+  const delays: number[] = [];
+  // Records when the monitor plans its next check instead of waiting minutes for it.
+  globalThis.setTimeout = ((_fn: () => void, ms?: number) => {
+    if (ms !== 20_000) delays.push(ms ?? 0);
+    return realSetTimeout(() => undefined, 0);
+  }) as typeof setTimeout;
+  const monitor = startSignInMonitor(
+    paths,
+    () => undefined,
+    async () => {
+      checks += 1;
+      return world;
+    },
+  );
+  try {
+    await monitor.checkNow();
+    expect(delays).toEqual([2 * 60_000]);
+    world = [ok];
+    await monitor.checkNow();
+    expect(monitor.current()).toEqual([ok]);
+    expect(delays).toEqual([2 * 60_000]);
+    expect(checks).toBe(2);
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    monitor.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("a sign-in never answered stays unknown until a check finishes", () => {
   const timedOut: SignInStatus = { id: "claude-code-account-2", name: "Claude", state: "unknown" };
   expect(keepKnownStates([], [timedOut])).toEqual([timedOut]);
