@@ -18,11 +18,13 @@ interface SignInPaths {
 
 /**
  * A check that could not finish is tried again this soon, a few times, before the hourly cycle. A
- * signed-out sign-in is re-checked this often until it works: the owner fixes it outside the app
+ * signed-out sign-in is re-checked this often for an hour: the owner fixes it outside the app
  * (Login-Claude.ps1), and the hourly cycle alone left "Signed out" up for up to an hour after that.
+ * Capped because every Claude check spawns a ~300 MB `claude auth status`.
  */
 const RETRY_UNKNOWN_MS = 2 * 60_000;
 const MAX_UNKNOWN_RETRIES = 5;
+const MAX_SIGNED_OUT_RECHECKS = 30;
 const CLAUDE_STATUS_TIMEOUT_MS = 30_000;
 
 const run = (file: string, args: readonly string[], env?: NodeJS.ProcessEnv, timeout = 12_000) =>
@@ -201,13 +203,20 @@ export function startSignInMonitor(
   let latest: readonly SignInStatus[] = [];
   let retry: ReturnType<typeof setTimeout> | undefined;
   let retriesLeft = MAX_UNKNOWN_RETRIES;
+  let signedOutRechecksLeft = MAX_SIGNED_OUT_RECHECKS;
   let stopped = false;
   const tick = async () => {
     const statuses = await check(paths);
     latest = keepKnownStates(latest, statuses);
     if (retry) clearTimeout(retry);
     retry = undefined;
-    let again = statuses.some((status) => status.state === "signed-out");
+    let again = false;
+    if (!statuses.some((status) => status.state === "signed-out"))
+      signedOutRechecksLeft = MAX_SIGNED_OUT_RECHECKS;
+    else if (signedOutRechecksLeft > 0) {
+      signedOutRechecksLeft -= 1;
+      again = true;
+    }
     if (!statuses.some((status) => status.state === "unknown")) retriesLeft = MAX_UNKNOWN_RETRIES;
     else if (retriesLeft > 0) {
       retriesLeft -= 1;
