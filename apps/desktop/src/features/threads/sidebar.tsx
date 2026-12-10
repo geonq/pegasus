@@ -1026,6 +1026,18 @@ function WorkspaceFolderContent(
                     role="menuitem"
                     type="button"
                     onClick={(event) =>
+                      wsMenu.runWorkspaceMenuAction(event, () =>
+                        wsMenu.selectWorkspace(workspace.id),
+                      )
+                    }
+                  >
+                    Select folder
+                  </button>
+                  <button
+                    className="workspace-menu__item"
+                    role="menuitem"
+                    type="button"
+                    onClick={(event) =>
                       wsMenu.runWorkspaceMenuAction(event, () => {
                         void api.openWorkspaceInFinder(workspace.id).catch((error: unknown) => {
                           console.error("[renderer] openWorkspaceInFinder failed", error);
