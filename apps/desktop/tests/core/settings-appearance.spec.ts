@@ -261,6 +261,10 @@ async function expectSameDesign(window: Page): Promise<void> {
       .poll(() => elementCssProperty(window, selector, property), selector)
       .toBe(await resolveColor(window, token));
   }
+  // An opaque .main would hide the themed .shell behind it.
+  await expect
+    .poll(() => elementCssProperty(window, ".shell > .main", "background-color"), ".shell > .main")
+    .toBe("rgba(0, 0, 0, 0)");
 }
 
 async function selectThemePreset(window: Page, name: string): Promise<void> {
