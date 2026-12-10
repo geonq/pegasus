@@ -475,3 +475,22 @@ test("focus republishes the selected transcript only when its file changed on di
     await ctx.dispose();
   }
 });
+
+test("focus republishes the transcript when only its size changed, at the same mtime", async () => {
+  const ctx = await createStore();
+  try {
+    const pinned = new Date("2026-12-01T00:00:00.000Z");
+    await utimes(ctx.sessionFile, pinned, pinned);
+    await ctx.store.initialize();
+    const loads = ctx.counts.getTranscript;
+    await ctx.focus(1);
+    expect(ctx.counts.getTranscript).toBe(loads);
+
+    await appendFile(ctx.sessionFile, "{}\n");
+    await utimes(ctx.sessionFile, pinned, pinned);
+    await ctx.focus(2);
+    expect(ctx.counts.getTranscript).toBe(loads + 1);
+  } finally {
+    await ctx.dispose();
+  }
+});
