@@ -247,7 +247,8 @@ async function elementCssProperty(
 /** Each surface reads the same token in every preset, as Default does. */
 async function expectSameDesign(window: Page): Promise<void> {
   const surfaces: readonly (readonly [selector: string, property: string, token: string])[] = [
-    [".main", "background-color", "var(--main)"],
+    // The shell paints the one window background; .main is transparent over it (a8e26af8).
+    [".shell", "background-color", "var(--main)"],
     [".sidebar", "background-color", "var(--sidebar)"],
     [".topbar", "background-color", "var(--main)"],
     [".sidebar__new", "background-color", "var(--surface)"],
