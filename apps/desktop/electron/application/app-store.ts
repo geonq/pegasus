@@ -26,7 +26,6 @@ import type {
   SessionConfig,
   SessionUsageSnapshot,
   SessionDriverEvent,
-  SessionQueuedMessage,
   SessionRef,
   SessionSnapshot,
   WorkspaceRef,
@@ -39,7 +38,6 @@ import { GLOBAL_RUNTIME_WORKSPACE_ID } from "@pi-gui/session-driver/runtime-type
 import {
   type AppView,
   type ComposerAttachment,
-  type ComposerDraftSyncSource,
   type ExtensionCommandCompatibilityRecord,
   type ModelSettingsScopeMode,
   createEmptyDesktopAppState,
@@ -48,22 +46,15 @@ import {
   type DesktopAppState,
   type DesktopAppViewState,
   type ForkThreadInput,
-  type NotificationPreferences,
-  type QueuedComposerMessage,
   type RemoveWorktreeInput,
   type SendChildThreadFollowUpInput,
   type SetChildSupervisionLoopInput,
   type SelectedTranscriptRecord,
   type StartThreadInput,
   type StartupDiagnostic,
-  type ThemeMode,
-  type ThemePresetId,
-  type ThreadGrouping,
   type TranscriptMessage,
   type WorkspaceRecord,
   type WorkspaceSessionTarget,
-  isThemeMode,
-  isThemePresetId,
   type CreateScheduledTaskInput,
   type ScheduledTaskRecord,
   type UpdateScheduledTaskInput,
@@ -97,10 +88,7 @@ import {
 import {
   buildWorktreeRecords,
   buildWorkspaceRecords,
-  cloneComposerAttachment,
   cloneComposerAttachments,
-  latestSessionActivityAt,
-  mergeQueuedComposerMessages,
   mapToRecord,
   previewFromTranscript,
   toSessionQueuedMessages,
@@ -110,7 +98,7 @@ import { decodeTaskWorkbenchTemplate, type TaskWorkbenchTemplate } from "../../c
 import { composerImageSavedSkipMessage } from "../../contracts/composer-attachments";
 import { extensionToolLabels } from "../../contracts/tool-labels";
 import { quarantinePersistedComposerAttachments } from "../ipc/composer-attachment-pixels";
-import { SessionStateMap, type QueuedComposerEditState } from "../conversation/session-state-map";
+import { SessionStateMap } from "../conversation/session-state-map";
 import { serializeExtensionUiState } from "../conversation/session-state-map";
 import { appWorktreeRootMatcher } from "../platform/worktrees/app-worktree-roots";
 import { GitWorktreeManager } from "../platform/worktrees/worktree-manager";
@@ -137,6 +125,9 @@ import { RuntimeSettingsOwner } from "../runtime-settings/runtime-settings-owner
 import { ExtensionDialogs } from "../extensions/extension-dialogs";
 import { SessionCommands } from "../conversation/session-commands";
 import { FocusReconcile } from "../workspace/focus-reconcile";
+import { UiPreferences } from "./ui-preferences";
+import { SessionMarks, reconcilePinnedSessionOrder } from "../conversation/session-marks";
+import { ComposerProjection } from "../conversation/composer-projection";
 import {
   ModelSettingsScope,
   hasStoredModelSettings,
@@ -153,10 +144,6 @@ import {
   readScheduledTasksFile,
   writeScheduledTasksFile,
 } from "../scheduled-tasks/scheduled-task-store";
-import {
-  isSessionActivelyViewed,
-  isSessionVisibleInWindow,
-} from "../conversation/session-visibility";
 
 type StateListener = (state: DesktopAppState) => void;
 type SelectedTranscriptListener = (payload: SelectedTranscriptRecord | null) => void;
@@ -240,8 +227,6 @@ export class DesktopAppStore {
   private readonly initialWorkspacePaths: readonly string[];
   private readonly getWindow: () => BrowserWindow | null;
   private readonly shouldKeepSessionDialogs: (sessionRef: SessionRef) => boolean;
-  private composerDraftSyncTarget: SessionRef | undefined;
-  private composerDraftProjectionNonce = 0;
   private persistUiStateTimer: NodeJS.Timeout | undefined;
   private persistenceReadiness: "pending" | "ready" | "blocked" = "pending";
   private orchestrationSupervisionTimer: NodeJS.Timeout | undefined;
@@ -261,6 +246,9 @@ export class DesktopAppStore {
   private readonly extensionDialogs: ExtensionDialogs;
   private readonly sessionCommands: SessionCommands;
   private readonly focusReconcile: FocusReconcile;
+  private readonly uiPreferences: UiPreferences;
+  private readonly sessionMarks: SessionMarks;
+  private readonly composerProjection: ComposerProjection;
   private readonly limitResumeAt: (() => Promise<number>) | undefined;
   /** Auto-continues per thread since its last finished turn, so a thread cannot loop forever. */
   private readonly limitContinues = new Map<string, number>();
@@ -631,6 +619,42 @@ export class DesktopAppStore {
       invalidateSessionSchemaInfoForWorkspace: (workspaceId) =>
         this.invalidateSessionSchemaInfoForWorkspace(workspaceId),
     });
+
+    this.uiPreferences = new UiPreferences({
+      state: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      initialize: () => this.initialize(),
+      persistUiState: () => this.persistUiState(),
+      emit: () => this.emit(),
+    });
+
+    this.sessionMarks = new SessionMarks({
+      sessionState: this.sessionState,
+      restoredSelectedSessionKeysAwaitingSelection:
+        this.restoredSelectedSessionKeysAwaitingSelection,
+      state: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      initialize: () => this.initialize(),
+      emit: () => this.emit(),
+      persistUiState: () => this.persistUiState(),
+      schedulePersistUiState: () => this.schedulePersistUiState(),
+      withError: (error) => this.withError(error),
+      sessionFromState: (sessionRef) => this.sessionFromState(sessionRef),
+      getWindow: () => this.getWindow(),
+    });
+
+    this.composerProjection = new ComposerProjection({
+      sessionState: this.sessionState,
+      state: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      isSelectedSession: (sessionRef) => this.isSelectedSession(sessionRef),
+    });
   }
 
   cancelPendingDialogsForSession(
@@ -666,6 +690,83 @@ export class DesktopAppStore {
     ...args: Parameters<SessionCommands["finishRuntimeCommandExecution"]>
   ) {
     return this.sessionCommands.finishRuntimeCommandExecution(...args);
+  }
+
+  reorderWorkspaces(...args: Parameters<UiPreferences["reorderWorkspaces"]>) {
+    return this.uiPreferences.reorderWorkspaces(...args);
+  }
+  setSidebarCollapsed(...args: Parameters<UiPreferences["setSidebarCollapsed"]>) {
+    return this.uiPreferences.setSidebarCollapsed(...args);
+  }
+  setWorkspaceDescription(...args: Parameters<UiPreferences["setWorkspaceDescription"]>) {
+    return this.uiPreferences.setWorkspaceDescription(...args);
+  }
+  setThreadGrouping(...args: Parameters<UiPreferences["setThreadGrouping"]>) {
+    return this.uiPreferences.setThreadGrouping(...args);
+  }
+  setWorkspaceCollapsed(...args: Parameters<UiPreferences["setWorkspaceCollapsed"]>) {
+    return this.uiPreferences.setWorkspaceCollapsed(...args);
+  }
+  setNotificationPreferences(...args: Parameters<UiPreferences["setNotificationPreferences"]>) {
+    return this.uiPreferences.setNotificationPreferences(...args);
+  }
+  setIntegratedTerminalShell(...args: Parameters<UiPreferences["setIntegratedTerminalShell"]>) {
+    return this.uiPreferences.setIntegratedTerminalShell(...args);
+  }
+  setEnableTransparency(...args: Parameters<UiPreferences["setEnableTransparency"]>) {
+    return this.uiPreferences.setEnableTransparency(...args);
+  }
+  setThemeMode(...args: Parameters<UiPreferences["setThemeMode"]>) {
+    return this.uiPreferences.setThemeMode(...args);
+  }
+  setThemePresetId(...args: Parameters<UiPreferences["setThemePresetId"]>) {
+    return this.uiPreferences.setThemePresetId(...args);
+  }
+  reorderPinnedSessions(...args: Parameters<SessionMarks["reorderPinnedSessions"]>) {
+    return this.sessionMarks.reorderPinnedSessions(...args);
+  }
+  markSessionRead(...args: Parameters<SessionMarks["markSessionRead"]>) {
+    return this.sessionMarks.markSessionRead(...args);
+  }
+  setSessionSnoozed(...args: Parameters<SessionMarks["setSessionSnoozed"]>) {
+    return this.sessionMarks.setSessionSnoozed(...args);
+  }
+  setSessionPinned(...args: Parameters<SessionMarks["setSessionPinned"]>) {
+    return this.sessionMarks.setSessionPinned(...args);
+  }
+  recordUserMessageRecency(...args: Parameters<SessionMarks["recordUserMessageRecency"]>) {
+    return this.sessionMarks.recordUserMessageRecency(...args);
+  }
+  projectStateForView(...args: Parameters<ComposerProjection["projectStateForView"]>) {
+    return this.composerProjection.projectStateForView(...args);
+  }
+  setComposerDraftForSession(
+    ...args: Parameters<ComposerProjection["setComposerDraftForSession"]>
+  ) {
+    return this.composerProjection.setComposerDraftForSession(...args);
+  }
+  allocateComposerDraftSyncNonce(
+    ...args: Parameters<ComposerProjection["allocateComposerDraftSyncNonce"]>
+  ) {
+    return this.composerProjection.allocateComposerDraftSyncNonce(...args);
+  }
+  updateQueuedComposerMessages(
+    ...args: Parameters<ComposerProjection["updateQueuedComposerMessages"]>
+  ) {
+    return this.composerProjection.updateQueuedComposerMessages(...args);
+  }
+  getQueuedComposerMessages(...args: Parameters<ComposerProjection["getQueuedComposerMessages"]>) {
+    return this.composerProjection.getQueuedComposerMessages(...args);
+  }
+  setQueuedComposerEditState(
+    ...args: Parameters<ComposerProjection["setQueuedComposerEditState"]>
+  ) {
+    return this.composerProjection.setQueuedComposerEditState(...args);
+  }
+  getQueuedComposerEditState(
+    ...args: Parameters<ComposerProjection["getQueuedComposerEditState"]>
+  ) {
+    return this.composerProjection.getQueuedComposerEditState(...args);
   }
 
   /* ── Lifecycle ──────────────────────────────────────────── */
@@ -726,7 +827,7 @@ export class DesktopAppStore {
   }
 
   applyView(view: DesktopAppViewState): DesktopAppState {
-    this.state = this.projectStateForView(view);
+    this.state = this.composerProjection.projectStateForView(view);
     return structuredClone(this.state);
   }
 
@@ -739,7 +840,7 @@ export class DesktopAppStore {
 
   async getStateForView(view: DesktopAppViewState): Promise<DesktopAppState> {
     await this.initialize();
-    return this.projectStateForView(view);
+    return this.composerProjection.projectStateForView(view);
   }
 
   async getSelectedTranscript(): Promise<SelectedTranscriptRecord | null> {
@@ -767,90 +868,12 @@ export class DesktopAppStore {
     view: DesktopAppViewState,
   ): Promise<SelectedTranscriptRecord | null> {
     await this.initialize();
-    const sessionRef = this.selectedSessionRefForView(view);
+    const sessionRef = this.composerProjection.selectedSessionRefForView(view);
     if (!sessionRef) {
       return null;
     }
     await this.ensureTranscriptLoaded(sessionRef);
     return this.buildSelectedTranscriptRecord(sessionRef);
-  }
-
-  projectStateForView(
-    view: DesktopAppViewState,
-    state: DesktopAppState = this.state,
-    previousView?: DesktopAppViewState,
-  ): DesktopAppState {
-    const selectedWorkspaceId = this.resolveViewWorkspaceId(view.selectedWorkspaceId, state);
-    const selectedSessionId = this.resolveViewSessionId(
-      selectedWorkspaceId,
-      view.selectedSessionId,
-      state,
-    );
-    const previousWorkspaceId = previousView
-      ? this.resolveViewWorkspaceId(previousView.selectedWorkspaceId, state)
-      : selectedWorkspaceId;
-    const previousSessionId = previousView
-      ? this.resolveViewSessionId(previousWorkspaceId, previousView.selectedSessionId, state)
-      : selectedSessionId;
-    const selectionChanged =
-      selectedWorkspaceId !== previousWorkspaceId || selectedSessionId !== previousSessionId;
-    const matchesStateSelection =
-      selectedWorkspaceId === state.selectedWorkspaceId &&
-      selectedSessionId === state.selectedSessionId;
-    const syncTargetsProjectedSession =
-      (state.composerDraftSyncSource === "extension-editor-text" ||
-        state.composerDraftSyncSource === "persist" ||
-        state.composerDraftSyncSource === "command" ||
-        state.composerDraftSyncSource === "queued-message-edit") &&
-      this.composerDraftSyncTarget?.workspaceId === selectedWorkspaceId &&
-      this.composerDraftSyncTarget?.sessionId === selectedSessionId;
-    const activeView = view.activeView ?? state.activeView;
-    const sidebarCollapsed = view.sidebarCollapsed ?? state.sidebarCollapsed;
-
-    // No structuredClone: state is written immutably everywhere (every mutation
-    // path rebuilds the objects it touches), so a shallow spread is already a
-    // stable snapshot, and every consumer either only reads it or ships it over
-    // IPC, which structured-clones the payload itself. Deep-cloning here ran
-    // twice per publish and dominated main-process CPU while a thread streamed.
-    return {
-      ...state,
-      selectedWorkspaceId,
-      selectedSessionId,
-      activeView,
-      sidebarCollapsed,
-      composerDraft: this.resolveComposerDraft(selectedWorkspaceId, selectedSessionId),
-      composerDraftSyncSource: selectionChanged
-        ? "selection"
-        : syncTargetsProjectedSession ||
-            (matchesStateSelection &&
-              state.composerDraftSyncSource !== "extension-editor-text" &&
-              state.composerDraftSyncSource !== "persist" &&
-              state.composerDraftSyncSource !== "command" &&
-              state.composerDraftSyncSource !== "queued-message-edit")
-          ? state.composerDraftSyncSource
-          : "state",
-      // A switch already carries its own selection sync. Reuse its nonce so the
-      // push during the switch and the switch's IPC reply agree; a second nonce
-      // made the reply re-apply the empty draft over text typed in between.
-      // Reuse is safe: the renderer re-hydrates the draft whenever the thread changes.
-      composerDraftSyncNonce:
-        selectionChanged &&
-        !(matchesStateSelection && state.composerDraftSyncSource === "selection")
-          ? this.allocateComposerDraftSyncNonce(state.composerDraftSyncNonce)
-          : state.composerDraftSyncNonce,
-      composerAttachments: this.resolveComposerAttachments(selectedWorkspaceId, selectedSessionId),
-      queuedComposerMessages: this.resolveQueuedComposerMessages(
-        selectedWorkspaceId,
-        selectedSessionId,
-      ),
-      editingQueuedMessageId: this.resolveEditingQueuedMessageId(
-        selectedWorkspaceId,
-        selectedSessionId,
-      ),
-      lastError:
-        this.resolveSelectedSessionError(selectedWorkspaceId, selectedSessionId, false) ??
-        (selectedSessionId ? undefined : state.lastError),
-    };
   }
 
   async flushPersistence(): Promise<void> {
@@ -1017,39 +1040,6 @@ export class DesktopAppStore {
     return this.workspaceOwner.removeWorkspace(workspaceId);
   }
 
-  async reorderWorkspaces(order: readonly string[]): Promise<DesktopAppState> {
-    await this.initialize();
-    const primaryIds = new Set(
-      this.state.workspaces.filter((w) => w.kind === "primary").map((w) => w.id),
-    );
-    const sanitized = [...new Set(order)].filter((id) => primaryIds.has(id));
-    this.state = {
-      ...this.state,
-      workspaceOrder: sanitized,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async reorderPinnedSessions(order: readonly string[]): Promise<DesktopAppState> {
-    await this.initialize();
-    const pinnedSessionOrder = reconcilePinnedSessionOrder(
-      this.sessionState.pinnedAtBySession,
-      order,
-    );
-    this.sessionState.pinnedSessionOrder = [...pinnedSessionOrder];
-    this.state = {
-      ...this.state,
-      pinnedSessionOrder,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
   async selectWorkspace(workspaceId: string): Promise<DesktopAppState> {
     return this.workspaceOwner.selectWorkspace(workspaceId);
   }
@@ -1096,192 +1086,6 @@ export class DesktopAppStore {
 
   async unarchiveSession(target: WorkspaceSessionTarget): Promise<DesktopAppState> {
     return this.workspaceOwner.unarchiveSession(target);
-  }
-
-  async markSessionRead(target: WorkspaceSessionTarget): Promise<DesktopAppState> {
-    await this.initialize();
-    const sessionRef = toSessionRef(target);
-    if (!this.sessionFromState(sessionRef)) {
-      return this.withError(`Unknown session: ${target.workspaceId}:${target.sessionId}`);
-    }
-    if (!this.markSessionViewed(sessionRef)) {
-      return structuredClone(this.state);
-    }
-    this.state = {
-      ...this.state,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  /**
-   * Snooze a chat until `until` (ISO time), or wake it now with null. A snoozed chat leaves the
-   * sidebar; when its time comes it returns unread, so it shows under Needs you.
-   */
-  async setSessionSnoozed(
-    target: WorkspaceSessionTarget,
-    until: string | null,
-  ): Promise<DesktopAppState> {
-    await this.initialize();
-    const sessionRef = toSessionRef(target);
-    if (!this.sessionFromState(sessionRef)) {
-      return this.withError(`Unknown session: ${target.workspaceId}:${target.sessionId}`);
-    }
-    const key = sessionKey(sessionRef);
-    if (until !== null) {
-      const at = Date.parse(until);
-      if (!Number.isFinite(at) || at <= Date.now()) {
-        return this.withError("Snooze until a time in the future.");
-      }
-      this.sessionState.snoozedUntilBySession.set(key, new Date(at).toISOString());
-    } else {
-      this.sessionState.snoozedUntilBySession.delete(key);
-    }
-    this.applySnoozeState();
-    this.scheduleSnoozeWake();
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  private snoozeWakeTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /** Wakes the snoozes that are due (unread again) and arms a timer for the next one. */
-  private scheduleSnoozeWake(): void {
-    if (this.snoozeWakeTimer) clearTimeout(this.snoozeWakeTimer);
-    this.snoozeWakeTimer = undefined;
-    const now = Date.now();
-    let next = Number.POSITIVE_INFINITY;
-    const woke = new Set<string>();
-    let anyDue = false;
-    const openKey = this.state.selectedSessionId
-      ? sessionKey({
-          workspaceId: this.state.selectedWorkspaceId,
-          sessionId: this.state.selectedSessionId,
-        })
-      : undefined;
-    for (const [key, until] of [...this.sessionState.snoozedUntilBySession]) {
-      const at = Date.parse(until);
-      if (at <= now) {
-        anyDue = true;
-        this.sessionState.snoozedUntilBySession.delete(key);
-        // The open chat is being looked at; any other comes back unread (older than any activity).
-        if (key !== openKey) {
-          this.sessionState.lastViewedAtBySession.set(key, new Date(0).toISOString());
-          woke.add(key);
-        }
-      } else {
-        next = Math.min(next, at);
-      }
-    }
-    if (anyDue) {
-      this.applySnoozeState(woke);
-      this.persistUiState()
-        .then(() => this.emit())
-        .catch((error: unknown) => console.warn("[snooze] waking a chat failed", error));
-    }
-    if (Number.isFinite(next)) {
-      // setTimeout caps at ~24.8 days; a longer snooze re-arms when this fires.
-      const delay = Math.min(next - now, 2_000_000_000);
-      this.snoozeWakeTimer = setTimeout(() => this.scheduleSnoozeWake(), delay);
-      this.snoozeWakeTimer.unref?.();
-    }
-  }
-
-  /** Mirrors the snooze map onto the projected sessions and state. */
-  private applySnoozeState(unread: ReadonlySet<string> = new Set()): void {
-    const snoozed = this.sessionState.snoozedUntilBySession;
-    this.state = {
-      ...this.state,
-      workspaces: this.state.workspaces.map((workspaceEntry) => ({
-        ...workspaceEntry,
-        sessions: workspaceEntry.sessions.map((entry) => {
-          const key = sessionKey({ workspaceId: workspaceEntry.id, sessionId: entry.id });
-          const until = snoozed.get(key);
-          const wakeUnread = unread.has(key) && entry.status !== "running";
-          if (until === entry.snoozedUntil && !wakeUnread) return entry;
-          const { snoozedUntil: _previous, ...rest } = entry;
-          return {
-            ...rest,
-            ...(until ? { snoozedUntil: until } : {}),
-            ...(wakeUnread
-              ? { hasUnseenUpdate: true, lastViewedAt: new Date(0).toISOString() }
-              : {}),
-          };
-        }),
-      })),
-      snoozedUntilBySession: mapToRecord(snoozed),
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-  }
-
-  async setSessionPinned(
-    target: WorkspaceSessionTarget,
-    pinned: boolean,
-  ): Promise<DesktopAppState> {
-    await this.initialize();
-    const sessionRef = toSessionRef(target);
-    const session = this.sessionFromState(sessionRef);
-    if (!session) {
-      return this.withError(`Unknown session: ${target.workspaceId}:${target.sessionId}`);
-    }
-    if (pinned && session.archivedAt) {
-      return this.withError(
-        `Cannot pin archived session: ${target.workspaceId}:${target.sessionId}`,
-      );
-    }
-
-    const key = sessionKey(sessionRef);
-    const currentPinnedAt = this.sessionState.pinnedAtBySession.get(key);
-    const nextPinnedAt = pinned ? (currentPinnedAt ?? new Date().toISOString()) : undefined;
-    if (currentPinnedAt === nextPinnedAt && session.pinnedAt === nextPinnedAt) {
-      return structuredClone(this.state);
-    }
-
-    if (nextPinnedAt) {
-      this.sessionState.pinnedAtBySession.set(key, nextPinnedAt);
-      this.sessionState.pinnedSessionOrder = [
-        key,
-        ...this.sessionState.pinnedSessionOrder.filter((entry) => entry !== key),
-      ];
-    } else {
-      this.sessionState.pinnedAtBySession.delete(key);
-      this.sessionState.pinnedSessionOrder = this.sessionState.pinnedSessionOrder.filter(
-        (entry) => entry !== key,
-      );
-    }
-
-    const pinnedSessionOrder = reconcilePinnedSessionOrder(
-      this.sessionState.pinnedAtBySession,
-      this.sessionState.pinnedSessionOrder,
-    );
-    this.sessionState.pinnedSessionOrder = [...pinnedSessionOrder];
-    this.state = {
-      ...this.state,
-      workspaces: this.state.workspaces.map((workspaceEntry) =>
-        workspaceEntry.id === target.workspaceId
-          ? {
-              ...workspaceEntry,
-              sessions: workspaceEntry.sessions.map((entry) =>
-                entry.id === target.sessionId
-                  ? {
-                      ...entry,
-                      pinnedAt: nextPinnedAt,
-                    }
-                  : entry,
-              ),
-            }
-          : workspaceEntry,
-      ),
-      pinnedAtBySession: mapToRecord(this.sessionState.pinnedAtBySession),
-      pinnedSessionOrder,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
   }
 
   async syncCurrentWorkspace(): Promise<DesktopAppState> {
@@ -1635,158 +1439,8 @@ export class DesktopAppStore {
       revision: this.state.revision + 1,
     };
     if (activeView === "threads") {
-      this.markSelectedSessionViewedIfVisible();
+      this.sessionMarks.markSelectedSessionViewedIfVisible();
     }
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async setSidebarCollapsed(sidebarCollapsed: boolean): Promise<DesktopAppState> {
-    await this.initialize();
-    if (this.state.sidebarCollapsed === sidebarCollapsed) {
-      return structuredClone(this.state);
-    }
-    this.state = {
-      ...this.state,
-      sidebarCollapsed,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  /** An empty description removes it. */
-  async setWorkspaceDescription(
-    workspaceId: string,
-    description: string,
-  ): Promise<DesktopAppState> {
-    await this.initialize();
-    const { [workspaceId]: _previous, ...others } = this.state.workspaceDescriptions;
-    const text = description.trim();
-    this.state = {
-      ...this.state,
-      workspaceDescriptions: text ? { ...others, [workspaceId]: text } : others,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async setThreadGrouping(threadGrouping: ThreadGrouping): Promise<DesktopAppState> {
-    await this.initialize();
-    if (this.state.threadGrouping === threadGrouping) {
-      return structuredClone(this.state);
-    }
-    this.state = {
-      ...this.state,
-      threadGrouping,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async setWorkspaceCollapsed(workspaceId: string, collapsed: boolean): Promise<DesktopAppState> {
-    await this.initialize();
-    const collapsedWorkspaceIds = new Set(this.state.collapsedWorkspaceIds);
-    if (collapsedWorkspaceIds.has(workspaceId) === collapsed) {
-      return structuredClone(this.state);
-    }
-    if (collapsed) collapsedWorkspaceIds.add(workspaceId);
-    else collapsedWorkspaceIds.delete(workspaceId);
-    this.state = {
-      ...this.state,
-      collapsedWorkspaceIds: [...collapsedWorkspaceIds],
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async setNotificationPreferences(
-    preferences: Partial<NotificationPreferences>,
-  ): Promise<DesktopAppState> {
-    await this.initialize();
-    this.state = {
-      ...this.state,
-      notificationPreferences: {
-        ...this.state.notificationPreferences,
-        ...preferences,
-      },
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async setIntegratedTerminalShell(integratedTerminalShell: string): Promise<DesktopAppState> {
-    await this.initialize();
-    const normalizedShell = integratedTerminalShell.trim();
-    if (this.state.integratedTerminalShell === normalizedShell) {
-      return structuredClone(this.state);
-    }
-    this.state = {
-      ...this.state,
-      integratedTerminalShell: normalizedShell,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async setEnableTransparency(enabled: boolean): Promise<DesktopAppState> {
-    await this.initialize();
-    if (this.state.enableTransparency === enabled) {
-      return structuredClone(this.state);
-    }
-    this.state = {
-      ...this.state,
-      enableTransparency: enabled,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async setThemeMode(themeMode: ThemeMode): Promise<DesktopAppState> {
-    await this.initialize();
-    if (!isThemeMode(themeMode)) {
-      throw new Error(`Unsupported theme mode: ${String(themeMode)}`);
-    }
-    if (this.state.themeMode === themeMode) {
-      return structuredClone(this.state);
-    }
-    this.state = {
-      ...this.state,
-      themeMode,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
-    await this.persistUiState();
-    return this.emit();
-  }
-
-  async setThemePresetId(themePresetId: ThemePresetId): Promise<DesktopAppState> {
-    await this.initialize();
-    if (!isThemePresetId(themePresetId)) {
-      throw new Error(`Unsupported theme preset: ${String(themePresetId)}`);
-    }
-    if (this.state.themePresetId === themePresetId) {
-      return structuredClone(this.state);
-    }
-    this.state = {
-      ...this.state,
-      themePresetId,
-      lastError: undefined,
-      revision: this.state.revision + 1,
-    };
     await this.persistUiState();
     return this.emit();
   }
@@ -2277,7 +1931,7 @@ export class DesktopAppStore {
         this.sessionState.snoozedUntilBySession.set(key, until);
       }
     }
-    this.scheduleSnoozeWake();
+    this.sessionMarks.scheduleSnoozeWake();
     this.sessionState.composerDraftsBySession.clear();
     for (const [key, draft] of Object.entries(persisted.composerDraftsBySession ?? {})) {
       if (draft) {
@@ -2537,7 +2191,7 @@ export class DesktopAppStore {
       const activeView = selectionMoved
         ? this.state.activeView
         : (options.activeView ?? this.state.activeView);
-      const composerDraftSync = this.resolveComposerDraftSync(
+      const composerDraftSync = this.composerProjection.resolveComposerDraftSync(
         selection.workspaceId,
         selection.sessionId,
         draftOptions,
@@ -2575,26 +2229,26 @@ export class DesktopAppStore {
           selection.workspaceId === this.state.selectedWorkspaceId &&
           selection.sessionId === this.state.selectedSessionId
             ? (draftOptions.composerDraft ?? this.state.composerDraft)
-            : this.resolveComposerDraft(
+            : this.composerProjection.resolveComposerDraft(
                 selection.workspaceId,
                 selection.sessionId,
                 draftOptions.composerDraft,
               ),
         composerDraftSyncSource: composerDraftSync.source,
         composerDraftSyncNonce: composerDraftSync.nonce,
-        composerAttachments: this.resolveComposerAttachments(
+        composerAttachments: this.composerProjection.resolveComposerAttachments(
           selection.workspaceId,
           selection.sessionId,
         ),
-        queuedComposerMessages: this.resolveQueuedComposerMessages(
+        queuedComposerMessages: this.composerProjection.resolveQueuedComposerMessages(
           selection.workspaceId,
           selection.sessionId,
         ),
-        editingQueuedMessageId: this.resolveEditingQueuedMessageId(
+        editingQueuedMessageId: this.composerProjection.resolveEditingQueuedMessageId(
           selection.workspaceId,
           selection.sessionId,
         ),
-        lastError: this.resolveSelectedSessionError(
+        lastError: this.composerProjection.resolveSelectedSessionError(
           selection.workspaceId,
           selection.sessionId,
           options.clearLastError,
@@ -2611,7 +2265,7 @@ export class DesktopAppStore {
       this.scheduleOrchestrationSupervision();
 
       if (options.markSelectedSessionViewed ?? true) {
-        this.markSelectedSessionViewedIfVisible();
+        this.sessionMarks.markSelectedSessionViewedIfVisible();
       }
 
       if (options.persistState ?? true) {
@@ -3010,7 +2664,7 @@ export class DesktopAppStore {
       if (event.type === "toolFinished") {
         await this.orchestrationOwner.handleOrchestrationThreadToolResult(event);
       }
-      this.markSessionViewedIfActivelyViewed(event.sessionRef);
+      this.sessionMarks.markSessionViewedIfActivelyViewed(event.sessionRef);
       this.state = this.syncDerivedSessionState(this.state, event.sessionRef);
       if (
         this.orchestrationOwner.hasOrchestrationChildSession(event.sessionRef) ||
@@ -3148,15 +2802,15 @@ export class DesktopAppStore {
         key,
         this.sessionState.lastInteractedAtBySession.get(key),
       ),
-      queuedComposerMessages: this.resolveQueuedComposerMessages(
+      queuedComposerMessages: this.composerProjection.resolveQueuedComposerMessages(
         state.selectedWorkspaceId,
         state.selectedSessionId,
       ),
-      editingQueuedMessageId: this.resolveEditingQueuedMessageId(
+      editingQueuedMessageId: this.composerProjection.resolveEditingQueuedMessageId(
         state.selectedWorkspaceId,
         state.selectedSessionId,
       ),
-      lastError: this.resolveSelectedSessionError(
+      lastError: this.composerProjection.resolveSelectedSessionError(
         state.selectedWorkspaceId,
         state.selectedSessionId,
         false,
@@ -3173,66 +2827,6 @@ export class DesktopAppStore {
       workspaceId: this.state.selectedWorkspaceId,
       sessionId: this.state.selectedSessionId,
     });
-  }
-
-  private selectedSessionRefForView(view: DesktopAppViewState): SessionRef | undefined {
-    const selectedWorkspaceId = this.resolveViewWorkspaceId(view.selectedWorkspaceId, this.state);
-    const selectedSessionId = this.resolveViewSessionId(
-      selectedWorkspaceId,
-      view.selectedSessionId,
-      this.state,
-    );
-    if (!selectedWorkspaceId || !selectedSessionId) {
-      return undefined;
-    }
-
-    return toSessionRef({
-      workspaceId: selectedWorkspaceId,
-      sessionId: selectedSessionId,
-    });
-  }
-
-  private resolveViewWorkspaceId(
-    preferredWorkspaceId: string | undefined,
-    state: DesktopAppState,
-  ): string {
-    if (
-      preferredWorkspaceId &&
-      state.workspaces.some((workspace) => workspace.id === preferredWorkspaceId)
-    ) {
-      return preferredWorkspaceId;
-    }
-    if (
-      state.selectedWorkspaceId &&
-      state.workspaces.some((workspace) => workspace.id === state.selectedWorkspaceId)
-    ) {
-      return state.selectedWorkspaceId;
-    }
-    return state.workspaces[0]?.id ?? "";
-  }
-
-  private resolveViewSessionId(
-    selectedWorkspaceId: string,
-    preferredSessionId: string | undefined,
-    state: DesktopAppState,
-  ): string {
-    const workspace = state.workspaces.find((entry) => entry.id === selectedWorkspaceId);
-    if (!workspace) {
-      return "";
-    }
-    if (
-      preferredSessionId &&
-      workspace.sessions.some((session) => session.id === preferredSessionId)
-    ) {
-      return preferredSessionId;
-    }
-    if (
-      state.selectedWorkspaceId === selectedWorkspaceId &&
-      workspace.sessions.some((session) => session.id === state.selectedSessionId)
-    ) {
-      return state.selectedSessionId;
-    }
-    return workspace.sessions[0]?.id ?? "";
   }
 
   /** One tool-less model call in the chat's workspace with the chat's current model. */
@@ -3464,7 +3058,7 @@ export class DesktopAppStore {
       this.focusReconcile.reconcileWorkspaceOnFocus(activeWorkspaceId);
     }
 
-    if (!this.markSelectedSessionViewedIfVisible()) {
+    if (!this.sessionMarks.markSelectedSessionViewedIfVisible()) {
       return;
     }
 
@@ -3528,17 +3122,20 @@ export class DesktopAppStore {
       selectedWorkspaceId: sessionRef.workspaceId,
       selectedSessionId: sessionRef.sessionId,
       activeView: "threads",
-      composerDraft: this.resolveComposerDraft(sessionRef.workspaceId, sessionRef.sessionId),
+      composerDraft: this.composerProjection.resolveComposerDraft(
+        sessionRef.workspaceId,
+        sessionRef.sessionId,
+      ),
       composerDraftSyncSource: "selection",
       composerDraftSyncNonce: this.allocateComposerDraftSyncNonce(),
-      composerAttachments: this.resolveComposerAttachments(
+      composerAttachments: this.composerProjection.resolveComposerAttachments(
         sessionRef.workspaceId,
         sessionRef.sessionId,
       ),
       lastError: undefined,
       revision: this.state.revision + 1,
     };
-    this.markSessionViewed(sessionRef);
+    this.sessionMarks.markSessionViewed(sessionRef);
     this.schedulePersistUiState();
     const snapshot = this.emit();
     if (this.sessionState.loadedTranscriptKeys.has(sessionKey(sessionRef))) {
@@ -3578,7 +3175,7 @@ export class DesktopAppStore {
       runtimeByWorkspace,
     );
     if (options.markViewed ?? true) {
-      this.markSessionViewed(sessionRef);
+      this.sessionMarks.markSessionViewed(sessionRef);
     }
     this.schedulePersistUiState();
     this.emit();
@@ -3659,272 +3256,8 @@ export class DesktopAppStore {
     );
   }
 
-  private markSelectedSessionViewedIfVisible(): boolean {
-    if (
-      this.state.activeView !== "threads" ||
-      !this.state.selectedWorkspaceId ||
-      !this.state.selectedSessionId
-    ) {
-      return false;
-    }
-
-    const sessionRef = {
-      workspaceId: this.state.selectedWorkspaceId,
-      sessionId: this.state.selectedSessionId,
-    } satisfies SessionRef;
-    if (!isSessionVisibleInWindow(this.state, sessionRef, this.getWindow())) {
-      return false;
-    }
-    if (this.restoredSelectedSessionKeysAwaitingSelection.has(sessionKey(sessionRef))) {
-      return false;
-    }
-
-    return this.markSessionViewed(sessionRef);
-  }
-
-  private markSessionViewedIfActivelyViewed(sessionRef: SessionRef): boolean {
-    const active = isSessionActivelyViewed(this.state, sessionRef, this.getWindow());
-    if (!active) {
-      return false;
-    }
-
-    return this.markSessionViewed(sessionRef);
-  }
-
-  private markSessionViewed(
-    sessionRef: SessionRef,
-    fallbackViewedAt = new Date().toISOString(),
-  ): boolean {
-    const key = sessionKey(sessionRef);
-    const viewedAt = this.resolveViewedAt(sessionRef, fallbackViewedAt);
-    const current = this.sessionState.lastViewedAtBySession.get(key);
-    if (current && current >= viewedAt) {
-      return false;
-    }
-
-    this.sessionState.lastViewedAtBySession.set(key, viewedAt);
-    this.state = {
-      ...this.state,
-      workspaces: this.state.workspaces.map((w) =>
-        w.id === sessionRef.workspaceId
-          ? {
-              ...w,
-              sessions: w.sessions.map((s) =>
-                s.id === sessionRef.sessionId
-                  ? {
-                      ...s,
-                      lastViewedAt: viewedAt,
-                      hasUnseenUpdate: false,
-                    }
-                  : s,
-              ),
-            }
-          : w,
-      ),
-      lastViewedAtBySession: mapToRecord(this.sessionState.lastViewedAtBySession),
-    };
-    return true;
-  }
-
-  /** User-message inject only. Click, open, viewed, create, and focus must not call this. */
-  recordUserMessageRecency(sessionRef: SessionRef, at = new Date().toISOString()): boolean {
-    const key = sessionKey(sessionRef);
-    const current = this.sessionState.lastInteractedAtBySession.get(key);
-    if (current && current >= at) {
-      return false;
-    }
-
-    this.sessionState.lastInteractedAtBySession.set(key, at);
-    this.state = {
-      ...this.state,
-      workspaces: this.state.workspaces.map((workspace) =>
-        workspace.id === sessionRef.workspaceId
-          ? {
-              ...workspace,
-              sessions: workspace.sessions.map((session) =>
-                session.id === sessionRef.sessionId
-                  ? { ...session, lastInteractedAt: at }
-                  : session,
-              ),
-            }
-          : workspace,
-      ),
-      lastInteractedAtBySession: mapToRecord(this.sessionState.lastInteractedAtBySession),
-    };
-    this.schedulePersistUiState();
-    return true;
-  }
-
-  private resolveViewedAt(sessionRef: SessionRef, fallbackViewedAt: string): string {
-    const session = this.findSessionRecord(sessionRef);
-    if (!session) {
-      return fallbackViewedAt;
-    }
-
-    const activityAt = latestSessionActivityAt(
-      session.updatedAt,
-      this.sessionState.transcriptCache.get(sessionKey(sessionRef)) ?? [],
-    );
-    return activityAt > fallbackViewedAt ? activityAt : fallbackViewedAt;
-  }
-
-  private findSessionRecord(sessionRef: SessionRef) {
-    return this.state.workspaces
-      .find((workspace) => workspace.id === sessionRef.workspaceId)
-      ?.sessions.find((session) => session.id === sessionRef.sessionId);
-  }
-
   private clearSessionError(sessionRef: SessionRef): void {
     this.sessionState.sessionErrorsBySession.delete(sessionKey(sessionRef));
-  }
-
-  private resolveComposerDraft(
-    selectedWorkspaceId: string,
-    selectedSessionId: string,
-    explicitDraft?: string,
-  ): string {
-    if (explicitDraft !== undefined) {
-      if (selectedWorkspaceId && selectedSessionId) {
-        const key = sessionKey({ workspaceId: selectedWorkspaceId, sessionId: selectedSessionId });
-        if (explicitDraft) {
-          this.sessionState.composerDraftsBySession.set(key, explicitDraft);
-        } else {
-          this.sessionState.composerDraftsBySession.delete(key);
-        }
-      }
-      return explicitDraft;
-    }
-
-    if (!selectedWorkspaceId || !selectedSessionId) {
-      return "";
-    }
-
-    return (
-      this.sessionState.composerDraftsBySession.get(
-        sessionKey({ workspaceId: selectedWorkspaceId, sessionId: selectedSessionId }),
-      ) ?? ""
-    );
-  }
-
-  private resolveComposerDraftSync(
-    selectedWorkspaceId: string,
-    selectedSessionId: string,
-    options: RefreshStateOptions,
-  ): {
-    readonly source: ComposerDraftSyncSource;
-    readonly nonce: number;
-  } {
-    if (options.composerDraftSyncSource) {
-      return {
-        source: options.composerDraftSyncSource,
-        nonce: this.allocateComposerDraftSyncNonce(),
-      };
-    }
-
-    if (
-      selectedWorkspaceId !== this.state.selectedWorkspaceId ||
-      selectedSessionId !== this.state.selectedSessionId
-    ) {
-      return {
-        source: "selection",
-        nonce: this.allocateComposerDraftSyncNonce(),
-      };
-    }
-
-    return {
-      source: this.state.composerDraftSyncSource,
-      nonce: this.state.composerDraftSyncNonce,
-    };
-  }
-
-  setComposerDraftForSession(
-    sessionRef: SessionRef,
-    draft: string,
-    source: "persist" | "command" | "extension-editor-text" | "queued-message-edit",
-  ): void {
-    const key = sessionKey(sessionRef);
-    if (draft) {
-      this.sessionState.composerDraftsBySession.set(key, draft);
-    } else {
-      this.sessionState.composerDraftsBySession.delete(key);
-    }
-    this.composerDraftSyncTarget = sessionRef;
-    this.state = {
-      ...this.state,
-      composerDraft: this.isSelectedSession(sessionRef) ? draft : this.state.composerDraft,
-      composerDraftSyncSource: source,
-      composerDraftSyncNonce: this.allocateComposerDraftSyncNonce(),
-    };
-  }
-
-  allocateComposerDraftSyncNonce(baseNonce = this.state.composerDraftSyncNonce): number {
-    this.composerDraftProjectionNonce = Math.max(this.composerDraftProjectionNonce, baseNonce) + 1;
-    return this.composerDraftProjectionNonce;
-  }
-
-  private resolveComposerAttachments(
-    selectedWorkspaceId: string,
-    selectedSessionId: string,
-  ): readonly ComposerAttachment[] {
-    if (!selectedWorkspaceId || !selectedSessionId) {
-      return [];
-    }
-
-    return (
-      this.sessionState.composerAttachmentsBySession
-        .get(sessionKey({ workspaceId: selectedWorkspaceId, sessionId: selectedSessionId }))
-        ?.map(cloneComposerAttachment) ?? []
-    );
-  }
-
-  private resolveQueuedComposerMessages(
-    selectedWorkspaceId: string,
-    selectedSessionId: string,
-  ): readonly QueuedComposerMessage[] {
-    if (!selectedWorkspaceId || !selectedSessionId) {
-      return [];
-    }
-
-    return (
-      this.sessionState.queuedComposerMessagesBySession
-        .get(sessionKey({ workspaceId: selectedWorkspaceId, sessionId: selectedSessionId }))
-        ?.filter((message) => message.mode === "followUp")
-        .map((message) => ({
-          ...message,
-          attachments: cloneComposerAttachments(message.attachments),
-        })) ?? []
-    );
-  }
-
-  private resolveEditingQueuedMessageId(
-    selectedWorkspaceId: string,
-    selectedSessionId: string,
-  ): string | undefined {
-    if (!selectedWorkspaceId || !selectedSessionId) {
-      return undefined;
-    }
-
-    return this.sessionState.queuedComposerEditsBySession.get(
-      sessionKey({ workspaceId: selectedWorkspaceId, sessionId: selectedSessionId }),
-    )?.messageId;
-  }
-
-  private resolveSelectedSessionError(
-    selectedWorkspaceId: string,
-    selectedSessionId: string,
-    clearLastError?: boolean,
-  ): string | undefined {
-    if (!selectedWorkspaceId || !selectedSessionId) {
-      return undefined;
-    }
-
-    const key = sessionKey({ workspaceId: selectedWorkspaceId, sessionId: selectedSessionId });
-    if (clearLastError) {
-      this.sessionState.sessionErrorsBySession.delete(key);
-      return undefined;
-    }
-
-    return this.sessionState.sessionErrorsBySession.get(key);
   }
 
   updateSessionConfig(sessionRef: SessionRef, config: SessionConfig | undefined): void {
@@ -3946,47 +3279,6 @@ export class DesktopAppStore {
     } else {
       this.sessionState.sessionUsageBySession.delete(key);
     }
-  }
-
-  updateQueuedComposerMessages(
-    sessionRef: SessionRef,
-    queuedMessages: readonly SessionQueuedMessage[] | undefined,
-  ): void {
-    const key = sessionKey(sessionRef);
-    const next = mergeQueuedComposerMessages(
-      this.sessionState.queuedComposerMessagesBySession.get(key),
-      queuedMessages,
-    );
-    if (next.length > 0) {
-      this.sessionState.queuedComposerMessagesBySession.set(key, next);
-    } else {
-      this.sessionState.queuedComposerMessagesBySession.delete(key);
-    }
-
-    const editState = this.sessionState.queuedComposerEditsBySession.get(key);
-    if (editState && !next.some((message) => message.id === editState.messageId)) {
-      this.sessionState.queuedComposerEditsBySession.delete(key);
-    }
-  }
-
-  getQueuedComposerMessages(sessionRef: SessionRef): readonly QueuedComposerMessage[] {
-    return this.sessionState.queuedComposerMessagesBySession.get(sessionKey(sessionRef)) ?? [];
-  }
-
-  setQueuedComposerEditState(
-    sessionRef: SessionRef,
-    editState: QueuedComposerEditState | undefined,
-  ): void {
-    const key = sessionKey(sessionRef);
-    if (editState) {
-      this.sessionState.queuedComposerEditsBySession.set(key, editState);
-    } else {
-      this.sessionState.queuedComposerEditsBySession.delete(key);
-    }
-  }
-
-  getQueuedComposerEditState(sessionRef: SessionRef): QueuedComposerEditState | undefined {
-    return this.sessionState.queuedComposerEditsBySession.get(sessionKey(sessionRef));
   }
 
   private syncSelectedSessionHydrationState(
@@ -4032,7 +3324,7 @@ export class DesktopAppStore {
             }
           : workspace,
       ),
-      composerAttachments: this.resolveComposerAttachments(
+      composerAttachments: this.composerProjection.resolveComposerAttachments(
         state.selectedWorkspaceId,
         state.selectedSessionId,
       ),
@@ -4122,23 +3414,6 @@ function isSessionLeasedError(error: unknown): error is SessionLeasedError {
 }
 
 export { resolveAgentDir } from "../platform/agent-dir";
-
-function reconcilePinnedSessionOrder(
-  pinnedAtBySession: ReadonlyMap<string, string>,
-  preferredOrder: readonly string[],
-): readonly string[] {
-  const pinnedKeys = new Set(pinnedAtBySession.keys());
-  const ordered = [...new Set(preferredOrder)].filter((key) => pinnedKeys.has(key));
-  const seen = new Set(ordered);
-  const missing = [...pinnedAtBySession.keys()]
-    .filter((key) => !seen.has(key))
-    .sort((left, right) => {
-      const leftPinnedAt = pinnedAtBySession.get(left) ?? "";
-      const rightPinnedAt = pinnedAtBySession.get(right) ?? "";
-      return rightPinnedAt.localeCompare(leftPinnedAt);
-    });
-  return [...ordered, ...missing];
-}
 
 function resolveSelectedWorkspaceIdFromCatalog(
   preferredWorkspaceId: string,
