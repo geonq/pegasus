@@ -120,6 +120,19 @@ test("viewed marks are idempotent: the same or an older time does not count as a
   expect(marks.markSessionViewed(s2, "2026-12-11T00:00:00.000Z")).toBe(true);
 });
 
+test("viewing a thread clears its unseen marker and leaves the other threads' markers alone", () => {
+  const { marks, state } = marksHarness();
+  const unseen = (id: string) =>
+    state().workspaces[0]?.sessions.find((entry) => entry.id === id)?.hasUnseenUpdate;
+  const sessions = state().workspaces[0]?.sessions ?? [];
+  state().workspaces[0]!.sessions = sessions.map((entry) => ({ ...entry, hasUnseenUpdate: true }));
+  expect(unseen("s2")).toBe(true);
+  expect(marks.markSessionViewed(s2, "2026-12-10T00:00:00.000Z")).toBe(true);
+  expect(unseen("s2")).toBe(false);
+  expect(unseen("s1")).toBe(true);
+  expect(unseen("s3")).toBe(true);
+});
+
 test("a view is stamped no earlier than the thread's latest activity", () => {
   const { marks, sessionState, state } = marksHarness();
   // Viewing "in the past" still covers the thread's own updatedAt, so it reads as seen.
