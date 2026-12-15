@@ -26,6 +26,7 @@ export interface AppStartupHost {
     | "readUiState"
     | "restorePersistedUiState"
     | "schedulePersistUiState"
+    | "trackStartupRefresh"
     | "validatePersistedAttachments"
   >;
   readonly timers: Pick<
@@ -121,6 +122,9 @@ export class AppStartup {
   }
   private migrateLegacyPersistence(persisted: LegacyPersistedUiState) {
     return this.host.persistence.migrateLegacyPersistence(persisted);
+  }
+  private trackStartupRefresh(refresh: Promise<void>) {
+    this.host.persistence.trackStartupRefresh(refresh);
   }
   private schedulePersistUiState() {
     this.host.persistence.schedulePersistUiState();
@@ -340,22 +344,27 @@ export class AppStartup {
           timer.unref();
         }
       }
-      setTimeout(() => {
-        void this.refreshState({
-          refreshWorktrees: true,
-          hydrateSelectedSession: false,
-          markSelectedSessionViewed: false,
-        })
-          .then(() => this.workspaceOwner.reconcileWorktrees())
-          .catch((error: unknown) => {
-            void this.withError(error).catch((reportError: unknown) => {
-              console.error(
-                "[app-store] failed to publish startup worktree refresh error",
-                reportError,
-              );
-            });
-          });
-      }, 0);
+      this.trackStartupRefresh(
+        new Promise<void>((resolve) => {
+          setTimeout(() => {
+            void this.refreshState({
+              refreshWorktrees: true,
+              hydrateSelectedSession: false,
+              markSelectedSessionViewed: false,
+            })
+              .then(() => this.workspaceOwner.reconcileWorktrees())
+              .catch((error: unknown) =>
+                this.withError(error).catch((reportError: unknown) => {
+                  console.error(
+                    "[app-store] failed to publish startup worktree refresh error",
+                    reportError,
+                  );
+                }),
+              )
+              .finally(resolve);
+          }, 0);
+        }),
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error("[app-store] startup recovery failed", error);
