@@ -63,6 +63,7 @@ export class UiStatePersistence {
   private readonly uiStateFilePath: string;
   private persistUiStateTimer: NodeJS.Timeout | undefined;
   persistenceReadiness: "pending" | "ready" | "blocked" = "pending";
+  private startupRefresh: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly host: UiStatePersistenceHost,
@@ -111,6 +112,11 @@ export class UiStatePersistence {
     return this.host.persistScheduledTasks();
   }
 
+  /** Startup's deferred refresh writes ui-state.json on its own; flush must outlast it. */
+  trackStartupRefresh(refresh: Promise<void>): void {
+    this.startupRefresh = refresh;
+  }
+
   async flushPersistence(): Promise<void> {
     this.streamingUiPublisher.clear();
     this.streamingStatePublisher.cancel();
@@ -122,6 +128,8 @@ export class UiStatePersistence {
 
     await this.persistUiState();
     await this.persistScheduledTasks();
+    // Whoever deletes the data folder or quits after this resolves must not race that write.
+    await this.startupRefresh;
   }
 
   restorePersistedUiState(persisted: LegacyPersistedUiState): void {
