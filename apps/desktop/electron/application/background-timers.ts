@@ -16,6 +16,10 @@ export interface BackgroundTimersHost {
   fireDueScheduledTasks(): Promise<DesktopAppState>;
 }
 
+// A failing tick leaves nextRunAt due, so re-arming at once would spin; retry after a doubling backoff.
+const SUPERVISION_RETRY_BACKOFF_MS = 30_000;
+const SUPERVISION_RETRY_BACKOFF_MAX_MS = 300_000;
+
 /** The two wake-up timers: subagent supervision loops and due scheduled tasks (and their file). */
 export class BackgroundTimers {
   readonly scheduledTasksFilePath: string;
@@ -23,13 +27,17 @@ export class BackgroundTimers {
   private orchestrationSupervisionTimer: NodeJS.Timeout | undefined;
   private scheduledOrchestrationSupervisionRunAt: string | undefined;
   private supervisionTickInFlight = false;
+  private supervisionRetryBackoffMs = 0;
+  private supervisionNotBeforeMs = 0;
+  private readonly retryBackoffBaseMs: number;
   private scheduledTaskTimer: NodeJS.Timeout | undefined;
   private scheduledTaskWakeAt: string | undefined;
 
   constructor(
     private readonly host: BackgroundTimersHost,
-    options: { readonly userDataDir: string },
+    options: { readonly userDataDir: string; readonly supervisionRetryBackoffMs?: number },
   ) {
+    this.retryBackoffBaseMs = options.supervisionRetryBackoffMs ?? SUPERVISION_RETRY_BACKOFF_MS;
     this.scheduledTasksFilePath = join(options.userDataDir, "scheduled-tasks.json");
   }
 
@@ -74,7 +82,11 @@ export class BackgroundTimers {
     if (!nextRunAt) {
       return;
     }
-    const delayMs = Math.max(0, Date.parse(nextRunAt) - Date.now());
+    const delayMs = Math.max(
+      0,
+      Date.parse(nextRunAt) - Date.now(),
+      this.supervisionNotBeforeMs - Date.now(),
+    );
     this.orchestrationSupervisionTimer = setTimeout(() => {
       this.orchestrationSupervisionTimer = undefined;
       this.scheduledOrchestrationSupervisionRunAt = undefined;
@@ -130,6 +142,7 @@ export class BackgroundTimers {
 
   private async runOrchestrationSupervisionTick(): Promise<void> {
     this.supervisionTickInFlight = true;
+    let succeeded = false;
     try {
       await this.initialize();
       const result = this.orchestrationOwner.reconcileDueSupervisionLoops();
@@ -137,8 +150,18 @@ export class BackgroundTimers {
         await this.persistUiState();
         this.emit();
       }
+      succeeded = true;
     } finally {
       this.supervisionTickInFlight = false;
+      this.supervisionRetryBackoffMs = succeeded
+        ? 0
+        : Math.min(
+            this.supervisionRetryBackoffMs
+              ? this.supervisionRetryBackoffMs * 2
+              : this.retryBackoffBaseMs,
+            Math.max(SUPERVISION_RETRY_BACKOFF_MAX_MS, this.retryBackoffBaseMs),
+          );
+      this.supervisionNotBeforeMs = succeeded ? 0 : Date.now() + this.supervisionRetryBackoffMs;
       this.scheduleOrchestrationSupervision();
     }
   }
