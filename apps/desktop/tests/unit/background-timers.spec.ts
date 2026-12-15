@@ -43,7 +43,6 @@ function createHost(firstRunAt: string) {
   return {
     host,
     reconciles: () => reconciles,
-    initializes: () => initializes,
     releaseInitialize: () => releaseInitialize(),
   };
 }
