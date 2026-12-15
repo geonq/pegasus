@@ -22,6 +22,7 @@ export class BackgroundTimers {
   scheduledTasksWritable = false;
   private orchestrationSupervisionTimer: NodeJS.Timeout | undefined;
   private scheduledOrchestrationSupervisionRunAt: string | undefined;
+  private supervisionTickInFlight = false;
   private scheduledTaskTimer: NodeJS.Timeout | undefined;
   private scheduledTaskWakeAt: string | undefined;
 
@@ -52,6 +53,11 @@ export class BackgroundTimers {
   }
 
   scheduleOrchestrationSupervision(): void {
+    // A running tick has not advanced nextRunAt yet (it waits for startup first), so arming now would
+    // fire a second, immediate tick. The tick re-arms from the advanced value when it settles.
+    if (this.supervisionTickInFlight) {
+      return;
+    }
     const nextRunAt = orchestration.nextSupervisionRunAt(this.state.orchestrationChildren);
     if (
       nextRunAt &&
@@ -123,12 +129,17 @@ export class BackgroundTimers {
   }
 
   private async runOrchestrationSupervisionTick(): Promise<void> {
-    await this.initialize();
-    const result = this.orchestrationOwner.reconcileDueSupervisionLoops();
-    if (result.changed) {
-      await this.persistUiState();
-      this.emit();
+    this.supervisionTickInFlight = true;
+    try {
+      await this.initialize();
+      const result = this.orchestrationOwner.reconcileDueSupervisionLoops();
+      if (result.changed) {
+        await this.persistUiState();
+        this.emit();
+      }
+    } finally {
+      this.supervisionTickInFlight = false;
+      this.scheduleOrchestrationSupervision();
     }
-    this.scheduleOrchestrationSupervision();
   }
 }
