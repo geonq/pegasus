@@ -123,7 +123,7 @@ test("new thread hides the onboarding notice after picking a thread model", asyn
     await modelBadge.click();
     const dropdown = window.locator(".new-thread__hint .model-selector__dropdown").first();
     const option = (label: string) => dropdown.getByRole("button", { name: label, exact: true });
-    await expect(option("GPT-6.1 Sol")).toBeVisible();
+    await expect(option("GPT-6.2 Sol")).toBeVisible();
     await expect(option("GPT-6 Luna")).toBeVisible();
     const modelFilter = dropdown.locator(".model-selector__filter-input");
     await expect(modelFilter).toBeFocused();
@@ -132,7 +132,7 @@ test("new thread hides the onboarding notice after picking a thread model", asyn
     await expect(modelBadge).toHaveText("Pick a model");
     await modelFilter.fill("luna");
     await expect(option("GPT-6 Luna")).toBeVisible();
-    await expect(option("GPT-6.1 Sol")).toHaveCount(0);
+    await expect(option("GPT-6.2 Sol")).toHaveCount(0);
     await option("GPT-6 Luna").click();
 
     await expect(modelBadge).toHaveAccessibleName("OpenAI · GPT-6 Luna");
@@ -258,7 +258,7 @@ test("refreshing after a provider becomes available auto-enables that provider's
 
     await modelBadge.click();
     const dropdown = window.locator(".new-thread__hint .model-selector__dropdown").first();
-    await expect(dropdown.getByRole("button", { name: "GPT-6.1 Sol", exact: true })).toBeVisible();
+    await expect(dropdown.getByRole("button", { name: "GPT-6.2 Sol", exact: true })).toBeVisible();
     await expect(dropdown.getByRole("button", { name: "GPT-6 Luna", exact: true })).toBeVisible();
   } finally {
     await harness.close();
@@ -273,7 +273,7 @@ test("settings do not show stale enabled-model pills when no providers are conne
   await seedAgentDir(agentDir, {
     withOpenAiAuth: false,
     withDefaultModel: false,
-    enabledModels: ["openai/gpt-6.1-sol", "openai/gpt-6-luna"],
+    enabledModels: ["openai/gpt-6.2-sol", "openai/gpt-6-luna"],
   });
   const harness = await launchDesktop(userDataDir, {
     agentDir,
@@ -300,7 +300,7 @@ test("settings do not show stale enabled-model pills when no providers are conne
       has: window.locator(".settings-section__title", { hasText: "Enabled models" }),
     });
     await expect(enabledModelsSection).toContainText("No connected models available yet.");
-    await expect(enabledModelsSection).not.toContainText("openai/gpt-6.1-sol");
+    await expect(enabledModelsSection).not.toContainText("openai/gpt-6.2-sol");
     await expect(enabledModelsSection).not.toContainText("openai/gpt-6-luna");
     await expect(enabledModelsSection.locator(".settings-section__title")).toContainText("0 of 0");
   } finally {

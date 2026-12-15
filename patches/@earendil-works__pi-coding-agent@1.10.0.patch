@@ -1,8 +1,8 @@
 diff --git a/dist/utils/shell.js b/dist/utils/shell.js
-index 5e416a1..a0139e0 100644
+index a24d8d2..2a3910c 100644
 --- a/dist/utils/shell.js
 +++ b/dist/utils/shell.js
-@@ -120,7 +120,12 @@ export function getShellConfig(customShellPath) {
+@@ -174,7 +174,12 @@ export function getShellConfig(customShellPath) {
  }
  export const POWERSHELL_ARGS = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"];
  /** Resolve PowerShell on Windows, preferring PowerShell 7 when available. */

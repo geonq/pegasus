@@ -626,7 +626,7 @@ export async function seedAgentDir(
   const {
     withOpenAiAuth = true,
     withDefaultModel = true,
-    enabledModels = ["openai/gpt-6.1-sol", "openai/gpt-6-luna"],
+    enabledModels = ["openai/gpt-6.2-sol", "openai/gpt-6-luna"],
   } = options;
   await mkdir(agentDir, { recursive: true });
   await writeFile(
@@ -646,7 +646,7 @@ export async function seedAgentDir(
     join(agentDir, "settings.json"),
     `${JSON.stringify(
       {
-        ...(withDefaultModel ? { defaultProvider: "openai", defaultModel: "gpt-6.1-sol" } : {}),
+        ...(withDefaultModel ? { defaultProvider: "openai", defaultModel: "gpt-6.2-sol" } : {}),
         defaultThinkingLevel: "medium",
         enabledModels,
       },

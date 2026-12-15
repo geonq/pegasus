@@ -32,8 +32,8 @@ test("shift-click in the new-chat model picker starts one worktree chat per mode
     const hint = window.locator(".new-thread__hint");
     const modelBadge = hint.locator(".model-selector__badge").first();
     await modelBadge.click();
-    await hint.getByRole("button", { name: "GPT-6.1 Sol", exact: true }).click();
-    await expect(modelBadge).toHaveAttribute("aria-label", /GPT-6.1 Sol$/i);
+    await hint.getByRole("button", { name: "GPT-6.2 Sol", exact: true }).click();
+    await expect(modelBadge).toHaveAttribute("aria-label", /GPT-6.2 Sol$/i);
 
     await modelBadge.click();
     await expect(hint.locator(".model-selector__hint")).toContainText("Shift-click");
@@ -41,7 +41,7 @@ test("shift-click in the new-chat model picker starts one worktree chat per mode
     await luna.click({ modifiers: ["Shift"] });
     // The menu stays open and marks the extra model; the main model is unchanged.
     await expect(luna).toHaveAttribute("data-compared", "");
-    await expect(modelBadge).toHaveAttribute("aria-label", /GPT-6.1 Sol$/i);
+    await expect(modelBadge).toHaveAttribute("aria-label", /GPT-6.2 Sol$/i);
     await window.keyboard.press("Escape");
 
     const chips = window.getByTestId("compare-models");
@@ -63,7 +63,7 @@ test("shift-click in the new-chat model picker starts one worktree chat per mode
         },
         { timeout: 60_000 },
       )
-      .toEqual(["gpt-6-luna", "gpt-6.1-sol"]);
+      .toEqual(["gpt-6-luna", "gpt-6.2-sol"]);
 
     // Both chats live in separate worktrees, and nothing ran in the main checkout.
     const state = await getDesktopState(window);
@@ -78,7 +78,7 @@ test("shift-click in the new-chat model picker starts one worktree chat per mode
     const selected = worktrees
       .flatMap((workspace) => workspace.sessions)
       .find((session) => session.id === state.selectedSessionId);
-    expect(selected?.config?.modelId).toBe("gpt-6.1-sol");
+    expect(selected?.config?.modelId).toBe("gpt-6.2-sol");
 
     // The picker resets for the next chat.
     await openNewThread(window);

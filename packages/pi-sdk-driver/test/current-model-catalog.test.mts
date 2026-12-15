@@ -1,6 +1,31 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { currentDesktopModels } from "../dist/current-model-catalog.js";
+
+await test("the bundled Pi catalog offers GPT-6.2 and GPT-6.3 in the picker", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-gui-catalog-"));
+  try {
+    await writeFile(join(dir, "auth.json"), "{}\n");
+    const runtime = await ModelRuntime.create({
+      authPath: join(dir, "auth.json"),
+      modelsPath: null,
+      refreshOnCreate: false,
+    });
+    const picker = currentDesktopModels(runtime.getModels());
+    for (const provider of ["openai", "openai-codex"]) {
+      const ids = picker.filter((m) => m.provider === provider).map((m) => m.id);
+      for (const id of ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"]) {
+        assert.ok(ids.includes(id), `${provider}/${id} missing from the picker: ${ids.join(", ")}`);
+      }
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 await test("Claude pickers keep the newest offered version per family and canonical aliases", () => {
   const ids = [

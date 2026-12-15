@@ -43,8 +43,8 @@ test("switches between app-global and per-repo model scope while worktrees inher
     });
     await expect(window.locator(".chat-header__title")).toHaveText("Repo A global session");
     await expectComposerModelState(window, {
-      activeModel: "OpenAI · GPT-6.1 Sol",
-      visibleModelLabels: ["GPT-6.1 Sol", "GPT-6 Luna"],
+      activeModel: "OpenAI · GPT-6.2 Sol",
+      visibleModelLabels: ["GPT-6.2 Sol", "GPT-6 Luna"],
       hiddenModelLabels: ["GPT-6.1 Terra"],
     });
 
@@ -53,8 +53,8 @@ test("switches between app-global and per-repo model scope while worktrees inher
     });
     await expect(window.locator(".chat-header__title")).toHaveText("Repo B global session");
     await expectComposerModelState(window, {
-      activeModel: "OpenAI · GPT-6.1 Sol",
-      visibleModelLabels: ["GPT-6.1 Sol", "GPT-6 Luna"],
+      activeModel: "OpenAI · GPT-6.2 Sol",
+      visibleModelLabels: ["GPT-6.2 Sol", "GPT-6 Luna"],
       hiddenModelLabels: ["GPT-6.1 Terra"],
     });
 
@@ -62,7 +62,7 @@ test("switches between app-global and per-repo model scope while worktrees inher
     await openSettingsSection(window, "Models");
     await expect(settingsWorkspacePicker(window)).toHaveCount(0);
     await expect(window.getByLabel("Default model", { exact: true })).toHaveValue(
-      "openai:gpt-6.1-sol",
+      "openai:gpt-6.2-sol",
     );
 
     await openSettingsSection(window, "General");
@@ -77,12 +77,12 @@ test("switches between app-global and per-repo model scope while worktrees inher
     await settingsWorkspacePicker(window).selectOption({ label: rootWorkspaceA.name });
     await expect(settingsWorkspacePicker(window)).toHaveValue(rootWorkspaceA.id);
     await expect(window.getByLabel("Default model", { exact: true })).toHaveValue(
-      "openai:gpt-6.1-sol",
+      "openai:gpt-6.2-sol",
     );
     await setEnabledModels(
       window,
       ["openai/gpt-6-luna", "openai/gpt-5.6-terra"],
-      ["openai/gpt-6.1-sol"],
+      ["openai/gpt-6.2-sol"],
     );
     await window.getByLabel("Default model", { exact: true }).selectOption("openai:gpt-6-luna");
     await expect(window.getByLabel("Default model", { exact: true })).toHaveValue(
@@ -91,14 +91,14 @@ test("switches between app-global and per-repo model scope while worktrees inher
 
     await settingsWorkspacePicker(window).selectOption({ label: rootWorkspaceB.name });
     await expect(window.getByLabel("Default model", { exact: true })).toHaveValue(
-      "openai:gpt-6.1-sol",
+      "openai:gpt-6.2-sol",
     );
 
     await window.getByRole("button", { name: "Back to app", exact: true }).click();
     await selectSession(window, "Repo B global session");
     await expectComposerModelState(window, {
-      activeModel: "OpenAI · GPT-6.1 Sol",
-      visibleModelLabels: ["GPT-6.1 Sol", "GPT-6 Luna"],
+      activeModel: "OpenAI · GPT-6.2 Sol",
+      visibleModelLabels: ["GPT-6.2 Sol", "GPT-6 Luna"],
       hiddenModelLabels: ["GPT-6.1 Terra"],
     });
 
@@ -113,7 +113,7 @@ test("switches between app-global and per-repo model scope while worktrees inher
     await expectComposerModelState(window, {
       activeModel: "OpenAI · GPT-6 Luna",
       visibleModelLabels: ["GPT-6 Luna", "GPT-6.1 Terra"],
-      hiddenModelLabels: ["GPT-6.1 Sol"],
+      hiddenModelLabels: ["GPT-6.2 Sol"],
     });
 
     await openNewThread(window);
@@ -121,7 +121,7 @@ test("switches between app-global and per-repo model scope while worktrees inher
     await expectNewThreadModelState(window, {
       activeModel: "OpenAI · GPT-6 Luna",
       visibleModelLabels: ["GPT-6 Luna", "GPT-6.1 Terra"],
-      hiddenModelLabels: ["GPT-6.1 Sol"],
+      hiddenModelLabels: ["GPT-6.2 Sol"],
     });
     await window.locator(".session-row--active .session-row__select").first().click();
     await expect(window.getByTestId("new-thread-composer")).toHaveCount(0);
@@ -141,12 +141,12 @@ test("switches between app-global and per-repo model scope while worktrees inher
     ).toBeTruthy();
     await setEnabledModels(
       window,
-      ["openai/gpt-6.1-sol", "openai/gpt-5.6-terra"],
+      ["openai/gpt-6.2-sol", "openai/gpt-5.6-terra"],
       ["openai/gpt-6-luna"],
     );
-    await window.getByLabel("Default model", { exact: true }).selectOption("openai:gpt-6.1-sol");
+    await window.getByLabel("Default model", { exact: true }).selectOption("openai:gpt-6.2-sol");
     await expect(window.getByLabel("Default model", { exact: true })).toHaveValue(
-      "openai:gpt-6.1-sol",
+      "openai:gpt-6.2-sol",
     );
 
     await window.getByRole("button", { name: "Back to app", exact: true }).click();
@@ -154,7 +154,7 @@ test("switches between app-global and per-repo model scope while worktrees inher
       window.getByRole("button", { name: "OpenAI · GPT-6.1 Terra" }).first(),
     ).toBeVisible();
     await expectComposerModelOptions(window, {
-      visibleModelLabels: ["GPT-6.1 Sol", "GPT-6.1 Terra"],
+      visibleModelLabels: ["GPT-6.2 Sol", "GPT-6.1 Terra"],
       hiddenModelLabels: ["GPT-6 Luna"],
     });
 
@@ -162,7 +162,7 @@ test("switches between app-global and per-repo model scope while worktrees inher
     await composer.fill("/model");
     const optionsMenu = window.getByTestId("slash-options-menu");
     await expect(optionsMenu).toBeVisible();
-    await expect(optionsMenu).toContainText("GPT-6.1 Sol");
+    await expect(optionsMenu).toContainText("GPT-6.2 Sol");
     await expect(optionsMenu).toContainText("GPT-6.1 Terra");
     await expect(optionsMenu).not.toContainText("GPT-6 Luna");
   } finally {
