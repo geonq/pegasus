@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { mock } from "node:test";
 import { expect, test } from "@playwright/test";
 import { JsonCatalogStore } from "@pi-gui/catalogs/node";
 import { createJiti } from "jiti";
@@ -232,6 +233,35 @@ test("a state change writes ui-state.json at once, and a draft edit writes it af
       .toBe("typed later");
   } finally {
     await ctx.dispose();
+  }
+});
+
+test("draft changes inside the debounce window make one write, 250 ms after the last change", async () => {
+  const { UiStatePersistence } = await jiti.import<
+    typeof import("../../electron/persistence/ui-state-persistence")
+  >("../../electron/persistence/ui-state-persistence.ts");
+  const persistence = new UiStatePersistence({} as never, { userDataDir: tmpdir() });
+  let writes = 0;
+  persistence.persistUiState = async () => {
+    writes += 1;
+  };
+  persistence.persistenceReadiness = "ready";
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    persistence.schedulePersistUiState();
+    mock.timers.tick(200);
+    persistence.schedulePersistUiState();
+    mock.timers.tick(200);
+    persistence.schedulePersistUiState();
+    // 400 ms after the first change, but only 200 ms after the last: nothing written yet.
+    mock.timers.tick(249);
+    expect(writes).toBe(0);
+    mock.timers.tick(1);
+    expect(writes).toBe(1);
+    mock.timers.tick(1000);
+    expect(writes).toBe(1);
+  } finally {
+    mock.timers.reset();
   }
 });
 
