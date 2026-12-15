@@ -40,7 +40,12 @@ function createHost(firstRunAt: string) {
     persistUiState: async () => {},
     fireDueScheduledTasks: async () => ({}) as DesktopAppState,
   };
-  return { host, reconciles: () => reconciles, releaseInitialize: () => releaseInitialize() };
+  return {
+    host,
+    reconciles: () => reconciles,
+    initializes: () => initializes,
+    releaseInitialize: () => releaseInitialize(),
+  };
 }
 
 test("a re-arm while a tick waits on startup does not arm a second tick before nextRunAt advances", async () => {
@@ -61,6 +66,7 @@ test("a re-arm while a tick waits on startup does not arm a second tick before n
 // loop `advanceMs` out, like the real one.
 function createFlakyHost(options: {
   readonly advanceMs: number;
+  readonly alwaysFailInitialize?: boolean;
   readonly failInitializeOnce?: boolean;
   readonly failReconcileOnce?: boolean;
 }) {
@@ -81,7 +87,8 @@ function createFlakyHost(options: {
     state: () => ({ orchestrationChildren: children }) as unknown as DesktopAppState,
     initialize: async () => {
       initializes += 1;
-      if (options.failInitializeOnce && initializes === 1) throw new Error("initialize failed");
+      if (options.alwaysFailInitialize || (options.failInitializeOnce && initializes === 1))
+        throw new Error("initialize failed");
     },
     emit: () => ({}) as DesktopAppState,
     persistUiState: async () => {},
@@ -90,6 +97,7 @@ function createFlakyHost(options: {
   return {
     host,
     reconciles: () => reconciles,
+    initializes: () => initializes,
     nextRunAt: () => children[0]?.supervisionLoop?.nextRunAt,
   };
 }
@@ -107,7 +115,10 @@ for (const failing of ["failInitializeOnce", "failReconcileOnce"] as const) {
     console.error = () => {};
     try {
       const ctx = createFlakyHost({ advanceMs: 60_000, [failing]: true });
-      const timers = new BackgroundTimers(ctx.host, { userDataDir: "unused" });
+      const timers = new BackgroundTimers(ctx.host, {
+        userDataDir: "unused",
+        supervisionRetryBackoffMs: 40,
+      });
       timers.scheduleOrchestrationSupervision();
       await expect.poll(() => ctx.reconciles(), { timeout: 3000 }).toBe(1);
     } finally {
@@ -115,3 +126,22 @@ for (const failing of ["failInitializeOnce", "failReconcileOnce"] as const) {
     }
   });
 }
+
+test("a tick that keeps failing retries on a backoff instead of spinning", async () => {
+  const errors = console.error;
+  console.error = () => {};
+  try {
+    const ctx = createFlakyHost({ advanceMs: 60_000, alwaysFailInitialize: true });
+    const timers = new BackgroundTimers(ctx.host, {
+      userDataDir: "unused",
+      supervisionRetryBackoffMs: 200,
+    });
+    timers.scheduleOrchestrationSupervision();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    // First try at ~30 ms, then retries at +200 ms and +400 ms: three at most, not hundreds.
+    expect(ctx.initializes()).toBeLessThanOrEqual(4);
+    expect(ctx.initializes()).toBeGreaterThanOrEqual(2);
+  } finally {
+    console.error = errors;
+  }
+});
