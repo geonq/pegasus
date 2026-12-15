@@ -541,8 +541,8 @@ test("shows and selects the newest GPT-6 Sol from the upgraded Pi model catalog"
     await badge.click();
     const dropdown = window.locator(".composer__bar .model-selector__dropdown").first();
     await expect(dropdown.getByRole("button", { name: "GPT-6 Luna", exact: true })).toBeVisible();
-    await dropdown.getByRole("button", { name: "GPT-6.1 Sol", exact: true }).click();
-    await expect(badge).toHaveAccessibleName("OpenAI · GPT-6.1 Sol");
+    await dropdown.getByRole("button", { name: "GPT-6.2 Sol", exact: true }).click();
+    await expect(badge).toHaveAccessibleName("OpenAI · GPT-6.2 Sol");
     await expect(
       window.locator(".composer").getByRole("button", { name: "Medium", exact: true }),
     ).toBeVisible();
