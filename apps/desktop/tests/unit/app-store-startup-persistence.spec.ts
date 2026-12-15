@@ -413,3 +413,35 @@ test("the orchestration supervision timer fires when a child's loop is due and s
     await ctx.dispose();
   }
 });
+
+test("flushing waits for the deferred startup refresh, which writes ui-state.json, to finish", async () => {
+  const ctx = await createStore({
+    uiState: { selectedWorkspaceId: "alpha", selectedSessionId: "s1" },
+  });
+  let releaseRefresh!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    releaseRefresh = resolve;
+  });
+  let refreshDone = false;
+  ctx.internals.worktreeManager.refreshWorktrees = async () => {
+    await gate;
+    refreshDone = true;
+    return { worktrees: [] };
+  };
+  try {
+    await ctx.store.initialize();
+    // The startup refresh is now parked inside refreshWorktrees, before its ui-state write.
+    const flush = ctx.store.flushPersistence().then(() => "flushed" as const);
+    const early = await Promise.race([
+      flush,
+      new Promise<"pending">((resolve) => setTimeout(() => resolve("pending"), 200)),
+    ]);
+    expect(early).toBe("pending");
+    releaseRefresh();
+    await flush;
+    expect(refreshDone).toBe(true);
+  } finally {
+    releaseRefresh();
+    await ctx.dispose();
+  }
+});
