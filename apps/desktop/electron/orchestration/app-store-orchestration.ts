@@ -52,10 +52,14 @@ import type {
   ReadThreadToolDetails,
   SendMessageToThreadToolDetails,
 } from "./orchestration-runtime";
+import {
+  formatThreadList,
+  formatThreadReadResult,
+  MAX_READ_THREAD_MESSAGES,
+} from "./thread-tool-format";
 
 const CHILD_TITLE_LIMIT = 56;
 const MAX_CHILD_TRANSCRIPT_MESSAGES = 40;
-const MAX_READ_THREAD_MESSAGES = 60;
 const MAX_EVIDENCE_RECORDS_PER_CHILD = 80;
 const DEFAULT_SUPERVISION_INTERVAL_MS = 60_000;
 const MIN_SUPERVISION_INTERVAL_MS = 250;
@@ -669,7 +673,16 @@ async function readThreadToolResult(
 
   return {
     content: [
-      { type: "text", text: formatThreadReadResult({ ...details, title, status, messages }) },
+      {
+        type: "text",
+        text: formatThreadReadResult({
+          ...details,
+          sessionId: target.sessionRef.sessionId,
+          title,
+          status,
+          messages,
+        }),
+      },
     ],
     details,
   };
@@ -1803,44 +1816,6 @@ function resolveThreadTarget(
     },
     ...(child ? { child } : {}),
   };
-}
-
-function formatThreadList(threads: readonly ThreadListEntry[]): string {
-  if (threads.length === 0) {
-    return "No visible threads.";
-  }
-  return [
-    "Visible threads:",
-    ...threads.map(
-      (thread) =>
-        `- ${thread.threadId} (${thread.relationship}, ${thread.status}): ${thread.title}` +
-        (thread.supervisionGate
-          ? ` [gate=${thread.supervisionGate}: ${thread.supervisionReason ?? "monitoring"}]`
-          : "") +
-        (thread.preview ? ` - ${thread.preview}` : ""),
-    ),
-  ].join("\n");
-}
-
-function formatThreadReadResult(result: {
-  readonly threadId: string;
-  readonly title: string;
-  readonly status: string;
-  readonly goal?: string;
-  readonly messages: readonly OrchestrationChildTranscriptMessage[];
-}): string {
-  const lines = [
-    `Thread ${result.threadId}: ${result.title}`,
-    `Status: ${result.status}`,
-    ...(result.goal ? [`Goal: ${result.goal}`] : []),
-    "Transcript:",
-  ];
-  if (result.messages.length === 0) {
-    lines.push("- No transcript messages loaded.");
-  } else {
-    lines.push(...result.messages.map((message) => `- ${message.role}: ${message.text}`));
-  }
-  return lines.join("\n");
 }
 
 function formatCreateChildThreadResult(result: CreateChildThreadToolDetails): string {
