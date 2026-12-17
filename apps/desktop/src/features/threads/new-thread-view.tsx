@@ -5,6 +5,7 @@ import {
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 import type { RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
@@ -24,6 +25,7 @@ import {
   type ComposerSlashOptionEmptyState,
 } from "../conversation/composer-commands";
 import { ComposerSurface } from "../conversation/composer-surface";
+import { VoiceInputButton } from "../conversation/voice/voice-input-button";
 import { ModelOnboardingNoticeBanner } from "../settings/model-onboarding-notice";
 import type {
   ModelOnboardingState,
@@ -256,6 +258,13 @@ export function NewThreadView({
                   onSetExtensionFlag={onSetExtensionFlag}
                   onAddAttachments={onAddAttachments}
                   onSubmit={onSubmit}
+                  voiceInput={
+                    <VoiceInputButton
+                      composerRef={composerRef}
+                      draft={prompt}
+                      setDraft={onChangePrompt}
+                    />
+                  }
                 />
               }
             />
@@ -284,6 +293,7 @@ interface NewThreadComposerFooterProps {
   readonly onSetExtensionFlag: (name: string, value: boolean | string) => void;
   readonly onAddAttachments: (files: File[]) => void;
   readonly onSubmit: () => void;
+  readonly voiceInput: ReactNode;
 }
 
 function NewThreadComposerFooter({
@@ -304,6 +314,7 @@ function NewThreadComposerFooter({
   onSetExtensionFlag,
   onAddAttachments,
   onSubmit,
+  voiceInput,
 }: NewThreadComposerFooterProps) {
   return (
     <>
@@ -388,6 +399,7 @@ function NewThreadComposerFooter({
             >
               <PlusIcon />
             </button>
+            {voiceInput}
             <button
               aria-label="Start thread"
               className="button button--primary button--cta-icon"

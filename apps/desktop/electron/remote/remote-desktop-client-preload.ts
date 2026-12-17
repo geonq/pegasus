@@ -358,6 +358,10 @@ export function createRemoteDesktopClientApi(
             return (messageId: string) => runState(property, [messageId]);
         }
       }
+      // The Mac records here and the PC's Whisper transcribes; audio goes only to the paired PC.
+      if (property === "transcribeAudio") {
+        return (input: unknown) => invokeRemote("transcribeAudio", [input]);
+      }
       if (property === "submitComposer") {
         return async (text: string, options?: { readonly deliverAs?: "steer" | "followUp" }) => {
           const key = lastState ? draftKey(selectedTarget(lastState)) : undefined;

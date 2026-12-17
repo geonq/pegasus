@@ -72,7 +72,7 @@ import type {
   ChangeReviewFileStageInput,
   ChangeReviewFileStageResult,
 } from "../contracts/review";
-import type { SessionRef } from "@pi-gui/session-driver/types";
+import type { HostUiResponse, SessionRef } from "@pi-gui/session-driver/types";
 import { createRemoteDesktopClientApi } from "./remote/remote-desktop-client-preload";
 import { remoteClientIpc, type RemoteDesktopEvent } from "./remote/remote-desktop-protocol";
 import type {
@@ -84,7 +84,7 @@ import type {
   NavigateSessionTreeResult,
   SessionTreeSnapshot,
 } from "@pi-gui/session-driver/types";
-import type { HostUiResponse } from "@pi-gui/session-driver";
+import { createVoiceInputBridge } from "./voice/voice-preload";
 import type { RuntimeSettingsSnapshot } from "@pi-gui/session-driver/runtime-types";
 import type {
   WorkspaceFolderAdapters,
@@ -807,17 +807,13 @@ const localPiDesktopApi = {
   },
   relaunchApplication: () => ipcRenderer.invoke(desktopIpc.relaunchApplication) as Promise<void>,
   getAppVersion: () => ipcRenderer.invoke(desktopIpc.getAppVersion) as Promise<string>,
+  ...createVoiceInputBridge(ipcRenderer),
   getUpdateStatus: () => ipcRenderer.invoke(desktopIpc.getUpdateStatus) as Promise<UpdateStatus>,
   checkForAppUpdate: () =>
     ipcRenderer.invoke(desktopIpc.checkForAppUpdate) as Promise<UpdateStatus>,
   installAppUpdate: () => ipcRenderer.invoke(desktopIpc.installAppUpdate) as Promise<UpdateStatus>,
-  onUpdateStatus: (listener: (status: UpdateStatus) => void) => {
-    const handler = (_event: Electron.IpcRendererEvent, status: UpdateStatus) => listener(status);
-    ipcRenderer.on(desktopIpc.updateStatusChanged, handler);
-    return () => {
-      ipcRenderer.removeListener(desktopIpc.updateStatusChanged, handler);
-    };
-  },
+  onUpdateStatus: (listener: (status: UpdateStatus) => void) =>
+    subscribeIpc(desktopIpc.updateStatusChanged, listener),
 } satisfies PiDesktopApi;
 
 const piDesktopApi =

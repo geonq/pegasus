@@ -6,6 +6,7 @@ import type {
   StartThreadInput,
 } from "../../contracts/desktop-state";
 import type { WorkspaceFolderDevice } from "../../contracts/workspace-folders";
+import { decodeTranscribeAudioInput, type TranscribeAudioInput } from "../../contracts/voice";
 import { isSessionPermission, type SessionPermission } from "../../contracts/session-permission";
 import { sessionKey, type HostUiResponse } from "@pi-gui/session-driver";
 import {
@@ -86,11 +87,9 @@ export type RemoteDesktopInvocation =
       readonly method: "getSignIns" | "getAccountStates" | "getClaudeSlots" | "getUsageReport";
       readonly args: readonly [];
     }
-  | {
-      /** Answered by the broker in main, never by the hidden view. */
-      readonly method: "getActiveRuns";
-      readonly args: readonly [];
-    }
+  /** Answered by the broker in main, never by the hidden view. */
+  | { readonly method: "getActiveRuns"; readonly args: readonly [] }
+  | { readonly method: "transcribeAudio"; readonly args: readonly [TranscribeAudioInput] }
   | {
       readonly method: "getAccountLimits";
       readonly args: readonly [] | readonly [{ readonly cachedOnly?: boolean }];
@@ -119,11 +118,8 @@ export type RemoteDesktopInvocation =
       readonly method: "selectSession";
       readonly args: readonly [{ readonly workspaceId: string; readonly sessionId: string }];
     }
-  | {
-      /** Answered by the broker in main: this phone reads state patches (statePatch events). */
-      readonly method: "useStatePatches";
-      readonly args: readonly [];
-    }
+  /** Answered by the broker in main: this phone reads state patches (statePatch events). */
+  | { readonly method: "useStatePatches"; readonly args: readonly [] }
   | {
       /** Answered by the broker in main: one chat's transcript, selecting nothing. */
       readonly method: "getTranscript";
@@ -413,6 +409,10 @@ export function validateRemoteDesktopInvocation(
     case "useStatePatches": {
       expectArgs(args, 0);
       return { method: allowedMethod, args: [] };
+    }
+    case "transcribeAudio": {
+      expectArgs(args, 1);
+      return { method: allowedMethod, args: [decodeTranscribeAudioInput(args[0])] };
     }
     case "getTranscript": {
       expectArgs(args, 1);
