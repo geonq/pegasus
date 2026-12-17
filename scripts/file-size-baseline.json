@@ -8,7 +8,7 @@
   "apps/desktop/src/features/threads/sidebar.tsx": 1905,
   "packages/pi-sdk-driver/src/runtime-supervisor.ts": 1799,
   "crates/pegasus-host/src/review.rs": 1465,
-  "apps/desktop/electron/ipc/register-desktop-ipc.ts": 1443,
+  "apps/desktop/electron/ipc/register-desktop-ipc.ts": 1441,
   "apps/desktop/electron/workbench/checkpoint-store.ts": 1360,
   "crates/pegasus-host/src/remote.rs": 1241,
   "apps/desktop/contracts/ipc.ts": 1095,

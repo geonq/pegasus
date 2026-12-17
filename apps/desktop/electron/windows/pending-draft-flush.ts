@@ -1,4 +1,5 @@
-import type { BrowserWindow, WebContents } from "electron";
+import type { WebContents } from "electron";
+import type { AppSurface } from "./app-surface";
 import { desktopIpc } from "../../contracts/ipc";
 
 interface WaitingFlush {
@@ -21,7 +22,7 @@ export class PendingComposerDraftFlusher {
 
   constructor(private readonly timeoutMs: number) {}
 
-  flush(windows: readonly BrowserWindow[]): Promise<void> {
+  flush(windows: readonly AppSurface[]): Promise<void> {
     return Promise.all(windows.map((window) => this.flushWindow(window))).then(() => undefined);
   }
 
@@ -31,7 +32,7 @@ export class PendingComposerDraftFlusher {
     if (entry?.contents === contents) entry.done();
   }
 
-  private flushWindow(window: BrowserWindow): Promise<void> {
+  private flushWindow(window: AppSurface): Promise<void> {
     if (window.isDestroyed() || window.webContents.isDestroyed() || window.webContents.isCrashed())
       return Promise.resolve();
     const contents = window.webContents;

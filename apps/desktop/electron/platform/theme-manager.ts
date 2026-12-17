@@ -1,10 +1,10 @@
-import { nativeTheme, type BrowserWindow } from "electron";
+import { nativeTheme, type WebContents } from "electron";
 import { desktopIpc } from "../../contracts/ipc";
 import type { ThemeMode } from "../../contracts/desktop-state";
 
 export class ThemeManager {
   private mode: ThemeMode = "system";
-  private readonly windows = new Set<BrowserWindow>();
+  private readonly pages = new Set<WebContents>();
   private readonly listeners = new Set<() => void>();
 
   constructor() {
@@ -13,13 +13,14 @@ export class ThemeManager {
     });
   }
 
-  trackWindow(win: BrowserWindow) {
-    if (win.isDestroyed() || this.windows.has(win)) {
+  /** An app page (a window's own or a pane's) that follows the theme. */
+  trackPage(page: WebContents) {
+    if (page.isDestroyed() || this.pages.has(page)) {
       return;
     }
-    this.windows.add(win);
-    win.once("closed", () => {
-      this.windows.delete(win);
+    this.pages.add(page);
+    page.once("destroyed", () => {
+      this.pages.delete(page);
     });
   }
 
@@ -55,10 +56,8 @@ export class ThemeManager {
 
   private broadcast() {
     for (const listener of this.listeners) listener();
-    for (const window of this.windows) {
-      if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
-        window.webContents.send(desktopIpc.themeChanged, this.getResolvedTheme());
-      }
+    for (const page of this.pages) {
+      if (!page.isDestroyed()) page.send(desktopIpc.themeChanged, this.getResolvedTheme());
     }
   }
 }

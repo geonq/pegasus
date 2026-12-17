@@ -1,4 +1,5 @@
-import { webContents, type BrowserWindow } from "electron";
+import { webContents } from "electron";
+import type { AppSurface } from "../windows/app-surface";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { DesktopHostAction } from "@pi-gui/extension-ui/browser";
@@ -19,7 +20,7 @@ export async function performExtensionViewHostAction(
     readonly views: DesktopExtensionViewOwner;
     readonly openExternal: (url: string) => Promise<void>;
     /** Saves the window's debounced composer draft; it must not run inside the window's queue. */
-    readonly saveComposerDraft: (window: BrowserWindow) => Promise<void>;
+    readonly saveComposerDraft: (window: AppSurface) => Promise<void>;
   },
   context: DesktopExtensionConnectionContext & { readonly action: DesktopHostAction },
 ): Promise<void> {
