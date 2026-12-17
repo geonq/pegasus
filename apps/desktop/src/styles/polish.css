@@ -288,9 +288,8 @@ option:disabled {
   --liquid-lift: 0 12px 32px -12px rgb(0 0 0 / 0.18);
 }
 
-/* No backdrop-filter here: these controls sit over empty window glass, and a backdrop-filter on
-   the composer made it the backdrop root of its menus, so their blur never reached the transcript. */
-.enable-transparency :is(.composer__surface, .new-thread__workspace) {
+/* No backdrop-filter here: this control sits over empty window glass. */
+.enable-transparency .new-thread__workspace {
   border-color: var(--liquid-rim);
   background: var(--liquid-fill);
   box-shadow:

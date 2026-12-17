@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
 import type { SessionExtensionUiStateRecord } from "../../../contracts/desktop-state";
+import { useAnchoredDropdown } from "../../ui/anchored-dropdown";
 import {
   isSessionPermission,
   sessionPermissionStatusKey,
@@ -93,6 +94,7 @@ export function PermissionSelector({
 }: PermissionSelectorProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLSpanElement | null>(null);
+  const dropdownRef = useAnchoredDropdown<HTMLDivElement>(open && "permission", "above");
   const active = PERMISSION_OPTIONS.find((option) => option.value === permission);
 
   useEffect(() => {
@@ -131,6 +133,7 @@ export function PermissionSelector({
         {open ? (
           <div
             className="model-selector__dropdown permission-menu"
+            ref={dropdownRef}
             onWheel={(event) => event.stopPropagation()}
           >
             <div className="model-selector__group-title">Permissions</div>

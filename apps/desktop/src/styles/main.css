@@ -807,33 +807,83 @@
   background: var(--main);
 }
 
+/* The thread's composer floats over the bottom of the transcript in the chat column. The
+   transcript scrolls under it (blurred) and pads its end by --composer-overlap, which
+   ComposerPanel measures, so the last message still scrolls clear of it. */
+.main > .composer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* No z-index: after the transcript in DOM order it already paints over it, and a stacking
+     context here would trap its menus' z-index under anything layered above the composer. */
+  background: transparent;
+  pointer-events: none;
+}
+
+.main > .composer > * {
+  pointer-events: auto;
+}
+
+.main > .scheduled-task-chip {
+  margin-bottom: calc(var(--composer-overlap, 0px) + var(--space-2-5));
+}
+
+/* The window's own glass, no outline: no tint of its own (the shell under it already paints the
+   app background), only a blur strong enough that the transcript scrolling under it turns into
+   a smear of that same background. The blur sits on ::before,
+   a sibling of the composer's menus: on the surface itself it would be their backdrop root and
+   their own blur would stop at it (polish.css, floating surfaces). Its children are positioned so
+   they paint after it in DOM order; isolation or a negative z-index would trap the menus' z-index
+   in a stacking context of the composer. */
 .composer__surface {
   position: relative;
   border-radius: var(--radius-composer);
   padding: var(--composer-inset);
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border: 1px solid transparent;
+  background: transparent;
   width: 100%;
-  /* A faint top highlight lifts the bar off the glass. */
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--fg-strong) 6%, transparent),
+    inset 0 1px 0 var(--float-highlight),
     var(--shadow-sm);
   overflow: visible;
   transition:
     border-color var(--motion-base) var(--ease-out),
-    box-shadow var(--motion-base) var(--ease-out),
-    background-color var(--motion-base) var(--ease-out);
+    box-shadow var(--motion-base) var(--ease-out);
 }
 
-/* The caret already marks focus; a quiet border keeps the composer calm. */
-.composer__surface:focus-within {
-  border-color: var(--line-strong);
+.composer__surface::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  /* The menus' #float-blur, not CSS blur(): blur() keeps the backdrop's alpha, so over window
+     glass the sharp text still showed through. The opaque blur darkens over bare window glass,
+     so the app background's own tint (--main-glass) goes on top to match the window around it.
+     Measured in tests/core/desktop-popovers.spec.ts. */
+  background: var(--main-glass);
+  backdrop-filter: var(--float-blur);
+  pointer-events: none;
+}
+
+:where(.composer__surface > *) {
+  position: relative;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .composer__surface::before {
+    background: var(--main);
+    backdrop-filter: none;
+  }
 }
 
 .composer__surface--drag-active {
   border-color: var(--focus-ring-border);
-  background: var(--accent-tint-bg);
   box-shadow: var(--focus-ring), var(--shadow-md);
+}
+
+.composer__surface--drag-active::before {
+  background: var(--accent-tint-bg), var(--main-glass);
 }
 
 .composer__drop-indicator {
@@ -1118,8 +1168,6 @@
 }
 
 .composer-stash__menu {
-  left: auto;
-  right: 0;
   width: 320px;
 }
 
@@ -1948,6 +1996,15 @@
 
 .enable-transparency .composer {
   background: transparent !important;
+}
+
+.timeline-pane--thread {
+  padding-bottom: var(--composer-overlap, 0px);
+  scroll-padding-bottom: var(--composer-overlap, 0px);
+}
+
+.timeline-pane--thread .timeline-jump {
+  bottom: calc(var(--composer-overlap, 0px) + 12px);
 }
 
 .mention-menu {
