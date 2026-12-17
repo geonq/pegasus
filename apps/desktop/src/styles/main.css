@@ -861,7 +861,8 @@
      glass the sharp text still showed through. The opaque blur darkens over bare window glass,
      so the app background's own tint (--main-glass) goes on top to match the window around it.
      Measured in tests/core/desktop-popovers.spec.ts. */
-  background: var(--main-glass);
+  /* A white lift on top: the app tint alone read darker than the window around it (owner). */
+  background: linear-gradient(var(--composer-lift), var(--composer-lift)), var(--main-glass);
   backdrop-filter: var(--float-blur);
   pointer-events: none;
 }
@@ -883,7 +884,7 @@
 }
 
 .composer__surface--drag-active::before {
-  background: var(--accent-tint-bg), var(--main-glass);
+  background: linear-gradient(var(--accent-tint-bg), var(--accent-tint-bg)), var(--main-glass);
 }
 
 .composer__drop-indicator {

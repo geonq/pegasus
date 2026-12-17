@@ -352,14 +352,13 @@ class BeamPainter {
     }
   }
 
-  /** The 1px frame (padding box minus content box) inside the beam's rounded corners. */
+  /** The 1px rounded ring: a square inner rect left the ring outside the rounded clip at each corner. */
   private clipRing(ctx: Context2D): void {
     const { width: w, height: h, look } = this;
-    roundRect(ctx, 0, 0, w, h, look.radius - 1);
-    ctx.clip();
+    const r = Math.max(0, Math.min(look.radius, w / 2, h / 2));
     ctx.beginPath();
-    ctx.rect(0, 0, w, h);
-    ctx.rect(1, 1, w - 2, h - 2);
+    ctx.roundRect(0, 0, w, h, r);
+    ctx.roundRect(1, 1, w - 2, h - 2, Math.max(0, r - 1));
     ctx.clip("evenodd");
   }
 

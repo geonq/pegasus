@@ -27,7 +27,12 @@
   --float-rim: rgb(255 255 255 / 0.08);
 }
 
+:root {
+  --composer-lift: rgb(255 255 255 / 0.08);
+}
+
 :root:not(.dark) {
+  --composer-lift: rgb(255 255 255 / 0.45);
   --float-highlight: rgb(255 255 255 / 0.7);
   --float-rim: rgb(0 0 0 / 0.08);
 }
