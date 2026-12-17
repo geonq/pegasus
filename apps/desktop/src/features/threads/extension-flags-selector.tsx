@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ExtensionFlagValues } from "@pi-gui/session-driver";
 import type { RuntimeExtensionFlag, RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
+import { useAnchoredDropdown } from "../../ui/anchored-dropdown";
 import { SettingsSwitch } from "../settings/settings-controls";
 
 interface FlagGroup {
@@ -40,6 +41,7 @@ export function ExtensionFlagsSelector({
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLSpanElement | null>(null);
+  const dropdownRef = useAnchoredDropdown<HTMLDivElement>(open && "flags", "below");
   const groups = flagGroups(runtime);
 
   useEffect(() => {
@@ -76,7 +78,8 @@ export function ExtensionFlagsSelector({
         </button>
         {open ? (
           <div
-            className="model-selector__dropdown model-selector__dropdown--below extension-flags__dropdown"
+            className="model-selector__dropdown extension-flags__dropdown"
+            ref={dropdownRef}
             data-testid="extension-flags-dropdown"
             onWheel={(event) => event.stopPropagation()}
           >

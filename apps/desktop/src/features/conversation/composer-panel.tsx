@@ -1,4 +1,6 @@
 import {
+  useLayoutEffect,
+  useRef,
   type ClipboardEvent,
   type Dispatch,
   type DragEvent,
@@ -177,9 +179,10 @@ export function ComposerPanel({
     composerDraft.trim().length > 0 || attachments.length > 0 || annotations.list.length > 0;
   const running = selectedSession.status === "running";
   const primaryActionIsStop = running && !hasComposerInput;
+  const footerRef = useComposerOverlap();
 
   return (
-    <footer className="composer" aria-busy={preparingTaskDraft}>
+    <footer className="composer" aria-busy={preparingTaskDraft} ref={footerRef}>
       <div className="conversation conversation--composer" inert={preparingTaskDraft}>
         <ExtensionNotices notices={extensionNotices} />
         {/* The libraries.dev beam travels around the composer while a request or task runs. */}
@@ -323,4 +326,28 @@ export function ComposerPanel({
       ) : null}
     </footer>
   );
+}
+
+/**
+ * The composer floats over the bottom of the transcript as glass (main.css). It publishes its
+ * height as --composer-overlap on the chat canvas, so the transcript scrolls its last rows clear
+ * of it and "New activity below" sits above it.
+ */
+function useComposerOverlap() {
+  const ref = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const footer = ref.current;
+    const host = footer?.closest<HTMLElement>(".main");
+    if (!footer || !host) return undefined;
+    const update = () =>
+      host.style.setProperty("--composer-overlap", `${Math.ceil(footer.offsetHeight)}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(footer);
+    return () => {
+      observer.disconnect();
+      host.style.removeProperty("--composer-overlap");
+    };
+  }, []);
+  return ref;
 }
