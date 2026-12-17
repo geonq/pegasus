@@ -27,6 +27,7 @@ import { appendQueuedDraft } from "./queued-draft";
 import { canSendComposer, isStopRequestedForRun } from "./turns";
 import { photoName } from "./photo-name";
 import { PhotoCapture } from "./PhotoCapture";
+import { useVoiceInput, VoiceButton, VoiceStatus } from "./VoiceInput";
 import {
   attachmentProblem,
   IMAGES_MAX_COUNT,
@@ -105,6 +106,7 @@ export function Composer({
   const stopping = isStopRequestedForRun(stoppingFor, runKey);
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
+  const voice = useVoiceInput(input, draftRef, setDraft, setError);
 
   const model = models.find(
     (entry) => entry.providerId === config.provider && entry.modelId === config.modelId,
@@ -391,12 +393,17 @@ export function Composer({
           editable={!sending && !editingQueued}
           multiline
           onChangeText={setDraft}
+          onSelectionChange={voice.onSelectionChange}
           placeholder={placeholder}
           keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           placeholderTextColor={palette.textSoft}
           style={[styles.input, { color: palette.text }]}
           value={draft}
         />
+
+        {voice.phase === "recording" || voice.phase === "transcribing" ? (
+          <VoiceStatus voice={voice} />
+        ) : null}
 
         <View style={styles.toolbar}>
           <Pill
@@ -406,6 +413,7 @@ export function Composer({
             round
             sections={photoMenu}
           />
+          <VoiceButton disabled={!live || sending || editingQueued} voice={voice} />
           <View style={styles.pills}>
             <Pill
               disabled={!live || (modelsLoaded && models.length === 0)}
