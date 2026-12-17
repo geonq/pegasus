@@ -10,6 +10,7 @@ import {
   protocol,
   session,
   shell,
+  WebContentsView,
   type Tray,
   type MenuItemConstructorOptions,
   type MessageBoxOptions,
@@ -50,6 +51,9 @@ import {
 } from "./platform/managed-windows-launch";
 import { handOffManagedMacLaunch } from "./platform/managed-macos-launch";
 import { WindowOwner } from "./windows/window-owner";
+import { hostWindow, type AppSurface } from "./windows/app-surface";
+import { paneMenuItems, SplitWindows } from "./windows/split-window";
+import { handleAppPageKeys } from "./windows/app-page-keys";
 import { PendingComposerDraftFlusher } from "./windows/pending-draft-flush";
 import { TurnCheckpointStore } from "./workbench/checkpoint-store";
 import {
@@ -288,7 +292,10 @@ const remoteDesktopBrokers = new Set<RemoteDesktopBroker>();
 if (process.platform === "win32") keepAgyUpdateCheckQuiet();
 
 const themeManager = new ThemeManager();
-let mainWindow: BrowserWindow | null = null;
+let mainWindow: AppSurface | null = null;
+/** The native window of the active app page, for notifications, badges and app-wide dialogs. */
+const mainHost = () =>
+  mainWindow && canPublishToWindow(mainWindow) ? hostWindow(mainWindow) : null;
 // Windows-only frame shown before the store starts; it receives the content afterwards.
 let launchWindow: BrowserWindow | undefined;
 let appTray: Tray | undefined;
@@ -657,7 +664,7 @@ function openMcpSignInUrl(url: string): void {
 
 /** When the browser cannot be opened, the link is shown so the person can copy it. */
 function showMcpSignInUrl(url: string, reason: string): void {
-  const window = mainWindow && canPublishToWindow(mainWindow) ? mainWindow : undefined;
+  const window = mainHost() ?? undefined;
   const options: MessageBoxOptions = {
     type: "warning",
     title: "Pegasus",
@@ -725,14 +732,63 @@ function readClipboardImageAttachment(): ClipboardImageRead {
   };
 }
 
-function dispatchCloseFocusedSurface(window: BrowserWindow, event: Electron.Event): void {
-  event.preventDefault();
-  const webContentsId = window.webContents.id;
-  surfaceCloseShortcutIds.add(webContentsId);
-  setImmediate(() => {
-    surfaceCloseShortcutIds.delete(webContentsId);
+/** Navigation guards and main's keys for an app page: a window's own page or a pane's. */
+function prepareAppPage(contents: Electron.WebContents): void {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (!isInAppNavigationUrl(url)) openExternalWebUrl(url);
+    return { action: "deny" };
   });
-  window.webContents.send(desktopIpc.appCommand, desktopCommands.closeFocusedSurface);
+  contents.on("will-frame-navigate", (event) => {
+    if (event.isMainFrame) return;
+    // The Atlas panel's map: inline HTML in a scripts-only sandbox (features/workbench/atlas-panel.tsx).
+    if (event.url === "about:srcdoc") return;
+    try {
+      const url = new URL(event.url);
+      if (
+        url.protocol !== `${DESKTOP_EXTENSION_SCHEME}:` ||
+        url.pathname !== "/" ||
+        url.search ||
+        url.hash
+      )
+        throw new Error("Unexpected frame navigation");
+      if (!extensionViewOwner) throw new Error("Extension host unavailable");
+      extensionViewOwner.getConnectionContext(url.hostname, contents.id);
+    } catch {
+      event.preventDefault();
+    }
+  });
+  contents.on("will-navigate", (event, url) => {
+    if (isInAppNavigationUrl(url)) return;
+    event.preventDefault();
+    openExternalWebUrl(url);
+  });
+  // A split window's own page no longer shows the app; its keys act for the focused pane.
+  const surface = () =>
+    windowOwner.isAppContents(contents)
+      ? windowOwner.windowForSender(contents)
+      : windowOwner.foreground();
+  handleAppPageKeys(contents, {
+    terminalFocusedIds: terminalFocusedWebContentsIds,
+    sidePanelFocusedIds: sidePanelFocusedWebContentsIds,
+    closeFocusedSurface: (page) => {
+      surfaceCloseShortcutIds.add(page.id);
+      setImmediate(() => surfaceCloseShortcutIds.delete(page.id));
+      page.send(desktopIpc.appCommand, desktopCommands.closeFocusedSurface);
+    },
+    newWindow: () => {
+      const from = surface();
+      createAppWindow(from ? windowOwner.viewForWindow(from) : undefined);
+    },
+    openFolder: () =>
+      void pickWorkspaceViaDialog(surface()).catch((error: unknown) => {
+        console.error("[main] pickWorkspaceViaDialog failed", error);
+      }),
+    readClipboardImage: readClipboardImageAttachment,
+    runPaneCommand: (page, command) => {
+      const host = BrowserWindow.fromWebContents(page);
+      return Boolean(host && splitWindows.run(host, command));
+    },
+  });
 }
 
 // The native window colour matches the renderer's theme, so load, reload and
@@ -803,6 +859,16 @@ function setWindowTransparency(window: BrowserWindow, enabled: boolean): void {
     opaqueAppWindows.add(window);
   }
 }
+function appPageWebPreferences(): Electron.WebPreferences {
+  return {
+    preload: path.join(__dirname, "..", "preload", "preload.js"),
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    // Keep hidden test windows responsive so Playwright exercises the same UI flows.
+    backgroundThrottling: windowTestMode !== "background",
+  };
+}
 function createWindow({ deferContent = false }: { deferContent?: boolean } = {}): BrowserWindow {
   const backgroundTestMode = windowTestMode === "background";
   const enableTransparency = nativeWindowTransparencyEnabled();
@@ -836,14 +902,7 @@ function createWindow({ deferContent = false }: { deferContent?: boolean } = {})
     trafficLightPosition: { x: 18, y: 18 },
     show: false,
     icon: appIcon,
-    webPreferences: {
-      preload: path.join(__dirname, "..", "preload", "preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      // Keep hidden test windows responsive so Playwright exercises the same UI flows.
-      backgroundThrottling: !backgroundTestMode,
-    },
+    webPreferences: appPageWebPreferences(),
   });
 
   if (process.platform === "win32") {
@@ -878,43 +937,15 @@ function createWindow({ deferContent = false }: { deferContent?: boolean } = {})
       }),
     );
 
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    if (!isInAppNavigationUrl(url)) {
-      openExternalWebUrl(url);
-    }
-    return { action: "deny" };
-  });
-  window.webContents.on("will-frame-navigate", (event) => {
-    if (event.isMainFrame) return;
-    // The Atlas panel's map: inline HTML in a scripts-only sandbox (features/workbench/atlas-panel.tsx).
-    if (event.url === "about:srcdoc") return;
-    try {
-      const url = new URL(event.url);
-      if (
-        url.protocol !== `${DESKTOP_EXTENSION_SCHEME}:` ||
-        url.pathname !== "/" ||
-        url.search ||
-        url.hash
-      )
-        throw new Error("Unexpected frame navigation");
-      if (!extensionViewOwner) throw new Error("Extension host unavailable");
-      extensionViewOwner.getConnectionContext(url.hostname, window.webContents.id);
-    } catch {
-      event.preventDefault();
-    }
-  });
-  window.webContents.on("will-navigate", (event, url) => {
-    if (isInAppNavigationUrl(url)) {
-      return;
-    }
-    event.preventDefault();
-    openExternalWebUrl(url);
-  });
+  prepareAppPage(window.webContents);
 
   window.on("close", (event) => {
-    if (surfaceCloseShortcutIds.has(window.webContents.id)) {
+    // A close chord that a page (the window's own, or a pane's) handled itself.
+    const handled = [window, ...windowOwner.surfacesIn(window)].find((page) =>
+      surfaceCloseShortcutIds.delete(page.webContents.id),
+    );
+    if (handled) {
       event.preventDefault();
-      surfaceCloseShortcutIds.delete(window.webContents.id);
       return;
     }
     // Quit flushes every window's draft and then the store before it closes any window. A
@@ -929,7 +960,7 @@ function createWindow({ deferContent = false }: { deferContent?: boolean } = {})
     // the window would discard it.
     event.preventDefault();
     void composerDraftFlusher
-      .flush([window])
+      .flush(windowOwner.surfacesIn(window))
       .finally(() => {
         if (window.isDestroyed()) return;
         windowsClosingAfterDraftFlush.add(window);
@@ -958,96 +989,6 @@ function createWindow({ deferContent = false }: { deferContent?: boolean } = {})
       }
     });
   }
-  window.webContents.on("before-input-event", (event, input) => {
-    // A launch frame has no app content or window owner yet.
-    if (input.type !== "keyDown" || !window.webContents.getURL()) {
-      return;
-    }
-
-    // Side panel tab chords act from the terminal and extension views too. The
-    // key is not consumed: that would also swallow the modifier's keyup, leaving
-    // the tab hints up, and on Windows and Linux it would let the Alt release
-    // open the hidden menu bar. The page takes no default action for these keys,
-    // and the renderer's own handling of the same keydown is idempotent.
-    const sidePanelTabCommand = getSidePanelTabCommand(process.platform, input);
-    if (sidePanelTabCommand) {
-      if (!input.isAutoRepeat) window.webContents.send(desktopIpc.appCommand, sidePanelTabCommand);
-      return;
-    }
-
-    const lowerKey = input.key.toLowerCase();
-    const platformModifier = platformShortcutModifier(process.platform, input);
-    const command = getDesktopCommandFromShortcut({
-      modifier: platformModifier,
-      alt: input.alt,
-      shift: input.shift,
-      key: input.key,
-      code: input.code,
-    });
-    const webContentsId = window.webContents.id;
-    const terminalFocused = terminalFocusedWebContentsIds.has(webContentsId);
-    const closeFocusedSurface =
-      isCloseFocusedSurfaceShortcut({
-        meta: input.meta,
-        control: input.control,
-        alt: input.alt,
-        shift: input.shift,
-        key: input.key,
-        code: input.code,
-        platform: process.platform,
-      }) &&
-      (terminalFocused || sidePanelFocusedWebContentsIds.has(webContentsId));
-    if (terminalFocused) {
-      // Control chords belong to the shell, so only macOS Command chords open
-      // a palette or act on the thread from the terminal.
-      if (process.platform === "darwin" && isSinglePressCommand(command)) {
-        event.preventDefault();
-        if (!input.isAutoRepeat) window.webContents.send(desktopIpc.appCommand, command);
-      } else if (command === desktopCommands.toggleSidePanel) {
-        event.preventDefault();
-        window.webContents.send(desktopIpc.appCommand, command);
-      } else if (closeFocusedSurface) {
-        dispatchCloseFocusedSurface(window, event);
-      }
-      return;
-    }
-    if (closeFocusedSurface) {
-      dispatchCloseFocusedSurface(window, event);
-      return;
-    }
-    if (platformModifier && input.shift && lowerKey === "n") {
-      event.preventDefault();
-      createAppWindow(windowOwner.viewForWindow(window));
-      return;
-    }
-
-    if (platformModifier && !input.shift && lowerKey === "o") {
-      event.preventDefault();
-      void pickWorkspaceViaDialog(window).catch((error: unknown) => {
-        console.error("[main] pickWorkspaceViaDialog failed", error);
-      });
-      return;
-    }
-
-    if (platformModifier && !input.shift && lowerKey === "v") {
-      const clipboardImage = readClipboardImageAttachment();
-      if (clipboardImage.ok || clipboardImage.message) {
-        event.preventDefault();
-        window.webContents.send(desktopIpc.clipboardImagePasted, clipboardImage);
-        return;
-      }
-    }
-
-    if (command) {
-      event.preventDefault();
-      // Holding a palette chord would open and close it at the repeat rate.
-      if (isSinglePressCommand(command) && input.isAutoRepeat) {
-        return;
-      }
-      window.webContents.send(desktopIpc.appCommand, command);
-    }
-  });
-
   if (!deferContent) {
     loadAppRenderer(window);
   }
@@ -1084,33 +1025,75 @@ function createAppWindow(sourceView?: DesktopAppViewState, frame?: BrowserWindow
     setWindowTransparency(frame, nativeWindowTransparencyEnabled());
     loadAppRenderer(frame);
   }
-  const webContentsId = window.webContents.id;
   windowOwner.add(window, sourceView);
-  themeManager.trackWindow(window);
-
+  themeManager.trackPage(window.webContents);
+  // A closed window's webContents can no longer be read.
+  const webContentsId = window.webContents.id;
   window.once("closed", () => {
-    windowOwner.remove(window);
-    terminalFocusedWebContentsIds.delete(webContentsId);
-    sidePanelFocusedWebContentsIds.delete(webContentsId);
-    surfaceCloseShortcutIds.delete(webContentsId);
-    terminalService?.disposeWebContents(webContentsId);
-    void store
-      .cancelPendingDialogsWithoutVisibleWindow((sessionRef) =>
-        windowOwner.isSessionVisibleInAnotherWindow(sessionRef),
-      )
-      .catch((error: unknown) => {
-        console.error("[main] cancelPendingDialogsWithoutVisibleWindow failed", error);
-      });
-    if (windowOwner.size() === 0) {
-      terminalService?.dispose();
-      terminalService = undefined;
+    // A split window's panes go with it; its own page was retired at the first split.
+    // A view's page outlives its window unless closed.
+    for (const pane of splitWindows.forget(window)) {
+      releaseAppSurface(pane);
+      if (!pane.webContents.isDestroyed()) pane.webContents.close();
     }
+    // remove() ignores a page already retired at the first split.
+    releaseAppSurface(window, webContentsId);
   });
-
   return window;
 }
 
-function canPublishToWindow(window: BrowserWindow): boolean {
+const splitWindows = new SplitWindows({
+  createPaneView: (host) => {
+    const view = new WebContentsView({ webPreferences: appPageWebPreferences() });
+    view.setBackgroundColor(currentWindowBackground());
+    prepareAppPage(view.webContents);
+    return view;
+  },
+  attachPane: (pane, from) => {
+    windowOwner.add(pane, windowOwner.viewForWindow(from));
+    themeManager.trackPage(pane.webContents);
+    pane.webContents
+      .loadURL(isDev ? (process.env.ELECTRON_RENDERER_URL as string) : appRendererUrl())
+      .catch((error: unknown) => console.error("[main] pane loadURL failed", error));
+  },
+  detachPane: async (pane) => {
+    await composerDraftFlusher.flush([pane]);
+    releaseAppSurface(pane);
+  },
+  retireWindowPage: async (window, firstPane) => {
+    // Before the pane's app starts and opens terminals of its own.
+    terminalService?.transferWebContents(window.webContents, firstPane.webContents);
+    await composerDraftFlusher.flush([window]);
+    releaseAppSurface(window);
+    if (!window.isDestroyed()) window.webContents.loadURL("about:blank").catch(() => undefined);
+  },
+  surfacesIn: (window) => windowOwner.surfacesIn(window),
+  focusedSurface: (window) =>
+    windowOwner.surfacesIn(window).find((surface) => surface.webContents.isFocused()) ??
+    windowOwner.surfacesIn(window)[0],
+});
+
+/** Unregisters an app page that closes (a window, a pane, or a window's page at its first split). */
+function releaseAppSurface(surface: AppSurface, webContentsId = surface.webContents.id): void {
+  windowOwner.remove(surface);
+  terminalFocusedWebContentsIds.delete(webContentsId);
+  sidePanelFocusedWebContentsIds.delete(webContentsId);
+  surfaceCloseShortcutIds.delete(webContentsId);
+  terminalService?.disposeWebContents(webContentsId);
+  void store
+    .cancelPendingDialogsWithoutVisibleWindow((sessionRef) =>
+      windowOwner.isSessionVisibleInAnotherWindow(sessionRef),
+    )
+    .catch((error: unknown) => {
+      console.error("[main] cancelPendingDialogsWithoutVisibleWindow failed", error);
+    });
+  if (windowOwner.size() === 0) {
+    terminalService?.dispose();
+    terminalService = undefined;
+  }
+}
+
+function canPublishToWindow(window: AppSurface): boolean {
   return (
     !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.isCrashed()
   );
@@ -1126,16 +1109,16 @@ function resolveAppTestMode(
     : undefined;
 }
 
-function resolveDialogWindow(parentWindow?: BrowserWindow | null): BrowserWindow | undefined {
+function resolveDialogWindow(parentWindow?: AppSurface | null): AppSurface | undefined {
   return windowOwner.resolveDialogWindow(parentWindow);
 }
 
-async function stateForWindow(window?: BrowserWindow | null): Promise<DesktopAppState> {
+async function stateForWindow(window?: AppSurface | null): Promise<DesktopAppState> {
   return windowOwner.stateForWindow(window);
 }
 
 function runWindowScopedForWindow(
-  window: BrowserWindow | null | undefined,
+  window: AppSurface | null | undefined,
   action: () => Promise<DesktopAppState>,
   options: { readonly forceActiveWindow?: boolean } = {},
 ): Promise<DesktopAppState> {
@@ -1143,9 +1126,10 @@ function runWindowScopedForWindow(
 }
 
 async function pickWorkspacePathViaDialog(
-  parentWindow?: BrowserWindow | null,
+  parentWindow?: AppSurface | null,
 ): Promise<string | undefined> {
-  const window = resolveDialogWindow(parentWindow);
+  const surface = resolveDialogWindow(parentWindow);
+  const window = surface && hostWindow(surface);
   const result = window
     ? await dialog.showOpenDialog(window, {
         properties: ["openDirectory"],
@@ -1162,7 +1146,7 @@ async function pickWorkspacePathViaDialog(
 }
 
 async function addPickedWorkspace(
-  window: BrowserWindow | null | undefined,
+  window: AppSurface | null | undefined,
   workspacePath: string,
 ): Promise<DesktopAppState> {
   const nextState = await store.addWorkspace(workspacePath);
@@ -1178,10 +1162,11 @@ async function addPickedWorkspace(
 }
 
 async function pickWorkspaceViaDialog(
-  parentWindow?: BrowserWindow | null,
+  parentWindow?: AppSurface | null,
   createNew = false,
 ): Promise<DesktopAppState> {
-  const window = resolveDialogWindow(parentWindow);
+  const surface = resolveDialogWindow(parentWindow);
+  const window = surface && hostWindow(surface);
   let workspacePath: string | undefined;
   if (createNew) {
     const options = { title: "Create project folder", buttonLabel: "Create folder" };
@@ -1205,12 +1190,12 @@ async function pickWorkspaceViaDialog(
       }
     }
   } else {
-    workspacePath = await pickWorkspacePathViaDialog(window);
+    workspacePath = await pickWorkspacePathViaDialog(surface);
   }
   if (!workspacePath) {
-    return stateForWindow(window);
+    return stateForWindow(surface);
   }
-  return runWindowScopedForWindow(window, () => addPickedWorkspace(window, workspacePath));
+  return runWindowScopedForWindow(surface, () => addPickedWorkspace(surface, workspacePath));
 }
 
 /** One updater per app; the Mac client also learns its Windows host's version through it. */
@@ -1230,7 +1215,7 @@ function createAppUpdater(): AppUpdater {
 }
 
 async function runManualUpdateCheck(): Promise<void> {
-  const window = mainWindow && canPublishToWindow(mainWindow) ? mainWindow : undefined;
+  const window = mainHost() ?? undefined;
   const showDialog = (options: MessageBoxOptions) =>
     window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options);
 
@@ -1324,7 +1309,7 @@ function installApplicationMenu(): void {
           label: "New Thread",
           accelerator: "CommandOrControl+N",
           click: () => {
-            const window = BrowserWindow.getFocusedWindow() ?? mainWindow;
+            const window = windowOwner.foreground();
             window?.webContents.send(desktopIpc.appCommand, desktopCommands.openNewThread);
           },
         },
@@ -1366,6 +1351,11 @@ function installApplicationMenu(): void {
           click: () => BrowserWindow.getFocusedWindow()?.webContents.reloadIgnoringCache(),
         },
         { role: "toggleDevTools" },
+        { type: "separator" },
+        ...paneMenuItems((command) => {
+          const host = BrowserWindow.getFocusedWindow();
+          if (host) splitWindows.run(host, command);
+        }, process.platform),
         { type: "separator" },
         { role: "resetZoom" },
         { role: "zoomIn" },
@@ -1422,11 +1412,13 @@ function showAppWindow(): void {
     if (windowOwner && windowOwner.size() === 0) createAppWindow();
     return;
   }
-  if (window.isMinimized()) {
-    window.restore();
+  const host = hostWindow(window);
+  if (host.isMinimized()) {
+    host.restore();
   }
-  window.show();
-  window.focus();
+  host.show();
+  host.focus();
+  window.webContents.focus();
 }
 
 app.on("second-instance", showAppWindow);
@@ -1567,7 +1559,7 @@ app
     store = new DesktopAppStore({
       userDataDir: configuredUserDataDir,
       initialWorkspacePaths: resolveInitialWorkspacePaths(),
-      getWindow: () => mainWindow,
+      getWindow: mainHost,
       shouldKeepSessionDialogs: (sessionRef) =>
         windowOwner?.isSessionVisibleInAnotherWindow(sessionRef) ?? false,
       driverOptions,
@@ -1594,8 +1586,8 @@ app
     windowOwner = new WindowOwner(store, {
       onActiveWindowChanged: (window) => {
         mainWindow = window;
-        notificationManager?.trackWindow(window);
-        notificationPermissionService?.trackWindow(window);
+        notificationManager?.trackWindow(window && hostWindow(window));
+        notificationPermissionService?.trackWindow(window && hostWindow(window));
       },
     });
     traceStartup("store constructed");
@@ -1790,7 +1782,7 @@ app
       });
     }
     registerUpdateIpc(windowOwner, createAppUpdater());
-    notificationPermissionService = new NotificationPermissionService(() => mainWindow);
+    notificationPermissionService = new NotificationPermissionService(mainHost);
     notificationPermissionService.subscribe((status) => {
       for (const window of windowOwner.allWindows()) {
         if (canPublishToWindow(window)) {
@@ -1818,7 +1810,7 @@ app
       : undefined;
     notificationManager = new NotificationManager(
       remoteNotifications ?? store,
-      () => mainWindow,
+      mainHost,
       notificationPermissionService,
       remoteNotifications
         ? undefined
@@ -1832,7 +1824,7 @@ app
     stopNotifications = notificationManager.start();
     phoneNotifier = new PhoneNotifier(
       path.join(configuredUserDataDir, "phone-notifications.json"),
-      () => mainWindow,
+      mainHost,
     );
     if (!remoteNotifications) {
       // Chats run on this PC only; a Mac client's phone alerts come from the PC itself.
@@ -1959,14 +1951,15 @@ app
           if (process.platform !== "darwin" && process.platform !== "win32") {
             return;
           }
-          for (const window of windowOwner.allWindows()) {
+          for (const window of windowOwner.allHostWindows()) {
             if (!window.isDestroyed()) {
               setWindowTransparency(window, enabled);
             }
           }
         },
         pickComposerAttachments: async (window, existing = []) => {
-          const parent = resolveDialogWindow(window);
+          const surface = resolveDialogWindow(window);
+          const parent = surface && hostWindow(surface);
           const result = parent
             ? await dialog.showOpenDialog(parent, {
                 properties: ["openFile", "multiSelections"],
@@ -2052,7 +2045,7 @@ app
           if (patch.themeMode !== undefined) themeManager.setMode(next.themeMode);
           if (patch.themePresetId !== undefined) refreshWindowBackgrounds();
           if (patch.enableTransparency !== undefined) {
-            for (const currentWindow of windowOwner.allWindows()) {
+            for (const currentWindow of windowOwner.allHostWindows()) {
               if (!currentWindow.isDestroyed()) {
                 setWindowTransparency(currentWindow, next.enableTransparency);
               }

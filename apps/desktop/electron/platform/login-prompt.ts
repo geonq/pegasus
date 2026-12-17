@@ -1,10 +1,11 @@
 import { BrowserWindow, shell } from "electron";
+import { hostWindow, type AppSurface } from "../windows/app-surface";
 
-type DialogWindowResolver = (parent?: BrowserWindow | null) => BrowserWindow | undefined;
+type DialogWindowResolver = (parent?: AppSurface | null) => AppSurface | undefined;
 
 export function createRuntimeLoginCallbacks(
   resolveDialogWindow: DialogWindowResolver,
-  window?: BrowserWindow | null,
+  window?: AppSurface | null,
 ) {
   return {
     onAuth: async ({
@@ -33,15 +34,15 @@ export function createRuntimeLoginCallbacks(
 
 async function showLoginInstructions(
   resolveDialogWindow: DialogWindowResolver,
-  parentWindow: BrowserWindow | null | undefined,
+  parentWindow: AppSurface | null | undefined,
   message: string,
 ): Promise<void> {
   const window = resolveDialogWindow(parentWindow);
   if (!window) {
     throw new Error("Main window is not available for login instructions.");
   }
-  window.show();
-  window.focus();
+  hostWindow(window).show();
+  hostWindow(window).focus();
   await window.webContents.executeJavaScript(`window.alert(${JSON.stringify(message)})`, true);
 }
 
@@ -49,12 +50,13 @@ async function showLoginInstructions(
 // are served by a small dedicated modal window instead.
 export async function promptForText(
   resolveDialogWindow: DialogWindowResolver,
-  parentWindow: BrowserWindow | null | undefined,
+  parentWindow: AppSurface | null | undefined,
   message: string,
   placeholder = "",
   allowEmpty = false,
 ): Promise<string> {
-  const parent = resolveDialogWindow(parentWindow);
+  const surface = resolveDialogWindow(parentWindow);
+  const parent = surface && hostWindow(surface);
   if (!parent) {
     throw new Error("Main window is not available for login.");
   }

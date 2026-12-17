@@ -1,15 +1,10 @@
-import {
-  ipcMain,
-  type BrowserWindow,
-  type IpcMainEvent,
-  type IpcMainInvokeEvent,
-  type WebContents,
-} from "electron";
+import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 import type { WindowOwner } from "../windows/window-owner";
+import type { AppSurface } from "../windows/app-surface";
 
 export interface MainFrameRequest {
   readonly event: IpcMainInvokeEvent;
-  readonly window: BrowserWindow;
+  readonly window: AppSurface;
   readonly contents: WebContents;
 }
 
@@ -61,7 +56,7 @@ export function mainFrameListener(
   listener: (raw: unknown) => void,
 ): void {
   ipcMain.on(channel, (event, raw: unknown) => {
-    let window: BrowserWindow;
+    let window: AppSurface;
     try {
       window = windows.windowForSender(event.sender);
     } catch {
