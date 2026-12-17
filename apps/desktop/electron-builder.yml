@@ -277,6 +277,9 @@ files:
 extraResources:
   - from: resources/icon.png
     to: icon.png
+  # Voice input's local Whisper worker (electron/voice); the PC runs it with its own Python.
+  - from: resources/whisper-worker.py
+    to: whisper-worker.py
 
 asar: true
 asarUnpack:
@@ -303,6 +306,9 @@ mac:
     - target: zip
       arch: arm64
   darkModeSupport: true
+  # Voice input records here and the paired PC transcribes; macOS shows this when asking.
+  extendInfo:
+    NSMicrophoneUsageDescription: Pegasus records your voice when you press the microphone in the composer, to turn it into prompt text on your PC.
   extraFiles:
     - from: build/native/pi-gui-notification-status-helper
       to: MacOS/pi-gui-notification-status-helper

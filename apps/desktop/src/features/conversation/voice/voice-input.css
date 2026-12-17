@@ -1,0 +1,83 @@
+/* Composer microphone: sits beside Attach; while recording, a level meter and the time lead it. */
+.voice-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-input__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted-strong);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-input__error {
+  max-width: 280px;
+  overflow: hidden;
+  color: var(--error);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-input__hint {
+  color: var(--fg-soft);
+}
+
+.voice-input__button {
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    background var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out);
+}
+
+.voice-input__button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.voice-input__button:focus-visible {
+  outline: 2px solid var(--focus-ring-border);
+  outline-offset: 1px;
+}
+
+/* Recording reads by shape (stop square) and label too, not only by the red tint. */
+.voice-input[data-state="recording"] .voice-input__button {
+  color: var(--error);
+  background: var(--danger-tint-bg);
+  border-color: var(--danger-tint-border);
+}
+
+.voice-input[data-state="transcribing"] .voice-input__button {
+  opacity: 0.6;
+}
+
+.voice-input__meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+}
+
+.voice-input__bar {
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--error);
+  transform: scaleY(0.2);
+  transform-origin: center;
+  transition: transform 80ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Still shows the level, without the smoothing animation. */
+  .voice-input__bar {
+    transition: none;
+  }
+
+  .voice-input__button {
+    transition: none;
+  }
+}

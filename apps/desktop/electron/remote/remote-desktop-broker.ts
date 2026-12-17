@@ -30,6 +30,7 @@ import { createRemoteWorkspaceFolders } from "./remote-workspace-folders";
 import { RemoteWorkspaceStateProjector } from "./remote-workspace-state-projector";
 import { RemoteStatePatcher, transcriptChange } from "./remote-state-delta";
 import type { SelectedTranscriptRecord } from "../../contracts/desktop-state";
+import type { TranscribeAudioInput, TranscribeAudioResult } from "../../contracts/voice";
 
 const MAX_PENDING_REQUESTS = 32;
 const MAX_BRIDGE_BYTES = 24 * 1024 * 1024;
@@ -77,6 +78,8 @@ export interface RemoteDesktopBrokerOptions {
   }) => Promise<void>;
   /** Running threads host-wide; answered only for the Seher server's client. */
   readonly getActiveRuns?: () => readonly ActiveRun[];
+  /** The PC's local Whisper; any authenticated device may use it, audio never leaves the PC. */
+  readonly transcribeAudio?: (input: TranscribeAudioInput) => Promise<TranscribeAudioResult>;
   /** One chat's transcript, without selecting it in any view. */
   readonly getTranscript?: (sessionRef: {
     readonly workspaceId: string;
@@ -295,6 +298,10 @@ export class RemoteDesktopBroker {
     }
     if (invocation.method === "getActiveRuns") {
       return answerActiveRuns(this.options.clientId, this.options.getActiveRuns);
+    }
+    if (invocation.method === "transcribeAudio") {
+      if (!this.options.transcribeAudio) throw new TypeError("Remote method is not allowed.");
+      return this.options.transcribeAudio(invocation.args[0]);
     }
     if (invocation.method === "useStatePatches") {
       if (!this.statePatcher) throw new TypeError("Remote method is not allowed.");

@@ -129,6 +129,8 @@ export const REMOTE_DESKTOP_HOST_METHODS = [
   "sendText",
   "getActiveRuns",
   "getTranscript",
+  // Voice input: the Mac and the phone send a recording; the PC's local Whisper answers with text.
+  "transcribeAudio",
   "useStatePatches",
 ] as const;
 
