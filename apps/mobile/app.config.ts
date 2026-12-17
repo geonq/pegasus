@@ -8,6 +8,9 @@ import type { ExpoConfig } from "expo/config";
 const updateUrl =
   process.env.PEGASUS_UPDATE_URL ?? "http://100.88.47.111:47831/v1/updates/manifest";
 
+const MICROPHONE_USE =
+  "Dictate messages: your recording is transcribed by Pegasus on your PC, never sent elsewhere.";
+
 /**
  * Pegasus for iPhone. It talks to the Pegasus host on your PC over Tailscale (http to a 100.x
  * address): WireGuard encrypts that hop, and App Transport Security has no exception mechanism for
@@ -28,7 +31,8 @@ const config: ExpoConfig = {
   // A fixed string, bumped by hand on every native change (new native module, icon, plugin, Expo SDK).
   // The fingerprint policy hashed differently on the PC (10968cd…, publish) and the Mac (4998995…,
   // the built app), so no update ever matched. Bump this and rebuild on the Mac whenever native changes.
-  runtimeVersion: "native-2",
+  // native-3: expo-audio (voice input). Phones on native-2 lack it, so they get no update with it.
+  runtimeVersion: "native-3",
   updates: {
     url: updateUrl,
     enabled: true,
@@ -43,6 +47,7 @@ const config: ExpoConfig = {
     supportsTablet: true,
     infoPlist: {
       NSCameraUsageDescription: "Scan the pairing QR code that Pegasus shows on your PC.",
+      NSMicrophoneUsageDescription: MICROPHONE_USE,
       NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
       ITSAppUsesNonExemptEncryption: false,
     },
@@ -51,6 +56,15 @@ const config: ExpoConfig = {
     [
       "expo-camera",
       { cameraPermission: "Scan the pairing QR code that Pegasus shows on your PC." },
+    ],
+    // Recording only while the app is open: no background audio mode.
+    [
+      "expo-audio",
+      {
+        microphonePermission: MICROPHONE_USE,
+        enableBackgroundPlayback: false,
+        enableBackgroundRecording: false,
+      },
     ],
     "expo-secure-store",
     "expo-updates",
