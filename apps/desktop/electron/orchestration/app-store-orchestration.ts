@@ -57,6 +57,7 @@ import {
   formatThreadReadResult,
   MAX_READ_THREAD_MESSAGES,
 } from "./thread-tool-format";
+import * as reportRoute from "./report-route";
 
 const CHILD_TITLE_LIMIT = 56;
 const MAX_CHILD_TRANSCRIPT_MESSAGES = 40;
@@ -519,7 +520,7 @@ async function cancelChildRunsForParent(
   // A run the parent's own stop ended is not news to the parent, and reporting it would restart it.
   for (const child of children)
     if (child.childSessionId && child.status === "running")
-      cancelledByParent.add(child.childSessionId);
+      reportRoute.skipNextChildReport(child.childSessionId);
   await Promise.all(children.map((child) => cancelChildRun(store, child)));
 }
 
@@ -704,6 +705,7 @@ async function sendMessageToThreadToolResult(
 
   // A parent's message steers a running child at its next step instead of waiting for the whole
   // turn to end (owner, 2026-11-14); an idle child just starts a turn with it.
+  reportRoute.recordChildSender(target.sessionRef.sessionId, parentRef);
   await store.submitComposerToSession(target.sessionRef, input.message, [], {
     deliverAs: "steer",
     allowCommands: false,
@@ -1088,12 +1090,7 @@ const MAX_REPORT_REPLY_CHARS = 2000;
 const MAX_REPORT_COMMITS = 8;
 // One report per finished run; reports fire on live run-end events only, which a restart does not replay.
 const reportedRuns = new Set<string>();
-const cancelledByParent = new Set<string>();
-
-/** A child stopped by the app itself (an update restart) is not finished; its parent hears nothing. */
-export function skipNextChildReport(childSessionId: string): void {
-  cancelledByParent.add(childSessionId);
-}
+export const skipNextChildReport = reportRoute.skipNextChildReport;
 
 /**
  * Tells the parent that a child finished, without the parent having to poll: its status, its last
@@ -1111,10 +1108,12 @@ async function reportFinishedChild(
         entry.childSessionId === childRef.sessionId &&
         entry.childWorkspaceId === childRef.workspaceId,
     );
-  if (cancelledByParent.delete(childRef.sessionId)) return;
+  if (reportRoute.takeSkippedReport(childRef.sessionId)) return;
   if (!child || (child.status !== "complete" && child.status !== "failed")) return;
   if (child.supervisionLoop?.status === "stopped") return;
-  const parentRef = { workspaceId: child.parentWorkspaceId, sessionId: child.parentSessionId };
+  const parentRef = reportRoute.reportRecipient(child, (ref) =>
+    Boolean(store.sessionFromState(ref)),
+  );
   if (!store.sessionFromState(parentRef)) return;
   const runKey = `${child.childSessionId}:${child.updatedAt}`;
   if (reportedRuns.has(runKey)) return;
