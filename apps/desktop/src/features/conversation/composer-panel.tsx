@@ -27,6 +27,7 @@ import type {
   ComposerSlashOptionEmptyState,
 } from "./composer-commands";
 import { ComposerSurface } from "./composer-surface";
+import { VoiceInputButton } from "./voice/voice-input-button";
 import { AnnotationChip } from "./annotations/annotation-chip";
 import type { TranscriptAnnotations } from "./annotations/use-transcript-annotations";
 import { ModelOnboardingNoticeBanner } from "../settings/model-onboarding-notice";
@@ -286,6 +287,11 @@ export function ComposerPanel({
                     >
                       <PlusIcon />
                     </button>
+                    <VoiceInputButton
+                      composerRef={composerRef}
+                      draft={composerDraft}
+                      setDraft={setComposerDraft}
+                    />
                     <button
                       aria-label={primaryActionIsStop ? "Stop run" : "Send message"}
                       className="button button--primary button--cta-icon"

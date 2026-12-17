@@ -70,7 +70,7 @@ import type {
 import type { WorkspaceFolderAdapters } from "./workspace-folders";
 import type { SessionPermission } from "./session-permission";
 import type { UpdateStatus } from "./updates";
-
+import type { VoiceInputApi } from "./voice";
 export type DesktopNotificationPermissionStatus =
   "granted" | "denied" | "default" | "unsupported" | "unknown";
 
@@ -781,7 +781,7 @@ export function isCloseFocusedSurfaceShortcut(input: {
   return input.key.toLowerCase() === "w" || input.code === "KeyW";
 }
 
-export interface PiDesktopApi {
+export interface PiDesktopApi extends VoiceInputApi {
   platform: NodeJS.Platform;
   versions: NodeJS.ProcessVersions;
   /** Present when the visible app window is a client of a remote Windows backend. */

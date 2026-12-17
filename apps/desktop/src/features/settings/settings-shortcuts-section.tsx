@@ -45,6 +45,8 @@ const SHORTCUT_GROUPS: readonly {
       { title: "Send message, or queue it during a run", modifiers: [], key: "Enter" },
       { title: "Steer the running agent", modifiers: ["Mod"], key: "Enter" },
       { title: "New line", modifiers: ["Shift"], key: "Enter" },
+      { title: "Dictate, then stop and transcribe", modifiers: ["Mod", "Shift"], key: "Space" },
+      { title: "Cancel dictation", modifiers: [], key: "Esc" },
     ],
   },
   {
