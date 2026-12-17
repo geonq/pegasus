@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ComposerAttachment } from "../../../contracts/desktop-state";
 import { formatRelativeTime } from "../../lib/string-utils";
+import { useAnchoredDropdown } from "../../ui/anchored-dropdown";
 import { ArchiveIcon, CloseIcon } from "../../ui/icons";
 import { useComposerStash, type StashedDraft } from "./composer-stash";
 
@@ -36,6 +37,7 @@ export function ComposerStashMenu({
   const { drafts, stash, remove } = useComposerStash(chatKey);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLSpanElement | null>(null);
+  const menuRef = useAnchoredDropdown<HTMLDivElement>(open && "stash", "above", "end");
   const canPark = draft.trim().length > 0 || attachments.length > 0;
 
   useEffect(() => {
@@ -95,6 +97,7 @@ export function ComposerStashMenu({
       {open ? (
         <div
           className="model-selector__dropdown composer-stash__menu"
+          ref={menuRef}
           data-testid="composer-stash-menu"
           onWheel={(event) => event.stopPropagation()}
         >

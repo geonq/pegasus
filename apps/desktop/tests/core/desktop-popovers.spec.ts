@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   createNamedThread,
@@ -6,10 +6,12 @@ import {
   launchDesktop,
   makeUserDataDir,
   makeWorkspace,
+  openNewThread,
+  seedAgentDir,
   seedTranscriptMessages,
   writeProjectExtension,
 } from "../helpers/electron-app";
-import { captureProof, rect, spreadContrast } from "../helpers/ui-chrome";
+import { captureProof, edgeEnergy, rect, spreadContrast } from "../helpers/ui-chrome";
 
 // Reports "full" like the Pi permissions extension does, so the composer shows its permission chip.
 const permissionExtension = String.raw`
@@ -222,6 +224,108 @@ test("popovers, the permission menu and the sidebar toggle tooltip sit where the
       }
       await expect(menu.getByText("Full access", { exact: true })).toBeVisible();
       await window.keyboard.press("Escape");
+    }
+  } finally {
+    await harness.close();
+  }
+});
+
+test("the effort menu stays whole in a short window, even after the prompt has grown", async () => {
+  test.setTimeout(90_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = join(userDataDir, "agent");
+  await seedAgentDir(agentDir);
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    initialWorkspaces: [await makeWorkspace("effort-menu-workspace")],
+    testMode: "background",
+  });
+  try {
+    const window = await harness.firstWindow();
+    await harness.electronApp.evaluate(({ BrowserWindow }) => {
+      // The window's minimum height: as short as it gets.
+      BrowserWindow.getAllWindows()[0]?.setSize(1000, 400);
+    });
+    await expect
+      .poll(() => window.evaluate(() => globalThis.window.innerHeight))
+      .toBeLessThanOrEqual(600);
+    await openNewThread(window);
+    // A few lines of text push the composer's chips toward the window bottom.
+    await window
+      .getByTestId("new-thread-composer")
+      .fill("line one\nline two\nline three\nline four\nline five\nline six");
+    const effort = window.locator(".new-thread__hint .model-selector__badge").nth(1);
+    await effort.click();
+    const menu = window.locator(".new-thread__hint .model-selector__dropdown").first();
+    await expect(menu).toBeVisible();
+    await captureProof(window, "effort-menu-short-window.png");
+    expect(await clippingOf(menu)).toEqual([]);
+    await expectAcrylic(menu);
+    // Every level is inside the window and clickable.
+    for (const item of await menu.locator(".model-selector__item").all()) {
+      await expect(item).toBeInViewport({ ratio: 1 });
+    }
+    await window.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("the composer is borderless glass: transcript text scrolling under it is a smear", async () => {
+  test.setTimeout(90_000);
+  const harness = await launchDesktop(await makeUserDataDir(), {
+    initialWorkspaces: [await makeWorkspace("composer-glass-workspace")],
+    testMode: "background",
+  });
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Composer glass thread");
+    await seedTranscriptMessages(harness, window, {
+      count: 24,
+      textFactory: (i) =>
+        `Row ${i}: the quick brown fox jumps over the lazy dog while the transcript keeps going with more readable words across the whole column width.`,
+    });
+    await jumpTimelineToBottom(window);
+    for (const mode of ["dark", "light"] as const) {
+      await setTheme(window, mode);
+      const surface = window.getByTestId("composer-surface");
+      // No outline: the box is drawn by the blur alone.
+      await expect(surface).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      // At the bottom the last row ends above the composer, not under it.
+      const last = await rect(window.locator("[data-message-id]").last());
+      const box = await rect(surface);
+      expect(last.y + last.height).toBeLessThanOrEqual(box.y);
+      // Scrolled up a little, rows pass under it.
+      await window.getByTestId("timeline-pane").evaluate((pane) => {
+        pane.scrollTop -= 160;
+      });
+      await window.waitForTimeout(200);
+      await captureProof(window, `composer-glass-${mode}.png`);
+      const clip = {
+        x: Math.round(box.x + 24),
+        y: Math.round(box.y + 12),
+        width: Math.round(box.width - 48),
+        height: Math.round(box.height - 24),
+      };
+      await surface.evaluate((node) => {
+        for (const child of Array.from(node.children))
+          (child as HTMLElement).style.visibility = "hidden";
+      });
+      const through = edgeEnergy(await window.screenshot({ clip }), clip.width);
+      await surface.evaluate((node) => ((node as HTMLElement).style.visibility = "hidden"));
+      const bare = edgeEnergy(await window.screenshot({ clip }), clip.width);
+      await surface.evaluate((node) => {
+        (node as HTMLElement).style.visibility = "";
+        for (const child of Array.from(node.children)) (child as HTMLElement).style.visibility = "";
+      });
+      console.log(
+        `[proof] ${mode} composer: text behind ${bare.toFixed(2)} bare, ${through.toFixed(2)} through the glass`,
+      );
+      // Sharpness (edge energy) of what shows through, as a share of the bare text's.
+      expect(bare).toBeGreaterThan(3);
+      expect(through / bare).toBeLessThan(0.05);
+      await jumpTimelineToBottom(window);
     }
   } finally {
     await harness.close();

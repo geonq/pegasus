@@ -76,11 +76,10 @@
   opacity: 0.6;
 }
 
+/* Fixed and placed by useAnchoredDropdown (ui/anchored-dropdown.ts): it opens on the side of its
+   button that has room and never leaves the window or gets clipped by a scrolling ancestor. */
 .model-selector__dropdown {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  margin-bottom: var(--space-1-5);
+  position: fixed;
   min-width: 280px;
   max-height: 320px;
   overflow-y: auto;
@@ -127,13 +126,6 @@
 
 .model-selector__filter-input:focus {
   border-color: var(--accent);
-}
-
-.model-selector__dropdown--below {
-  bottom: auto;
-  top: 100%;
-  margin-bottom: 0;
-  margin-top: var(--space-1-5);
 }
 
 .model-selector__group-title {

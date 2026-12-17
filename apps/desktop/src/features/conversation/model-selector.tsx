@@ -6,6 +6,7 @@ import {
   THINKING_OPTIONS,
   type ComposerModelOption,
 } from "./composer-commands";
+import { useAnchoredDropdown } from "../../ui/anchored-dropdown";
 import { CheckIcon, ProviderIcon, ReasoningIcon } from "../../ui/icons";
 import { ProviderStatusBadge, useProviderStatuses } from "../usage/account-state";
 import { providerColor } from "../usage/brand-color";
@@ -74,6 +75,10 @@ export function ModelSelector({
   const [open, setOpen] = useState<OpenDropdown>("none");
   const [modelFilter, setModelFilter] = useState("");
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const dropdownRef = useAnchoredDropdown<HTMLDivElement>(
+    open !== "none" && open,
+    dropdownPlacement,
+  );
   const statuses = useProviderStatuses();
 
   const closeDropdown = () => {
@@ -174,7 +179,8 @@ export function ModelSelector({
           </button>
           {open === "model" ? (
             <div
-              className={`model-selector__dropdown model-selector__dropdown--filtered ${dropdownPlacement === "below" ? "model-selector__dropdown--below" : ""}`}
+              className="model-selector__dropdown model-selector__dropdown--filtered"
+              ref={dropdownRef}
               onWheel={(event) => event.stopPropagation()}
             >
               {/* The filter stays outside the scrolling list, so it needs no backdrop of its own. */}
@@ -285,7 +291,8 @@ export function ModelSelector({
           </button>
           {open === "thinking" ? (
             <div
-              className={`model-selector__dropdown ${dropdownPlacement === "below" ? "model-selector__dropdown--below" : ""}`}
+              className="model-selector__dropdown"
+              ref={dropdownRef}
               onWheel={(event) => event.stopPropagation()}
             >
               <div className="model-selector__group-title">Thinking Level</div>
