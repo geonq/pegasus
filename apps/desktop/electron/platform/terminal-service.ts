@@ -26,7 +26,8 @@ const MAX_WRITE_LENGTH = 128 * 1024;
 const MAX_TERMINAL_SESSIONS_PER_ROOT = 8;
 
 interface TerminalRoot {
-  readonly rootKey: string;
+  /** Changes only when its page hands it to another (transferWebContents). */
+  rootKey: string;
   readonly workspaceRootKey: string;
   readonly workspaceId: string;
   readonly terminalScopeId: string;
@@ -39,10 +40,10 @@ interface TerminalSession {
   readonly id: string;
   readonly workspaceId: string;
   readonly terminalScopeId: string;
-  readonly rootKey: string;
+  rootKey: string;
   readonly cwd: string;
-  readonly ownerWebContentsId: number;
-  readonly webContents: WebContents;
+  ownerWebContentsId: number;
+  webContents: WebContents;
   /** Host terminal id; a restart spawns under a fresh one so late events of the old process are ignored. */
   hostId: string | undefined;
   generation: number;
@@ -264,6 +265,29 @@ export class TerminalService {
           }
         }
         this.rootsByKey.delete(rootKey);
+      }
+    }
+  }
+
+  /**
+   * Gives one page's terminals to another, processes and scrollback intact: at a window's first
+   * split its page leaves the app and the first pane, on the same chat, takes over its terminals.
+   */
+  transferWebContents(from: WebContents, to: WebContents): void {
+    const roots = [...this.rootsByKey.values()].filter((root) =>
+      root.rootKey.startsWith(`${from.id}\0`),
+    );
+    for (const root of roots) {
+      const rootKey = `${to.id}${root.rootKey.slice(String(from.id).length)}`;
+      this.rootsByKey.delete(root.rootKey);
+      root.rootKey = rootKey;
+      this.rootsByKey.set(rootKey, root);
+      for (const sessionId of root.sessionIds) {
+        const session = this.sessionsById.get(sessionId);
+        if (!session) continue;
+        session.rootKey = rootKey;
+        session.ownerWebContentsId = to.id;
+        session.webContents = to;
       }
     }
   }

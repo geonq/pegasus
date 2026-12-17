@@ -4,7 +4,8 @@ import type {
   PhoneNotificationSettingsView,
   PhoneNotificationTestResult,
 } from "../../contracts/phone-notifications";
-import { ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { ipcMain, shell, type IpcMainInvokeEvent } from "electron";
+import { hostWindow, type AppSurface } from "../windows/app-surface";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { buildAtlas } from "../platform/files/atlas";
@@ -211,9 +212,9 @@ export interface DesktopIpcCapabilities {
   readonly ping: () => string;
   readonly theme: ThemeManager;
   readonly openExternal: (url: string) => Promise<void>;
-  readonly pickWorkspace: (window: BrowserWindow, createNew?: boolean) => Promise<DesktopAppState>;
+  readonly pickWorkspace: (window: AppSurface, createNew?: boolean) => Promise<DesktopAppState>;
   readonly createLoginCallbacks: (
-    window: BrowserWindow,
+    window: AppSurface,
   ) => Parameters<DesktopAppStore["loginProvider"]>[2];
   readonly probeCustomProviderModels: (
     input: CustomProviderProbeInput,
@@ -225,7 +226,7 @@ export interface DesktopIpcCapabilities {
   readonly setSidePanelFocused: (webContentsId: number, focused: boolean) => void;
   readonly setTransparency: (enabled: boolean) => void;
   readonly pickComposerAttachments: (
-    window: BrowserWindow,
+    window: AppSurface,
     existing?: readonly ComposerAttachment[],
   ) => Promise<readonly ComposerAttachment[] | undefined>;
   readonly readClipboardImage: () => ClipboardImageRead;
@@ -269,7 +270,7 @@ export interface RegisterDesktopIpcOptions {
   readonly capabilities: DesktopIpcCapabilities;
 }
 
-function senderWindow(windows: WindowOwner, event: IpcMainInvokeEvent): BrowserWindow {
+function senderWindow(windows: WindowOwner, event: IpcMainInvokeEvent): AppSurface {
   return windows.windowForSender(event.sender);
 }
 
@@ -1131,19 +1132,16 @@ export function registerDesktopIpc({
   );
 
   registerWorkspaceFileIpc(windows, owners.workspace, capabilities);
+  // A pane's window controls act on the window around it.
+  const host = (event: IpcMainInvokeEvent) => hostWindow(senderWindow(windows, event));
   ipcMain.handle(desktopIpc.toggleWindowMaximize, (event) => {
-    const window = senderWindow(windows, event);
-    if (window.isMaximized()) {
-      window.unmaximize();
-    } else {
-      window.maximize();
-    }
+    const window = host(event);
+    if (window.isMaximized()) window.unmaximize();
+    else window.maximize();
   });
-  ipcMain.handle(desktopIpc.minimizeWindow, (event) => senderWindow(windows, event).minimize());
-  ipcMain.handle(desktopIpc.closeWindow, (event) => senderWindow(windows, event).close());
-  ipcMain.handle(desktopIpc.isWindowMaximized, (event) =>
-    senderWindow(windows, event).isMaximized(),
-  );
+  ipcMain.handle(desktopIpc.minimizeWindow, (event) => host(event).minimize());
+  ipcMain.handle(desktopIpc.closeWindow, (event) => host(event).close());
+  ipcMain.handle(desktopIpc.isWindowMaximized, (event) => host(event).isMaximized());
 }
 
 function registerTerminalIpc(windows: WindowOwner, capabilities: DesktopIpcCapabilities): void {

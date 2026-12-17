@@ -1,4 +1,5 @@
 import { BrowserWindow, type WebContents } from "electron";
+import { hostWindow, PaneSurface, type AppSurface } from "./app-surface";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type {
   AppView,
@@ -95,8 +96,8 @@ export interface WindowStateOwner {
 }
 
 export interface WindowOwnerOptions {
-  readonly onActiveWindowChanged?: (window: BrowserWindow | null) => void;
-  readonly onWindowClosed?: (window: BrowserWindow) => void;
+  readonly onActiveWindowChanged?: (window: AppSurface | null) => void;
+  readonly onWindowClosed?: (window: AppSurface) => void;
 }
 
 export interface WindowActionOptions {
@@ -112,7 +113,7 @@ function viewFromState(state: DesktopAppState): WindowViewState {
   };
 }
 
-function canPublishToWindow(window: BrowserWindow): boolean {
+function canPublishToWindow(window: AppSurface): boolean {
   return (
     !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.isCrashed()
   );
@@ -124,17 +125,19 @@ export class WindowOwner {
   /** The last state each window was sent or pulled; the next publish sends only what differs from it. */
   private readonly sentStates = new Map<number, DesktopAppState>();
   private readonly patchSequences = new Map<number, number>();
-  private readonly windows = new Set<BrowserWindow>();
-  private readonly passiveRemoteViews = new Set<BrowserWindow>();
+  private readonly windows = new Set<AppSurface>();
+  private readonly passiveRemoteViews = new Set<AppSurface>();
   /** webContents ids of passive remote views whose state publishing is paused. */
   private readonly pausedPassiveViews = new Set<number>();
-  private readonly windowIds = new WeakMap<BrowserWindow, number>();
+  private readonly windowIds = new WeakMap<AppSurface, number>();
+  /** Surfaces by their page: a pane's page belongs to its host window, so `fromWebContents` can't tell panes apart. */
+  private readonly surfacesByContents = new Map<number, AppSurface>();
   private readonly views = new Map<number, WindowViewState>();
   private readonly stopPublishingState = new Map<number, () => void>();
   private readonly stopPublishingTranscript = new Map<number, () => void>();
   private readonly stopTrackingActivation = new Map<number, () => void>();
   private readonly actionQueue = new SerializedActionQueue();
-  private activeWindow: BrowserWindow | null = null;
+  private activeWindow: AppSurface | null = null;
   private activeActionWebContentsId: number | undefined;
   private deferredActivationWebContentsId: number | undefined;
   private composerDraftPersistOriginWebContentsId: number | undefined;
@@ -144,16 +147,16 @@ export class WindowOwner {
     private readonly options: WindowOwnerOptions = {},
   ) {}
 
-  add(window: BrowserWindow, sourceView?: DesktopAppViewState): void {
+  add(window: AppSurface, sourceView?: DesktopAppViewState): void {
     this.registerWindow(window, sourceView, false);
   }
 
-  addPassiveRemoteView(window: BrowserWindow, sourceView?: DesktopAppViewState): void {
+  addPassiveRemoteView(window: AppSurface, sourceView?: DesktopAppViewState): void {
     this.registerWindow(window, sourceView, true);
   }
 
   private registerWindow(
-    window: BrowserWindow,
+    window: AppSurface,
     sourceView: DesktopAppViewState | undefined,
     passiveRemoteView: boolean,
   ): void {
@@ -163,6 +166,7 @@ export class WindowOwner {
       this.passiveRemoteViews.add(window);
     }
     this.windowIds.set(window, webContentsId);
+    this.surfacesByContents.set(webContentsId, window);
     this.views.set(webContentsId, this.resolveView(sourceView));
     if (!passiveRemoteView) {
       this.setActiveWindow(window);
@@ -173,7 +177,7 @@ export class WindowOwner {
     }
   }
 
-  remove(window: BrowserWindow): void {
+  remove(window: AppSurface): void {
     const webContentsId = this.windowIds.get(window);
     if (webContentsId === undefined) {
       return;
@@ -188,6 +192,7 @@ export class WindowOwner {
     this.passiveRemoteViews.delete(window);
     this.pausedPassiveViews.delete(webContentsId);
     this.windowIds.delete(window);
+    this.surfacesByContents.delete(webContentsId);
     this.views.delete(webContentsId);
     this.lastPublishedTranscript.delete(webContentsId);
     this.sentStates.delete(webContentsId);
@@ -211,15 +216,30 @@ export class WindowOwner {
     this.options.onWindowClosed?.(window);
   }
 
-  allWindows(): readonly BrowserWindow[] {
+  allWindows(): readonly AppSurface[] {
     return [...this.windows].filter((window) => !this.passiveRemoteViews.has(window));
+  }
+
+  /** Each native window once, for work on the window itself (materials, background). */
+  allHostWindows(): readonly BrowserWindow[] {
+    return [...new Set(this.allWindows().map(hostWindow))];
+  }
+
+  /** The app surfaces shown in one native window: the window itself, or its panes. */
+  surfacesIn(host: BrowserWindow): readonly AppSurface[] {
+    return this.allWindows().filter((surface) => hostWindow(surface) === host);
+  }
+
+  /** Whether this page shows the app (a split window's own page does not). */
+  isAppContents(contents: WebContents): boolean {
+    return this.surfacesByContents.has(contents.id);
   }
 
   size(): number {
     return this.windows.size - this.passiveRemoteViews.size;
   }
 
-  active(): BrowserWindow | null {
+  active(): AppSurface | null {
     return this.activeWindow &&
       !this.passiveRemoteViews.has(this.activeWindow) &&
       canPublishToWindow(this.activeWindow)
@@ -227,15 +247,11 @@ export class WindowOwner {
       : null;
   }
 
-  foreground(): BrowserWindow | null {
-    const focusedWindow = BrowserWindow.getFocusedWindow();
-    if (
-      focusedWindow &&
-      !this.passiveRemoteViews.has(focusedWindow) &&
-      this.views.has(focusedWindow.webContents.id) &&
-      canPublishToWindow(focusedWindow)
-    ) {
-      return focusedWindow;
+  foreground(): AppSurface | null {
+    const focusedHost = BrowserWindow.getFocusedWindow();
+    const focused = focusedHost ? this.focusedSurfaceIn(focusedHost) : undefined;
+    if (focused && !this.passiveRemoteViews.has(focused) && canPublishToWindow(focused)) {
+      return focused;
     }
     if (
       this.activeWindow &&
@@ -256,7 +272,7 @@ export class WindowOwner {
     return window ? this.viewForWindow(window) : undefined;
   }
 
-  resolveDialogWindow(parentWindow?: BrowserWindow | null): BrowserWindow | undefined {
+  resolveDialogWindow(parentWindow?: AppSurface | null): AppSurface | undefined {
     if (
       parentWindow &&
       !this.passiveRemoteViews.has(parentWindow) &&
@@ -267,18 +283,28 @@ export class WindowOwner {
     return this.active() ?? undefined;
   }
 
-  isPassiveRemoteView(window: BrowserWindow): boolean {
+  isPassiveRemoteView(window: AppSurface): boolean {
     return this.windows.has(window) && this.passiveRemoteViews.has(window);
   }
 
+  /** The surface of a window that has focus: the window itself, else its focused (or last active) pane. */
+  private focusedSurfaceIn(host: BrowserWindow): AppSurface | undefined {
+    const surfaces = this.surfacesIn(host);
+    return (
+      surfaces.find((surface) => surface === host) ??
+      surfaces.find((surface) => surface.webContents.isFocused()) ??
+      (this.activeWindow && surfaces.includes(this.activeWindow) ? this.activeWindow : undefined)
+    );
+  }
+
   isPassiveRemoteSender(sender: WebContents): boolean {
-    const window = BrowserWindow.fromWebContents(sender);
+    const window = this.surfacesByContents.get(sender.id);
     return Boolean(window && this.isPassiveRemoteView(window) && canPublishToWindow(window));
   }
 
-  windowForSender(sender: WebContents): BrowserWindow {
-    const window = BrowserWindow.fromWebContents(sender);
-    if (!window || !this.windows.has(window) || !canPublishToWindow(window)) {
+  windowForSender(sender: WebContents): AppSurface {
+    const window = this.surfacesByContents.get(sender.id);
+    if (!window || window.webContents !== sender || !canPublishToWindow(window)) {
       throw new Error("IPC sender is not a registered pi-gui window");
     }
     return window;
@@ -289,7 +315,7 @@ export class WindowOwner {
     return this.viewForWindow(window);
   }
 
-  viewForWindow(window: BrowserWindow): DesktopAppViewState {
+  viewForWindow(window: AppSurface): DesktopAppViewState {
     return this.views.get(window.webContents.id) ?? viewFromState(this.stateOwner.readState());
   }
 
@@ -300,7 +326,7 @@ export class WindowOwner {
       : undefined;
   }
 
-  async stateForWindow(window?: BrowserWindow | null): Promise<DesktopAppState> {
+  async stateForWindow(window?: AppSurface | null): Promise<DesktopAppState> {
     if (window && canPublishToWindow(window)) {
       return forWindow(await this.stateOwner.getStateForView(this.viewForWindow(window)));
     }
@@ -333,7 +359,7 @@ export class WindowOwner {
     return false;
   }
 
-  activate(window: BrowserWindow): void {
+  activate(window: AppSurface): void {
     if (!this.windows.has(window) || this.passiveRemoteViews.has(window) || window.isDestroyed()) {
       return;
     }
@@ -345,7 +371,7 @@ export class WindowOwner {
   }
 
   async runStateAction(
-    window: BrowserWindow | null | undefined,
+    window: AppSurface | null | undefined,
     action: () => Promise<DesktopAppState>,
     options: WindowActionOptions = {},
   ): Promise<DesktopAppState> {
@@ -364,7 +390,7 @@ export class WindowOwner {
   }
 
   async runStateResultAction<T extends { readonly state: DesktopAppState }>(
-    window: BrowserWindow | null | undefined,
+    window: AppSurface | null | undefined,
     action: () => Promise<T>,
     options: WindowActionOptions = {},
   ): Promise<T> {
@@ -384,7 +410,7 @@ export class WindowOwner {
   }
 
   async runUnscopedStateAction(
-    window: BrowserWindow | null | undefined,
+    window: AppSurface | null | undefined,
     action: () => Promise<DesktopAppState>,
   ): Promise<DesktopAppState> {
     const state = await action();
@@ -395,7 +421,7 @@ export class WindowOwner {
   }
 
   async runImmediateStateAction(
-    window: BrowserWindow | null | undefined,
+    window: AppSurface | null | undefined,
     action: () => Promise<DesktopAppState>,
   ): Promise<DesktopAppState> {
     const state = await action();
@@ -452,7 +478,7 @@ export class WindowOwner {
   }
 
   private publishState(
-    window: BrowserWindow,
+    window: AppSurface,
     state: DesktopAppState = this.stateOwner.readState(),
   ): void {
     if (!canPublishToWindow(window)) {
@@ -472,7 +498,7 @@ export class WindowOwner {
    * Sends only what changed since this window last had a state: a patch on top of the state it
    * holds. A window with no state yet, or after a crash or pull, gets the full state first.
    */
-  private sendState(window: BrowserWindow, projected: DesktopAppState): void {
+  private sendState(window: AppSurface, projected: DesktopAppState): void {
     const webContentsId = window.webContents.id;
     const previous = this.sentStates.get(webContentsId);
     if (!previous) {
@@ -495,7 +521,7 @@ export class WindowOwner {
   }
 
   /** The full state for a window that asked for it (first load, or after it saw a patch that did not fit). */
-  async fullStateForWindow(window: BrowserWindow): Promise<DesktopAppState> {
+  async fullStateForWindow(window: AppSurface): Promise<DesktopAppState> {
     const state = await this.stateForWindow(window);
     const webContentsId = window.webContents.id;
     this.sentStates.set(webContentsId, state);
@@ -503,7 +529,7 @@ export class WindowOwner {
     return state;
   }
 
-  private async publishTranscript(window: BrowserWindow): Promise<void> {
+  private async publishTranscript(window: AppSurface): Promise<void> {
     if (!canPublishToWindow(window)) {
       return;
     }
@@ -558,13 +584,13 @@ export class WindowOwner {
     window.webContents.send(desktopIpc.sessionTranscriptDelta, change);
   }
 
-  private publishTranscriptSoon(window: BrowserWindow): void {
+  private publishTranscriptSoon(window: AppSurface): void {
     void this.publishTranscript(window).catch((error: unknown) => {
       console.error("[window-owner] failed to publish selected transcript", error);
     });
   }
 
-  private setActiveWindow(window: BrowserWindow): void {
+  private setActiveWindow(window: AppSurface): void {
     if (window.isDestroyed() || this.passiveRemoteViews.has(window)) {
       return;
     }
@@ -577,7 +603,7 @@ export class WindowOwner {
     this.stateOwner.applyView(view);
   }
 
-  private applyActivation(window: BrowserWindow): void {
+  private applyActivation(window: AppSurface): void {
     this.setActiveWindow(window);
     this.applyViewToStateOwner(window.webContents.id);
     this.stateOwner.handleWindowActivation();
@@ -613,7 +639,7 @@ export class WindowOwner {
     return this.actionQueue.run(action);
   }
 
-  private beginAction(window: BrowserWindow | null | undefined, options: WindowActionOptions) {
+  private beginAction(window: AppSurface | null | undefined, options: WindowActionOptions) {
     const liveWindow = window && !window.isDestroyed() ? window : undefined;
     const webContentsId = liveWindow?.webContents.id;
     const foregroundWindow = this.foreground();
@@ -633,7 +659,7 @@ export class WindowOwner {
     return { window: liveWindow, webContentsId, previousActionWebContentsId };
   }
 
-  private finishStateAction(window: BrowserWindow, state: DesktopAppState): DesktopAppState {
+  private finishStateAction(window: AppSurface, state: DesktopAppState): DesktopAppState {
     const webContentsId = window.webContents.id;
     const previousView = this.views.get(webContentsId);
     const projected = this.projectState(webContentsId, state, viewFromState(state), previousView);
@@ -653,7 +679,7 @@ export class WindowOwner {
     }
   }
 
-  private startPublishingTo(window: BrowserWindow): void {
+  private startPublishingTo(window: AppSurface): void {
     const webContentsId = window.webContents.id;
     this.lastPublishedTranscript.delete(webContentsId);
     this.transcriptSequences.delete(webContentsId);
@@ -686,7 +712,7 @@ export class WindowOwner {
    * Each published state is serialized once per window, so idle broker pages tripled the work of
    * every state change. Resuming publishes the current state and transcript right away.
    */
-  setPassiveViewPublishing(window: BrowserWindow, publishing: boolean): void {
+  setPassiveViewPublishing(window: AppSurface, publishing: boolean): void {
     if (!this.passiveRemoteViews.has(window) || !canPublishToWindow(window)) return;
     const webContentsId = window.webContents.id;
     if (!publishing) {
@@ -700,7 +726,7 @@ export class WindowOwner {
     this.publishTranscriptSoon(window);
   }
 
-  private attachStatePublisher(window: BrowserWindow): void {
+  private attachStatePublisher(window: AppSurface): void {
     const webContentsId = window.webContents.id;
     this.startPublishingTo(window);
     let recovering = false;
@@ -720,13 +746,24 @@ export class WindowOwner {
     });
   }
 
-  private attachActivationTracking(window: BrowserWindow): void {
+  private attachActivationTracking(window: AppSurface): void {
     const webContentsId = window.webContents.id;
     this.stopTrackingActivation.get(webContentsId)?.();
     const handleActivation = () => this.activate(window);
     const notifyFocused = () => {
       if (!window.isDestroyed()) window.webContents.send(desktopIpc.windowFocused);
     };
+    if (window instanceof PaneSurface) {
+      // A pane is chosen by clicking or moving focus into its page, not by its window.
+      const contents = window.webContents;
+      const onFocus = () => {
+        handleActivation();
+        notifyFocused();
+      };
+      contents.on("focus", onFocus);
+      this.stopTrackingActivation.set(webContentsId, () => contents.off("focus", onFocus));
+      return;
+    }
     const stop = () => {
       window.off("focus", notifyFocused);
       window.off("focus", handleActivation);

@@ -1,0 +1,33 @@
+/* =============================================================================
+ * Split panes (electron/windows/split-window.ts). Main marks each pane's page
+ * with data-pane="focused" or "idle"; an unsplit window has no data-pane.
+ * Only the focused pane draws an outline inside its edge (a shape, not just a
+ * colour). Idle panes are not dimmed: opacity on an ancestor would kill the
+ * blur of their menus.
+ * ========================================================================== */
+
+[data-pane]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+  border: 2px solid transparent;
+  transition: border-color var(--motion-fast) var(--ease-out);
+}
+
+[data-pane="focused"]::after {
+  border-color: var(--accent-rail);
+}
+
+@media (prefers-contrast: more) {
+  [data-pane="focused"]::after {
+    border-color: var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pane]::after {
+    transition: none;
+  }
+}
