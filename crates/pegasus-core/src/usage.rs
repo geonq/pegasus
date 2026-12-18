@@ -161,7 +161,7 @@ struct UsageFile {
 }
 
 enum Scan {
-    Session(UsageFile),
+    Session(Box<UsageFile>),
     NotASession,
     Unreadable,
 }
@@ -173,10 +173,11 @@ fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
 fn scan_file(path: &Path, prev: Option<&UsageFile>) -> Scan {
     let Ok(meta) = std::fs::metadata(path) else { return Scan::Unreadable };
     let (size, mtime) = (meta.len(), mtime_ms(&meta));
-    if let Some(p) = prev {
-        if p.size == size && p.mtime_ms == mtime {
-            return Scan::Session(p.clone());
-        }
+    if let Some(p) = prev
+        && p.size == size
+        && p.mtime_ms == mtime
+    {
+        return Scan::Session(Box::new(p.clone()));
     }
     let Ok(mut f) = File::open(path) else { return Scan::Unreadable };
     let mut head = vec![0u8; HEAD_BYTES.min(size as usize)];
@@ -227,7 +228,7 @@ fn scan_file(path: &Path, prev: Option<&UsageFile>) -> Scan {
     st.mtime_ms = mtime;
     st.head_hash = head_hash;
     st.scanned_to = scanned;
-    Scan::Session(st)
+    Scan::Session(Box::new(st))
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -306,7 +307,7 @@ impl UsageIndex {
                             first_message: f.info.first_message.clone(),
                             entries: f.entries.clone(),
                         });
-                        files.insert(key, f);
+                        files.insert(key, *f);
                     }
                     Scan::NotASession => dirty |= files.remove(&key).is_some(),
                     Scan::Unreadable => unreadable += 1,
