@@ -73,9 +73,65 @@ fn list_dir_sorts_newest_first_and_persists_cache() {
     let idx = Index::new(Some(cache.clone()));
     let l = idx.list_dir(&d);
     assert_eq!(l.iter().map(|s| s.first_message.as_str()).collect::<Vec<_>>(), ["new", "old"]);
+    idx.flush();
     assert!(cache.exists());
     let again = Index::new(Some(cache)).list_dir(&d);
     assert_eq!(again.len(), 2);
+}
+
+fn sessions(d: &Path, n: usize) {
+    for i in 0..n {
+        write(&d.join(format!("{i}.jsonl")), &[HEADER.replace("s1", &format!("s{i}")), user("u", "null", &format!("m{i}"))]);
+    }
+}
+
+#[test]
+fn a_burst_of_lists_writes_the_cache_once() {
+    let d = tmp("burst");
+    sessions(&d, 5);
+    let idx = std::sync::Arc::new(Index::new(Some(d.join("cache.json"))));
+    std::thread::scope(|s| {
+        for _ in 0..11 {
+            let idx = idx.clone();
+            let d = d.clone();
+            s.spawn(move || assert_eq!(idx.list_dir(&d).len(), 5));
+        }
+    });
+    assert_eq!(idx.flush(), 1);
+    idx.list_dir(&d);
+    assert_eq!(idx.flush(), 1, "unchanged files must not rewrite the cache");
+}
+
+#[test]
+fn a_crash_mid_write_keeps_the_old_cache() {
+    let d = tmp("crash");
+    sessions(&d, 3);
+    let cache = d.join("cache.json");
+    Index::new(Some(cache.clone())).list_dir(&d);
+    let good = fs::read(&cache).unwrap();
+    // A killed writer leaves a truncated temp file next to the intact cache.
+    fs::write(cache.with_extension("tmp"), &good[..good.len() / 2]).unwrap();
+    let idx = Index::new(Some(cache.clone()));
+    assert_eq!(idx.list_dir(&d).len(), 3);
+    assert_eq!(idx.flush(), 0, "the old cache answered every file");
+    assert_eq!(fs::read(&cache).unwrap(), good);
+}
+
+#[test]
+fn a_corrupt_or_foreign_cache_is_rebuilt() {
+    let d = tmp("corrupt");
+    sessions(&d, 3);
+    let cache = d.join("cache.json");
+    for bad in [&b"{\"format\":1,\"files\":{\"x"[..], b"\0\0garbage", br#"{"format":999,"files":{}}"#] {
+        fs::write(&cache, bad).unwrap();
+        let idx = Index::new(Some(cache.clone()));
+        assert_eq!(idx.list_dir(&d).len(), 3);
+        assert_eq!(idx.flush(), 1);
+        drop(idx);
+        let again = Index::new(Some(cache.clone()));
+        assert_eq!(again.list_dir(&d).len(), 3);
+        assert_eq!(again.flush(), 0, "the rebuilt cache is valid");
+    }
 }
 
 #[test]

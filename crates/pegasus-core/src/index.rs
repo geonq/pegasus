@@ -4,16 +4,19 @@
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
-use std::time::UNIX_EPOCH;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 const CACHE_FORMAT: u32 = 1;
 const HEAD_BYTES: usize = 256;
+const SAVE_QUIET: Duration = Duration::from_millis(250);
+const SAVE_MAX_DELAY: Duration = Duration::from_secs(2);
 
 /// Scan state per file. Everything but the derived output fields is what a resume needs.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -188,9 +191,7 @@ pub fn scan_file(path: &Path, prev: Option<&FileIndex>) -> Option<FileIndex> {
     // Unchanged (size, mtime) is answered from the cache without opening the file.
     let meta = std::fs::metadata(path).ok()?;
     let (size, mtime) = (meta.len(), mtime_ms(&meta));
-    if let Some(p) = prev {
-        if p.size == size && p.mtime_ms == mtime { return Some(p.clone()) }
-    }
+    if let Some(p) = prev && p.size == size && p.mtime_ms == mtime { return Some(p.clone()) }
     let mut f = File::open(path).ok()?;
     let mut head = vec![0u8; HEAD_BYTES.min(size as usize)];
     f.read_exact(&mut head).ok()?;
@@ -228,22 +229,118 @@ pub fn scan_file(path: &Path, prev: Option<&FileIndex>) -> Option<FileIndex> {
 #[derive(Default, Serialize, Deserialize)]
 struct CacheFile { format: u32, files: HashMap<String, FileIndex> }
 
+/// First and latest unsaved change of a burst.
 #[derive(Default)]
-pub struct Index {
+struct Pending { since: Option<(Instant, Instant)>, stop: bool }
+
+struct Shared {
     files: Mutex<HashMap<String, FileIndex>>,
     cache_path: Option<PathBuf>,
+    pending: Mutex<Pending>,
+    wake: Condvar,
+    writing: Mutex<()>,
+    writes: AtomicUsize,
+}
+
+pub struct Index {
+    shared: Arc<Shared>,
+    /// Files being scanned; a concurrent caller waits for that scan and reuses its entry.
+    scanning: Mutex<HashSet<String>>,
+    scanned: Condvar,
+    writer: Option<JoinHandle<()>>,
+}
+
+impl Shared {
+    fn mark_dirty(&self) {
+        let now = Instant::now();
+        let mut p = self.pending.lock().unwrap();
+        p.since = Some((p.since.map_or(now, |(first, _)| first), now));
+        self.wake.notify_one();
+    }
+
+    /// Writes the pending burst, if any. Holds `writing` so a flush never returns mid-write.
+    fn write_pending(&self) {
+        let _w = self.writing.lock().unwrap();
+        if self.pending.lock().unwrap().since.take().is_none() { return }
+        let Some(p) = &self.cache_path else { return };
+        let body = serde_json::to_vec(&serde_json::json!({ "format": CACHE_FORMAT, "files": &*self.files.lock().unwrap() }));
+        let Ok(body) = body else { return };
+        self.writes.fetch_add(1, Ordering::Relaxed);
+        // Best effort: a failed cache write only costs a rescan next start.
+        let _ = write_atomic(p, &body);
+    }
+
+    fn writer_loop(&self) {
+        let mut p = self.pending.lock().unwrap();
+        loop {
+            match p.since {
+                None if p.stop => return,
+                None => p = self.wake.wait(p).unwrap(),
+                Some((first, last)) => {
+                    let due = (last + SAVE_QUIET).min(first + SAVE_MAX_DELAY);
+                    let now = Instant::now();
+                    if now < due && !p.stop {
+                        p = self.wake.wait_timeout(p, due - now).unwrap().0;
+                        continue;
+                    }
+                    drop(p);
+                    self.write_pending();
+                    p = self.pending.lock().unwrap();
+                }
+            }
+        }
+    }
+}
+
+/// Temp file, fsync, rename: a crash at any point leaves the previous cache intact.
+fn write_atomic(path: &Path, body: &[u8]) -> std::io::Result<()> {
+    let tmp = path.with_extension("tmp");
+    let mut f = File::create(&tmp)?;
+    f.write_all(body)?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&tmp, path)
+}
+
+fn load_cache(path: &Path) -> HashMap<String, FileIndex> {
+    std::fs::read(path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<CacheFile>(&b).ok())
+        .filter(|c| c.format == CACHE_FORMAT)
+        .map(|c| c.files)
+        .unwrap_or_default()
+}
+
+impl Drop for Index {
+    fn drop(&mut self) {
+        self.shared.pending.lock().unwrap().stop = true;
+        self.shared.wake.notify_one();
+        if let Some(w) = self.writer.take() { let _ = w.join(); }
+    }
 }
 
 impl Index {
     pub fn new(cache_path: Option<PathBuf>) -> Self {
-        let files = cache_path
-            .as_ref()
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|b| serde_json::from_slice::<CacheFile>(&b).ok())
-            .filter(|c| c.format == CACHE_FORMAT)
-            .map(|c| c.files)
-            .unwrap_or_default();
-        Index { files: Mutex::new(files), cache_path }
+        let files = cache_path.as_deref().map(load_cache).unwrap_or_default();
+        let shared = Arc::new(Shared {
+            files: Mutex::new(files),
+            cache_path,
+            pending: Mutex::default(),
+            wake: Condvar::new(),
+            writing: Mutex::new(()),
+            writes: AtomicUsize::new(0),
+        });
+        let writer = shared.cache_path.is_some().then(|| {
+            let s = shared.clone();
+            std::thread::spawn(move || s.writer_loop())
+        });
+        Index { shared, scanning: Mutex::default(), scanned: Condvar::new(), writer }
+    }
+
+    /// Writes any pending change now and returns how many cache writes this index has made.
+    pub fn flush(&self) -> usize {
+        self.shared.write_pending();
+        self.shared.writes.load(Ordering::Relaxed)
     }
 
     /// Summaries of every `.jsonl` directly inside `dir`, in parallel, newest activity first.
@@ -266,9 +363,34 @@ impl Index {
         self.list_paths(&paths)
     }
 
+    /// Scans one file unless another call is already scanning it, and records the result.
+    fn refresh(&self, path: &Path) -> (Option<FileIndex>, bool) {
+        let key = path.to_string_lossy().to_string();
+        let mut busy = self.scanning.lock().unwrap();
+        while busy.contains(&key) { busy = self.scanned.wait(busy).unwrap() }
+        busy.insert(key.clone());
+        drop(busy);
+        let prev = self.shared.files.lock().unwrap().get(&key).cloned();
+        let fresh = scan_file(path, prev.as_ref());
+        let dirty = {
+            let mut files = self.shared.files.lock().unwrap();
+            match &fresh {
+                Some(f) => {
+                    let changed = files.get(&key).is_none_or(|p| p.size != f.size || p.mtime_ms != f.mtime_ms);
+                    if changed { files.insert(key.clone(), f.clone()); }
+                    changed
+                }
+                None => files.remove(&key).is_some(),
+            }
+        };
+        self.scanning.lock().unwrap().remove(&key);
+        self.scanned.notify_all();
+        (fresh, dirty)
+    }
+
     fn list_paths(&self, paths: &[PathBuf]) -> Vec<SessionSummary> {
         let next = AtomicUsize::new(0);
-        let results: Mutex<Vec<(usize, Option<FileIndex>)>> = Mutex::new(vec![]);
+        let results: Mutex<Vec<(usize, Option<FileIndex>, bool)>> = Mutex::new(vec![]);
         let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8).min(paths.len().max(1));
         // Largest files first so the long scans start early.
         let mut order: Vec<usize> = (0..paths.len()).collect();
@@ -278,44 +400,19 @@ impl Index {
                 s.spawn(|| loop {
                     let n = next.fetch_add(1, Ordering::Relaxed);
                     let Some(&i) = order.get(n) else { break };
-                    let key = paths[i].to_string_lossy().to_string();
-                    let prev = self.files.lock().unwrap().get(&key).cloned();
-                    let fresh = scan_file(&paths[i], prev.as_ref());
-                    results.lock().unwrap().push((i, fresh));
+                    let (fresh, dirty) = self.refresh(&paths[i]);
+                    results.lock().unwrap().push((i, fresh, dirty));
                 });
             }
         });
         let mut dirty = false;
         let mut out = vec![];
-        {
-            let mut files = self.files.lock().unwrap();
-            for (i, fresh) in results.into_inner().unwrap() {
-                let key = paths[i].to_string_lossy().to_string();
-                match fresh {
-                    Some(f) => {
-                        let mt = f.mtime_ms;
-                        dirty |= files.get(&key).is_none_or(|p| p.size != f.size || p.mtime_ms != f.mtime_ms);
-                        out.push(f.summary(&key, mt));
-                        files.insert(key, f);
-                    }
-                    None => dirty |= files.remove(&key).is_some(),
-                }
-            }
+        for (i, fresh, d) in results.into_inner().unwrap() {
+            dirty |= d;
+            if let Some(f) = fresh { out.push(f.summary(&paths[i].to_string_lossy(), f.mtime_ms)) }
         }
-        if dirty { self.save() }
+        if dirty && self.writer.is_some() { self.shared.mark_dirty() }
         out.sort_by(|a, b| b.modified_ms.total_cmp(&a.modified_ms));
         out
-    }
-
-    fn save(&self) {
-        let Some(p) = &self.cache_path else { return };
-        let body = {
-            let files = self.files.lock().unwrap();
-            serde_json::to_vec(&serde_json::json!({ "format": CACHE_FORMAT, "files": &*files }))
-        };
-        let Ok(body) = body else { return };
-        let tmp = p.with_extension("tmp");
-        // Best effort: a failed cache write only costs a rescan next start.
-        if std::fs::write(&tmp, body).is_ok() { let _ = std::fs::rename(&tmp, p); }
     }
 }
