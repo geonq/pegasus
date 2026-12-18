@@ -37,6 +37,7 @@ function handlers(
     restore: record("restore"),
     markRead: record("mark-read"),
     openScheduledTask: record("scheduled"),
+    openInNewWindow: record("new-window"),
     copySessionId: record("copy"),
   };
 }
@@ -54,6 +55,7 @@ test("an open thread lists rename, pin, archive, scheduled task and copy with sh
     "Snooze until tomorrow",
     "Archive chat",
     "Add scheduled task…",
+    "Open in new window",
     "Copy session ID",
   ]);
   expect(actions.find((action) => action.id === "rename-thread")?.hint).toBe("⇧⌘R");
@@ -76,11 +78,13 @@ test("state changes the list: pinned, unseen, scheduled and archived threads", (
     "Archive chat",
     "Mark as read",
     "Edit scheduled task…",
+    "Open in new window",
     "Copy session ID",
   ]);
   actions.find((action) => action.id === "pin-thread")?.run();
   actions.find((action) => action.id === "snooze-hour")?.run();
-  expect(recorder.calls).toEqual(["pin:false", "snooze:until"]);
+  actions.find((action) => action.id === "open-in-new-window")?.run();
+  expect(recorder.calls).toEqual(["pin:false", "snooze:until", "new-window"]);
 
   // A snoozed chat offers to wake instead.
   const sleeping = buildThreadActions(
@@ -106,6 +110,7 @@ test("state changes the list: pinned, unseen, scheduled and archived threads", (
     "Rename chat",
     "Unarchive chat",
     "Add scheduled task…",
+    "Open in new window",
     "Copy session ID",
   ]);
   expect(archived.some((action) => action.id === "archive-thread")).toBe(false);

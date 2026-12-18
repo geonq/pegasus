@@ -10,6 +10,7 @@ import {
   rankByFuzzy,
   rankPaths,
 } from "../../src/features/command-palette/fuzzy-match";
+import { buildPaletteActions } from "../../src/features/command-palette/palette-actions";
 import {
   buildCommandSections,
   buildFileSections,
@@ -201,4 +202,32 @@ test("chats also match their folder, below a title match, and highlight the fold
     actions: [],
   });
   expect(byTitle?.items.map((item) => item.id)).toEqual(["chat:b", "chat:a"]);
+});
+
+test("the palette lists New window with its shortcut and runs newWindow", () => {
+  const calls: string[] = [];
+  const noop = () => undefined;
+  const actions = buildPaletteActions({
+    platform: "win32",
+    hasWorkspace: false,
+    canToggleSidebar: false,
+    newThread: noop,
+    newWindow: () => calls.push("new-window"),
+    openFolder: noop,
+    openSettings: noop,
+    openSkills: noop,
+    openExtensions: noop,
+    openScheduledTasks: noop,
+    toggleSidebar: noop,
+    toggleTool: noop,
+    toggleSidePanel: noop,
+    extensionViews: [],
+    findInThread: noop,
+    openPaletteMode: noop,
+  });
+  const action = actions.find((entry) => entry.id === "new-window");
+  expect(action?.title).toBe("New window");
+  expect(action?.hint).toBe("Ctrl+Shift+N");
+  action?.run();
+  expect(calls).toEqual(["new-window"]);
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { WorkspaceSessionTarget } from "../../../contracts/desktop-state";
 import type { PiDesktopApi } from "../../../contracts/ipc";
 import {
   WindowCloseIcon,
@@ -6,6 +7,12 @@ import {
   WindowMinimizeIcon,
   WindowRestoreIcon,
 } from "../../ui/icons";
+
+export function openNewWindow(api: PiDesktopApi, target?: WorkspaceSessionTarget): void {
+  api.openNewWindow(target).catch((error: unknown) => {
+    console.error("[renderer] openNewWindow failed", error);
+  });
+}
 
 /** Minimize, maximize/restore and close for the frameless Windows window, at its top-right corner. */
 export function WindowControls({ api }: { readonly api: PiDesktopApi }) {

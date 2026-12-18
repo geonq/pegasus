@@ -38,6 +38,7 @@ import {
   type PaletteMode,
 } from "../features/command-palette/palette-actions";
 import type { SettingsSection } from "../features/settings/settings-view";
+import { openNewWindow } from "../features/window-controls/window-controls";
 import {
   visibleThreadShortcutOrder,
   type ThreadListEntry,
@@ -413,6 +414,7 @@ export function useDesktopCommands(input: DesktopCommandsInput) {
           thread: selectedThread,
           canToggleSidebar: canTogglePrimarySidebar(snapshot?.activeView),
           newThread: openNewThread,
+          newWindow: () => openNewWindow(api),
           openFolder: input.openFolder,
           openSettings: (section) => input.openSettings(selectedRootWorkspaceId, section),
           openSkills: () => input.openSkills(selectedRootWorkspaceId),

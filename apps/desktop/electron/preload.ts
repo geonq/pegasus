@@ -782,6 +782,7 @@ const localPiDesktopApi = {
   toggleWindowMaximize: () => ipcRenderer.invoke(desktopIpc.toggleWindowMaximize) as Promise<void>,
   minimizeWindow: () => ipcRenderer.invoke(desktopIpc.minimizeWindow) as Promise<void>,
   closeWindow: () => ipcRenderer.invoke(desktopIpc.closeWindow) as Promise<void>,
+  openNewWindow: (target) => ipcRenderer.invoke(desktopIpc.openNewWindow, target) as Promise<void>,
   isWindowMaximized: () => ipcRenderer.invoke(desktopIpc.isWindowMaximized) as Promise<boolean>,
   onWindowMaximizedChanged: (listener: (maximized: boolean) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, maximized: boolean) => listener(maximized);

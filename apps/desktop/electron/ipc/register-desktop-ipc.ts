@@ -213,6 +213,7 @@ export interface DesktopIpcCapabilities {
   readonly theme: ThemeManager;
   readonly openExternal: (url: string) => Promise<void>;
   readonly pickWorkspace: (window: AppSurface, createNew?: boolean) => Promise<DesktopAppState>;
+  readonly openNewWindow: (from: AppSurface, target?: WorkspaceSessionTarget) => void;
   readonly createLoginCallbacks: (
     window: AppSurface,
   ) => Parameters<DesktopAppStore["loginProvider"]>[2];
@@ -1141,6 +1142,12 @@ export function registerDesktopIpc({
   });
   ipcMain.handle(desktopIpc.minimizeWindow, (event) => host(event).minimize());
   ipcMain.handle(desktopIpc.closeWindow, (event) => host(event).close());
+  ipcMain.handle(desktopIpc.openNewWindow, (event, rawTarget: unknown) =>
+    capabilities.openNewWindow(
+      senderWindow(windows, event),
+      rawTarget === undefined ? undefined : expectSessionTarget(rawTarget),
+    ),
+  );
   ipcMain.handle(desktopIpc.isWindowMaximized, (event) => host(event).isMaximized());
 }
 

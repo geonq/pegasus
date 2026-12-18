@@ -92,6 +92,7 @@ test("right-click thread menu supports rename, archive/restore, mark read, and c
       "Archive chat",
       "Mark as read",
       "Add scheduled task…",
+      "Open in new window",
       "Copy session ID",
     ]);
     await captureProof(window, "01-open-menu.png");

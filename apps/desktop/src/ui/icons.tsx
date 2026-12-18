@@ -707,6 +707,28 @@ export function MoreIcon() {
   );
 }
 
+export function NewWindowIcon() {
+  return (
+    <Icon>
+      <rect
+        x="3.2"
+        y="3.6"
+        width="13.6"
+        height="12.8"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.35"
+      />
+      <path
+        d="M3.2 7h13.6M10 9.4v4.4M7.8 11.6h4.4"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.35"
+      />
+    </Icon>
+  );
+}
+
 export function MinusIcon() {
   return (
     <Icon>
