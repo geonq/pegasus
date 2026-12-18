@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,24 @@ export const RELEASE_PACKAGE_PATHS = [
 
 const VERSION_PATTERN =
   /^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/;
+
+const VERSION_LINE_RE = /^(\s*"version":\s*")[^"]+(")/m;
+
+export function compareVersions(a, b) {
+  const left = a.split(/[.+-]/).slice(0, 3).map(Number);
+  const right = b.split(/[.+-]/).slice(0, 3).map(Number);
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
+}
+
+/** Rewrites only the version line, so concurrent edits by other agents to the same file survive. */
+export async function writeReleaseVersion(repoDir, version) {
+  for (const file of RELEASE_PACKAGE_PATHS) {
+    const filePath = path.join(repoDir, file);
+    const text = await readFile(filePath, "utf8");
+    if (!VERSION_LINE_RE.test(text)) throw new Error(`No version field found in ${file}`);
+    await writeFile(filePath, text.replace(VERSION_LINE_RE, `$1${version}$2`));
+  }
+}
 
 export function verifyReleaseVersions(packages, tag) {
   const versions = new Set();

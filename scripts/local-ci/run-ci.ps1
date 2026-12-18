@@ -199,6 +199,7 @@ try {
         # Desktop unit specs start the Rust host (packages/host-protocol/src/shared.ts): build it from
         # this SHA instead of letting them find a stale binary or none.
         $static += New-CiStep -Name 'host-build' -Stage static -Cwd $Work -TimeoutSec 900 -Command ($cargo + @('build', '--manifest-path', 'crates/Cargo.toml', '-q', '-p', 'pegasus-host'))
+        $static += New-CiStep -Name 'version-audit' -Stage static -Cwd $Work -TimeoutSec 120 -Command @($Node, 'scripts/version-audit.mjs', '--ci')
         $static += New-CiStep -Name 'desktop-workspaces' -Stage static -Cwd $Work -TimeoutSec 120 -Command ($pnpm + @('run', 'check:workspaces'))
         $static += New-CiStep -Name 'desktop-typecheck' -Stage static -Cwd $Work -TimeoutSec 600 -Needs 'desktop-build-shared' -Command ($pnpm + @('-r', '--if-present', 'typecheck'))
         $static += New-CiStep -Name 'desktop-typecheck-examples' -Stage static -Cwd $Work -TimeoutSec 300 -Needs 'desktop-build-shared' -Command ($pnpm + @('run', 'typecheck:extension-examples'))
