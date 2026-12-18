@@ -255,6 +255,7 @@ export const desktopIpc = {
   toggleWindowMaximize: "pi-gui:toggle-window-maximize",
   minimizeWindow: "pi-gui:minimize-window",
   closeWindow: "pi-gui:close-window",
+  openNewWindow: "pi-gui:open-new-window",
   isWindowMaximized: "pi-gui:is-window-maximized",
   windowMaximizedChanged: "pi-gui:window-maximized-changed",
   listWorkspaceFiles: "pi-gui:list-workspace-files",
@@ -1075,6 +1076,8 @@ export interface PiDesktopApi extends VoiceInputApi {
   /** Windows draws its own caption buttons in the app header; these forward to the window. */
   minimizeWindow(): Promise<void>;
   closeWindow(): Promise<void>;
+  /** Opens another app window showing this one's view, or the given chat. */
+  openNewWindow(target?: WorkspaceSessionTarget): Promise<void>;
   isWindowMaximized(): Promise<boolean>;
   onWindowMaximizedChanged(listener: (maximized: boolean) => void): () => void;
   openExternal(url: string): Promise<void>;

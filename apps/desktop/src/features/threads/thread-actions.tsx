@@ -6,6 +6,7 @@ import {
   CheckIcon,
   ClockIcon,
   CopyIcon,
+  NewWindowIcon,
   PencilIcon,
   PinIcon,
   RestoreIcon,
@@ -26,6 +27,7 @@ export type ThreadActionId =
   | "restore-thread"
   | "mark-read"
   | "scheduled-task"
+  | "open-in-new-window"
   | "copy-session-id";
 
 export interface ThreadAction {
@@ -53,6 +55,7 @@ export interface ThreadActionHandlers {
   readonly restore: (subject: ThreadActionSubject) => void;
   readonly markRead: (subject: ThreadActionSubject) => void;
   readonly openScheduledTask: (subject: ThreadActionSubject) => void;
+  readonly openInNewWindow: (subject: ThreadActionSubject) => void;
   readonly copySessionId: (subject: ThreadActionSubject) => void;
 }
 
@@ -152,6 +155,12 @@ export function buildThreadActions(
       title: handlers.hasScheduledTask(subject) ? "Edit scheduled task…" : "Add scheduled task…",
       icon: <ClockIcon />,
       run: () => handlers.openScheduledTask(subject),
+    },
+    {
+      id: "open-in-new-window",
+      title: "Open in new window",
+      icon: <NewWindowIcon />,
+      run: () => handlers.openInNewWindow(subject),
     },
     {
       id: "copy-session-id",

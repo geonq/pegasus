@@ -20,6 +20,7 @@ import {
   type ThreadActionSubject,
 } from "../thread-actions";
 import { showUndoToast } from "../undo-toast";
+import { openNewWindow } from "../../window-controls/window-controls";
 
 interface UseThreadActionsParams {
   readonly api: PiDesktopApi | undefined;
@@ -184,6 +185,9 @@ export function useThreadActions({
               },
             },
       );
+    },
+    openInNewWindow: (subject) => {
+      if (api) openNewWindow(api, targetFor(subject));
     },
     copySessionId: (subject) => {
       void navigator.clipboard.writeText(subject.session.id).catch((error: unknown) => {
