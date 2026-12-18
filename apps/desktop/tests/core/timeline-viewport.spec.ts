@@ -53,6 +53,11 @@ test("long messages stay windowed and wheel scrolling preserves the visible row 
     await expect.poll(capture).toEqual(before);
     expect(await p.locator("[data-message-id]").count()).toBeLessThan(20);
     await expect(p.getByTestId("timeline-jump")).toBeVisible();
+    // The pill sits just above the floating composer, not a composer height higher.
+    const pill = (await p.getByTestId("timeline-jump").boundingBox())!;
+    const composerTop = (await p.locator(".composer__surface").boundingBox())!.y;
+    expect(composerTop - (pill.y + pill.height)).toBeGreaterThanOrEqual(0);
+    expect(composerTop - (pill.y + pill.height)).toBeLessThanOrEqual(48);
     await p.getByTestId("timeline-jump").click();
     await expect(p.getByTestId("transcript")).toContainText("without moving the reader");
     await expect
