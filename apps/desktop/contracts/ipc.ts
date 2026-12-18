@@ -71,6 +71,7 @@ import type { WorkspaceFolderAdapters } from "./workspace-folders";
 import type { SessionPermission } from "./session-permission";
 import type { UpdateStatus } from "./updates";
 import type { VoiceInputApi } from "./voice";
+import type { WindowChromeApi } from "./window-chrome";
 export type DesktopNotificationPermissionStatus =
   "granted" | "denied" | "default" | "unsupported" | "unknown";
 
@@ -781,7 +782,7 @@ export function isCloseFocusedSurfaceShortcut(input: {
   return input.key.toLowerCase() === "w" || input.code === "KeyW";
 }
 
-export interface PiDesktopApi extends VoiceInputApi {
+export interface PiDesktopApi extends VoiceInputApi, WindowChromeApi {
   platform: NodeJS.Platform;
   versions: NodeJS.ProcessVersions;
   /** Present when the visible app window is a client of a remote Windows backend. */
@@ -1071,12 +1072,6 @@ export interface PiDesktopApi extends VoiceInputApi {
   runGitAction(input: GitActionInput): Promise<GitActionResult>;
   /** Sends diff comments to the chat as one message; the composer draft and attachments stay as they are. */
   sendReviewComments(input: SendReviewCommentsInput): Promise<SendReviewCommentsResult>;
-  toggleWindowMaximize(): Promise<void>;
-  /** Windows draws its own caption buttons in the app header; these forward to the window. */
-  minimizeWindow(): Promise<void>;
-  closeWindow(): Promise<void>;
-  isWindowMaximized(): Promise<boolean>;
-  onWindowMaximizedChanged(listener: (maximized: boolean) => void): () => void;
   openExternal(url: string): Promise<void>;
   getThemeMode(): Promise<"system" | "light" | "dark">;
   getResolvedTheme(): Promise<"light" | "dark">;

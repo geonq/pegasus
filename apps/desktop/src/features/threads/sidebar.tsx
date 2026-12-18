@@ -93,6 +93,7 @@ import { useThreadHoverCard } from "./thread-hover-card";
 import { useThreadShortcutHintsVisible } from "./thread-shortcut-hints";
 import { useSignIns } from "../usage/account-state";
 import { UpdateBanner } from "../updates/update-banner";
+import { SidebarNewRow } from "./sidebar-new-row";
 import type { Dispatch, SetStateAction } from "react";
 import type { DesktopAppState } from "../../../contracts/desktop-state";
 
@@ -657,15 +658,11 @@ const SidebarContent = memo(function SidebarContent(props: SidebarProps) {
       />
       <div className="sidebar__top">
         <AppBrand />
-        <button
-          className="sidebar__new"
-          type="button"
-          disabled={!selectedWorkspace}
-          onClick={() => onNewThread()}
-        >
-          <PlusIcon />
-          <span>New chat</span>
-        </button>
+        <SidebarNewRow
+          api={api}
+          canStartChat={Boolean(selectedWorkspace)}
+          onNewThread={() => onNewThread()}
+        />
 
         <div className="sidebar__nav">
           <button
