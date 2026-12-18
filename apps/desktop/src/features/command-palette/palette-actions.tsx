@@ -11,6 +11,7 @@ import {
   FileIcon,
   FolderIcon,
   ModelIcon,
+  NewWindowIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
@@ -52,6 +53,7 @@ export interface PaletteActionContext {
   };
   readonly canToggleSidebar: boolean;
   readonly newThread: () => void;
+  readonly newWindow: () => void;
   readonly openFolder: () => void;
   readonly openSettings: (section: SettingsSection) => void;
   readonly openSkills: () => void;
@@ -71,6 +73,10 @@ export interface PaletteActionContext {
   readonly openPaletteMode: (mode: PaletteMode) => void;
 }
 
+export function newWindowShortcut(platform: NodeJS.Platform): string {
+  return formatShortcut(platform, "N", { shift: true });
+}
+
 export function buildPaletteActions(context: PaletteActionContext): readonly PaletteAction[] {
   const { platform, thread } = context;
   const actions: PaletteAction[] = [];
@@ -83,6 +89,13 @@ export function buildPaletteActions(context: PaletteActionContext): readonly Pal
       run: context.newThread,
     });
   }
+  actions.push({
+    id: "new-window",
+    title: "New window",
+    icon: <NewWindowIcon />,
+    hint: newWindowShortcut(platform),
+    run: context.newWindow,
+  });
   actions.push({
     id: "open-folder",
     title: "Open folder…",
