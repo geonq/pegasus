@@ -152,11 +152,8 @@ import {
 } from "./remote/remote-desktop-client-preferences";
 import { remoteClientIpc, type RemoteDesktopEvent } from "./remote/remote-desktop-protocol";
 import { remoteClientInvocationFromIpc } from "./remote/remote-desktop-client-preload";
-import type {
-  DesktopAppState,
-  DesktopAppViewState,
-  WorkspaceSessionTarget,
-} from "../contracts/desktop-state";
+import type { DesktopAppState, DesktopAppViewState } from "../contracts/desktop-state";
+import { newWindowView } from "./windows/window-chrome-ipc";
 import {
   desktopCommands,
   desktopIpc,
@@ -779,7 +776,7 @@ function prepareAppPage(contents: Electron.WebContents): void {
       setImmediate(() => surfaceCloseShortcutIds.delete(page.id));
       page.send(desktopIpc.appCommand, desktopCommands.closeFocusedSurface);
     },
-    newWindow: () => openNewWindow(surface()),
+    newWindow: () => createAppWindow(newWindowView(windowOwner, surface())),
     openFolder: () =>
       void pickWorkspaceViaDialog(surface()).catch((error: unknown) => {
         console.error("[main] pickWorkspaceViaDialog failed", error);
@@ -1017,14 +1014,6 @@ function loadAppRenderer(window: BrowserWindow): void {
       console.error("[main] loadURL failed", error);
     });
   }
-}
-
-function openNewWindow(from: AppSurface | null, target?: WorkspaceSessionTarget): void {
-  const view = from ? windowOwner.viewForWindow(from) : undefined;
-  const { workspaceId: selectedWorkspaceId, sessionId: selectedSessionId } = target ?? {};
-  createAppWindow(
-    target ? { ...view, activeView: "threads", selectedWorkspaceId, selectedSessionId } : view,
-  );
 }
 
 function createAppWindow(sourceView?: DesktopAppViewState, frame?: BrowserWindow): BrowserWindow {
@@ -1326,9 +1315,7 @@ function installApplicationMenu(): void {
           id: NEW_WINDOW_MENU_ITEM_ID,
           label: "New Window",
           accelerator: "CommandOrControl+Shift+N",
-          click: () => {
-            createAppWindow(windowOwner.foregroundView());
-          },
+          click: () => createAppWindow(windowOwner.foregroundView()),
         },
         { type: "separator" },
         {
@@ -1937,7 +1924,7 @@ app
         theme: themeManager,
         openExternal: openExternalLink,
         pickWorkspace: (window, createNew) => pickWorkspaceViaDialog(window, createNew),
-        openNewWindow,
+        openNewWindow: (from, target) => createAppWindow(newWindowView(windowOwner, from, target)),
         createLoginCallbacks: (window) => createRuntimeLoginCallbacks(resolveDialogWindow, window),
         probeCustomProviderModels,
         notificationPermission: () => notificationPermissionService,
