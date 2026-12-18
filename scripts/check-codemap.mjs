@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Fails when CODEMAP.md names a path that does not exist, or a tracked top-level directory is not in it as `name/`.
-// A path is a backticked span without spaces that contains "/" or ends in a lowercase file extension.
-// Usage: node scripts/check-codemap.mjs [repoRoot] | --self-test
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
