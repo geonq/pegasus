@@ -51,7 +51,6 @@ import {
   MoreIcon,
   UsageIcon,
   PinIcon,
-  NewWindowIcon,
   PlusIcon,
   RestoreIcon,
   SettingsIcon,
@@ -94,8 +93,7 @@ import { useThreadHoverCard } from "./thread-hover-card";
 import { useThreadShortcutHintsVisible } from "./thread-shortcut-hints";
 import { useSignIns } from "../usage/account-state";
 import { UpdateBanner } from "../updates/update-banner";
-import { openNewWindow } from "../window-controls/window-controls";
-import { newWindowShortcut } from "../command-palette/palette-actions";
+import { SidebarNewRow } from "./sidebar-new-row";
 import type { Dispatch, SetStateAction } from "react";
 import type { DesktopAppState } from "../../../contracts/desktop-state";
 
@@ -660,32 +658,11 @@ const SidebarContent = memo(function SidebarContent(props: SidebarProps) {
       />
       <div className="sidebar__top">
         <AppBrand />
-        <div className="sidebar__new-row">
-          <button
-            className="sidebar__new"
-            type="button"
-            disabled={!selectedWorkspace}
-            onClick={() => onNewThread()}
-          >
-            <PlusIcon />
-            <span>New chat</span>
-          </button>
-          <div className="shortcut-tooltip-wrap topbar__tooltip-wrap">
-            <button
-              aria-label="New window"
-              className="icon-button sidebar__new-window"
-              data-testid="sidebar-new-window"
-              type="button"
-              onClick={() => openNewWindow(api)}
-            >
-              <NewWindowIcon />
-            </button>
-            <span className="shortcut-tooltip topbar__tooltip" role="tooltip">
-              <span>New window</span>
-              <kbd>{newWindowShortcut(api.platform)}</kbd>
-            </span>
-          </div>
-        </div>
+        <SidebarNewRow
+          api={api}
+          canStartChat={Boolean(selectedWorkspace)}
+          onNewThread={() => onNewThread()}
+        />
 
         <div className="sidebar__nav">
           <button

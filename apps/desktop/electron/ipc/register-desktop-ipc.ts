@@ -5,7 +5,8 @@ import type {
   PhoneNotificationTestResult,
 } from "../../contracts/phone-notifications";
 import { ipcMain, shell, type IpcMainInvokeEvent } from "electron";
-import { hostWindow, type AppSurface } from "../windows/app-surface";
+import type { AppSurface } from "../windows/app-surface";
+import { registerWindowChromeIpc } from "../windows/window-chrome-ipc";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { buildAtlas } from "../platform/files/atlas";
@@ -1133,22 +1134,7 @@ export function registerDesktopIpc({
   );
 
   registerWorkspaceFileIpc(windows, owners.workspace, capabilities);
-  // A pane's window controls act on the window around it.
-  const host = (event: IpcMainInvokeEvent) => hostWindow(senderWindow(windows, event));
-  ipcMain.handle(desktopIpc.toggleWindowMaximize, (event) => {
-    const window = host(event);
-    if (window.isMaximized()) window.unmaximize();
-    else window.maximize();
-  });
-  ipcMain.handle(desktopIpc.minimizeWindow, (event) => host(event).minimize());
-  ipcMain.handle(desktopIpc.closeWindow, (event) => host(event).close());
-  ipcMain.handle(desktopIpc.openNewWindow, (event, rawTarget: unknown) =>
-    capabilities.openNewWindow(
-      senderWindow(windows, event),
-      rawTarget === undefined ? undefined : expectSessionTarget(rawTarget),
-    ),
-  );
-  ipcMain.handle(desktopIpc.isWindowMaximized, (event) => host(event).isMaximized());
+  registerWindowChromeIpc(windows, capabilities.openNewWindow);
 }
 
 function registerTerminalIpc(windows: WindowOwner, capabilities: DesktopIpcCapabilities): void {
