@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain, type IpcMainEvent } from "electron";
 import { isMainFrameSender } from "../ipc/main-frame-ipc";
 import type { DesktopAppViewState } from "../../contracts/desktop-state";
-import type { ComposerImageAttachment, DesktopAppState } from "../../contracts/desktop-state";
+import type { ComposerAttachment, DesktopAppState } from "../../contracts/desktop-state";
 import type {
   WorkspaceFolderAdapters,
   WorkspaceFolderDevice,
@@ -27,6 +27,7 @@ import {
 import type { WindowOwner } from "../windows/window-owner";
 import { answerActiveRuns, type ActiveRun } from "../usage/active-runs";
 import { createRemoteWorkspaceFolders } from "./remote-workspace-folders";
+import { assertPhoneUploads, chatUploadsDir, phoneUploadsRoot } from "./remote-attachments";
 import { RemoteWorkspaceStateProjector } from "./remote-workspace-state-projector";
 import { RemoteStatePatcher, transcriptChange } from "./remote-state-delta";
 import type { SelectedTranscriptRecord } from "../../contracts/desktop-state";
@@ -73,8 +74,8 @@ export interface RemoteDesktopBrokerOptions {
     readonly text: string;
     /** A running chat takes it at its next turn instead of after the run. */
     readonly deliverAs?: "steer";
-    /** Images the client read on its own machine, already checked by the remote policy. */
-    readonly attachments?: readonly ComposerImageAttachment[];
+    /** Images as bytes; files only from a phone, already uploaded into this chat's folder. */
+    readonly attachments?: readonly ComposerAttachment[];
   }) => Promise<void>;
   /** Running threads host-wide; answered only for the Seher server's client. */
   readonly getActiveRuns?: () => readonly ActiveRun[];
@@ -326,6 +327,12 @@ export class RemoteDesktopBroker {
       }
       const [text, sendOptions] = invocation.args;
       assertRemoteSendTarget(sendOptions?.sessionId, sessionRef.sessionId);
+      await assertPhoneUploads(
+        sendOptions?.attachments ?? [],
+        this.options.clientId.startsWith("phone-")
+          ? chatUploadsDir(phoneUploadsRoot(), sessionRef.workspaceId, sessionRef.sessionId)
+          : undefined,
+      );
       await this.options.sendText({
         clientId: this.options.clientId,
         sessionRef,

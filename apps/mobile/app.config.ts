@@ -31,8 +31,8 @@ const config: ExpoConfig = {
   // A fixed string, bumped by hand on every native change (new native module, icon, plugin, Expo SDK).
   // The fingerprint policy hashed differently on the PC (10968cd…, publish) and the Mac (4998995…,
   // the built app), so no update ever matched. Bump this and rebuild on the Mac whenever native changes.
-  // native-3: expo-audio (voice input). Phones on native-2 lack it, so they get no update with it.
-  runtimeVersion: "native-3",
+  // native-3: expo-audio (voice input). native-4: expo-document-picker (file attachments).
+  runtimeVersion: "native-4",
   updates: {
     url: updateUrl,
     enabled: true,

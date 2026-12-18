@@ -28,6 +28,8 @@ import { canSendComposer, isStopRequestedForRun } from "./turns";
 import { photoName } from "./photo-name";
 import { PhotoCapture } from "./PhotoCapture";
 import { useVoiceInput, VoiceButton, VoiceStatus } from "./VoiceInput";
+import { FileChips, useFileAttach } from "./FileAttach";
+import { QueuedRow } from "./QueuedRow";
 import {
   attachmentProblem,
   IMAGES_MAX_COUNT,
@@ -107,12 +109,13 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
   const voice = useVoiceInput(input, draftRef, setDraft, setError);
+  const files = useFileAttach(actions.target, setError);
 
   const model = models.find(
     (entry) => entry.providerId === config.provider && entry.modelId === config.modelId,
   );
-  const hasContent = draft.trim().length > 0 || images.length > 0;
-  const canSend = canSendComposer({ live, sending, editingQueued, hasContent });
+  const hasContent = draft.trim().length > 0 || images.length > 0 || files.files.length > 0;
+  const canSend = canSendComposer({ live, sending, editingQueued, hasContent }) && !files.busy;
 
   const fail = (reason: unknown) => {
     setError(messageOf(reason));
@@ -129,14 +132,16 @@ export function Composer({
     setSending(true);
     setError(null);
     const text = draft.trim();
-    const key = JSON.stringify([text, mode, images.map((image) => image.id)]);
+    const attachments = [...images, ...files.files];
+    const key = JSON.stringify([text, mode, attachments.map((attachment) => attachment.id)]);
     if (pendingSend.current?.key !== key) pendingSend.current = { key, id: newSendId() };
     actions
-      .send(text, mode, images, pendingSend.current.id)
+      .send(text, mode, attachments, pendingSend.current.id)
       .then(() => {
         pendingSend.current = null;
         setDraft("");
         setImages([]);
+        files.clear();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
         onSent();
       })
@@ -263,6 +268,7 @@ export function Composer({
           onPress: pickFromLibrary,
         },
         { id: "photo:camera", label: "Take photo", icon: "camera", onPress: () => setCamera(true) },
+        { id: "file:pick", label: "Attach file", icon: "doc", onPress: files.pick },
       ],
     },
   ];
@@ -386,6 +392,7 @@ export function Composer({
             ))}
           </ScrollView>
         ) : null}
+        <FileChips chips={files.chips} disabled={sending} onRemove={files.remove} />
 
         <TextInput
           ref={input}
@@ -407,7 +414,7 @@ export function Composer({
 
         <View style={styles.toolbar}>
           <Pill
-            accessibilityLabel="Attach a photo"
+            accessibilityLabel="Attach a photo or file"
             disabled={!live || sending || editingQueued}
             icon="plus"
             round
@@ -620,82 +627,8 @@ function RoundButton({
   );
 }
 
-function QueuedRow({
-  message,
-  disabled,
-  onSteer,
-  onEdit,
-  onRemove,
-}: {
-  readonly message: QueuedComposerMessage;
-  readonly disabled: boolean;
-  readonly onSteer: () => void;
-  readonly onEdit: () => void;
-  readonly onRemove: () => void;
-}) {
-  const palette = usePalette();
-  const iconButton = (icon: IconName, label: string, onPress: () => void, hint?: string) => (
-    <PressableScale
-      accessibilityHint={hint}
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      pressedStyle={{ backgroundColor: palette.overlayActive }}
-      style={styles.round}
-    >
-      <Icon name={icon} color={palette.textMuted} size={13} />
-    </PressableScale>
-  );
-  return (
-    <View style={[styles.queuedRow, { borderTopColor: palette.borderDefault }]}>
-      <View style={styles.queuedMessage}>
-        <Icon
-          color={palette.textSoft}
-          name={message.mode === "steer" ? "arrow.turn.down.right" : "clock"}
-          size={12}
-        />
-        <Text
-          maxFontSizeMultiplier={maxFontScale.chrome}
-          style={[text.subheadline, styles.flex, { color: palette.text }]}
-        >
-          {message.text || "Photo"}
-        </Text>
-      </View>
-      <View style={styles.queuedActions}>
-        {message.mode !== "steer" ? (
-          <PressableScale
-            accessibilityHint="Sends it into the running turn now"
-            accessibilityLabel="Steer now"
-            accessibilityRole="button"
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={onSteer}
-            style={styles.queuedAction}
-          >
-            <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[
-                text.subheadline,
-                styles.semibold,
-                { color: disabled ? palette.textSoft : palette.accentText },
-              ]}
-            >
-              Steer
-            </Text>
-          </PressableScale>
-        ) : null}
-        {iconButton("pencil", "Edit", onEdit, "Puts it back in the message field to change it")}
-        {iconButton("xmark", "Remove from the queue", onRemove)}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: spacing.gutter, paddingTop: spacing.xs, gap: spacing.sm },
-  flex: { flex: 1, minWidth: 0 },
   semibold: { fontWeight: "600" },
   queue: {
     borderRadius: radius.float,
@@ -705,22 +638,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
     gap: spacing.xs,
   },
-  queuedRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    minHeight: hitSize.min,
-  },
-  queuedMessage: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.xs,
-    flex: 1,
-    minWidth: 0,
-  },
-  queuedActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  queuedAction: { minHeight: hitSize.min, justifyContent: "center", paddingHorizontal: spacing.sm },
   error: {
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
