@@ -61,6 +61,10 @@ impl Server {
         Ok(Server { root: plain(std::fs::canonicalize(root)?), index: Index::new(cache), rows: None })
     }
 
+    pub fn flush_index(&self) {
+        self.index.flush();
+    }
+
     /// The canonical sessions root every path must resolve inside.
     pub fn root(&self) -> &Path {
         &self.root
@@ -80,10 +84,10 @@ impl Server {
     }
 
     fn remember_rows(&mut self, path: &Path, rows: &[Range<usize>]) {
-        if let Ok(m) = std::fs::metadata(path) {
-            if let Ok(mtime) = m.modified() {
-                self.rows = Some(RowCache { path: path.to_path_buf(), size: m.len(), mtime, rows: rows.to_vec() });
-            }
+        if let Ok(m) = std::fs::metadata(path)
+            && let Ok(mtime) = m.modified()
+        {
+            self.rows = Some(RowCache { path: path.to_path_buf(), size: m.len(), mtime, rows: rows.to_vec() });
         }
     }
 

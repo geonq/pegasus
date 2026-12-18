@@ -174,6 +174,11 @@ impl Host {
         let _ = self.exiting.send(true);
     }
 
+    /// Writes the session index cache the debounce is still holding.
+    pub fn flush_index(&self) {
+        self.sessions.lock().unwrap_or_else(|p| p.into_inner()).flush_index();
+    }
+
     /// One request body in, one framed response body out. Errors are responses, never panics.
     pub async fn dispatch(self: &Arc<Self>, body: &[u8], conn: &Conn) -> Vec<u8> {
         let req: Request = match serde_json::from_slice(body) {
