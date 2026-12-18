@@ -12,9 +12,7 @@ fn endpoint(tag: &str) -> String {
 /// Kills the host if a test fails midway, so no orphan keeps the test's pipes open.
 struct Proc(Child);
 impl Drop for Proc {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-    }
+    fn drop(&mut self) { let _ = self.0.kill(); }
 }
 impl std::ops::Deref for Proc {
     type Target = Child;
@@ -878,3 +876,5 @@ async fn websocket_carries_events_and_calls_resumes_and_keeps_the_gate() {
     assert_eq!(ws_read(&mut s2).await["resumed"], false);
     let _ = std::fs::remove_dir_all(&root);
 }
+#[path = "host/upload.rs"]
+mod upload;
