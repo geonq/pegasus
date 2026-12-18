@@ -27,9 +27,11 @@
 
 /* Everything but the panel is pinned to the chat column. While the panel is dragged it floats
    (position: absolute, out of the grid); an auto-placed chat canvas would then flow into the free
-   right-hand cell and the transcript would jump right under the panel. */
+   right-hand cell and the transcript would jump right under the panel. The end line is explicit:
+   for the absolutely positioned composer, an auto end line means the container's edge, so it
+   would span under the panel. */
 .main--with-side-panel > :not(.side-panel) {
-  grid-column: 1;
+  grid-column: 1 / 2;
 }
 
 .main--with-startup-diagnostics {
@@ -2004,9 +2006,6 @@
   scroll-padding-bottom: var(--composer-overlap, 0px);
 }
 
-.timeline-pane--thread .timeline-jump {
-  bottom: calc(var(--composer-overlap, 0px) + 12px);
-}
 
 .mention-menu {
   border: 1px solid var(--line);
