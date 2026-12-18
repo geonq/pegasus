@@ -103,3 +103,15 @@ large (about 14 MB for a 1,900-file repo before Brotli), so send `Accept-Encodin
 24 MB are refused with `413 response_too_large`.
 
 Measured on D:\Pi\pi-gui (1,877 files, release build): first scan 8.6 s, unchanged re-scan 0.7 s.
+
+## `POST /v1/phone/upload`
+
+Same gate. The body is the raw file (`Content-Length` required, at most 100 MB, else `413
+file_too_large` before a byte is read); headers `X-Pegasus-Workspace`, `X-Pegasus-Session` and
+`X-Pegasus-Name`, each percent-encoded UTF-8. The host stores it at
+`<.state>/phone-uploads/<sha256(workspace\nsession)[..32]>/<unique>/<name>` (name: last path segment,
+no `<>:"|?*` or control characters, no leading/trailing dots, Windows device names prefixed with `_`,
+at most 120 characters) and answers `{"fsPath","name","sizeBytes"}`. A short, long or stalled body
+leaves nothing behind. The phone then sends a `kind: "file"` attachment with that `fsPath` through
+`sendText`; the desktop (remote-attachments.ts) accepts it only from a phone and only when its real
+path is a regular file inside the selected chat's folder.
