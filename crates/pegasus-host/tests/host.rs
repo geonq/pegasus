@@ -757,3 +757,5 @@ async fn websocket_carries_events_and_calls_resumes_and_keeps_the_gate() {
     assert_eq!(ws_read(&mut s2).await["resumed"], false);
     let _ = std::fs::remove_dir_all(&root);
 }
+#[path = "host/upload.rs"]
+mod upload;
