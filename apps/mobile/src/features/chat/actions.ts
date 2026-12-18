@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { usePegasusStore } from "../../state/PegasusProvider";
+import type { FileAttachment } from "./file-upload";
 import type { ImageAttachment, SessionPermission, UiAnswer } from "./wire";
 
 /**
@@ -8,15 +9,17 @@ import type { ImageAttachment, SessionPermission, UiAnswer } from "./wire";
  * The new state arrives over the event stream; nothing here is applied optimistically.
  */
 export interface ChatActions {
+  readonly target: { readonly workspaceId: string; readonly sessionId: string };
   /**
    * Sends to the chat open in this phone's view: `followUp` waits for a running turn to end (the PC
-   * queues it), `steer` reaches the running turn now. Photos travel as base64 bytes. `sendId`
+   * queues it), `steer` reaches the running turn now. Photos travel as base64 bytes, files as the
+   * path the PC stored their upload at. `sendId`
    * (newSendId) names this message: the PC sends it once however often it is retried.
    */
   readonly send: (
     text: string,
     mode: "followUp" | "steer",
-    images: readonly ImageAttachment[],
+    attachments: readonly (ImageAttachment | FileAttachment)[],
     sendId: string,
   ) => Promise<void>;
   readonly setModel: (provider: string, modelId: string) => Promise<void>;
@@ -37,11 +40,12 @@ export function useChatActions(workspaceId: string, sessionId: string): ChatActi
       store.call(method, args).then(() => undefined);
     const target = { workspaceId, sessionId };
     return {
-      send: (text, mode, images, sendId) => {
+      target,
+      send: (text, mode, attachments, sendId) => {
         const options = {
           sessionId,
           ...(mode === "steer" ? { deliverAs: "steer" } : {}),
-          ...(images.length > 0 ? { attachments: images } : {}),
+          ...(attachments.length > 0 ? { attachments } : {}),
         };
         return store.call("sendText", [text, options], sendId).then(() => undefined);
       },

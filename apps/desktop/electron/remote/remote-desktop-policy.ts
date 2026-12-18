@@ -1,6 +1,6 @@
 import type {
   AppView,
-  ComposerImageAttachment,
+  ComposerAttachment,
   DesktopAppState,
   SelectedTranscriptRecord,
   StartThreadInput,
@@ -9,12 +9,8 @@ import type { WorkspaceFolderDevice } from "../../contracts/workspace-folders";
 import { decodeTranscribeAudioInput, type TranscribeAudioInput } from "../../contracts/voice";
 import { isSessionPermission, type SessionPermission } from "../../contracts/session-permission";
 import { sessionKey, type HostUiResponse } from "@pi-gui/session-driver";
-import {
-  expectComposerAttachments,
-  expectExtensionFlags,
-  expectHostUiResponse,
-} from "../ipc/request-validation";
-import { SUPPORTED_COMPOSER_IMAGE_TYPES } from "../../contracts/composer-attachments";
+import { expectExtensionFlags, expectHostUiResponse } from "../ipc/request-validation";
+import { expectRemoteAttachments } from "./remote-attachments";
 import type { RemoteDesktopMethod, RemoteDesktopPiMethod } from "./remote-desktop-protocol";
 import { isRemoteDesktopMethod } from "./remote-desktop-protocol";
 import type { TerminalSize } from "../../contracts/ipc";
@@ -42,16 +38,12 @@ import {
 
 const MAX_TEXT_BYTES = 128 * 1024;
 const THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
-const MAX_REMOTE_ATTACHMENTS = 16;
 const MAX_SCOPED_MODEL_PATTERNS = 500;
-const IMAGE_MIME_TYPES = new Set<string>(
-  SUPPORTED_COMPOSER_IMAGE_TYPES.map((type) => type.mimeType),
-);
 
 export interface RemoteSendTextOptions {
   readonly sessionId?: string;
   readonly deliverAs?: "steer";
-  readonly attachments?: readonly ComposerImageAttachment[];
+  readonly attachments?: readonly ComposerAttachment[];
 }
 
 export function assertRemoteSendTarget(
@@ -312,7 +304,7 @@ export function validateRemoteDesktopInvocation(
         throw new TypeError("Delivery must be steer.");
       }
       const attachments =
-        options.attachments === undefined ? [] : expectRemoteImages(options.attachments);
+        options.attachments === undefined ? [] : expectRemoteAttachments(options.attachments, true);
       if (!text.trim() && attachments.length === 0) {
         throw new TypeError("Message text cannot be empty.");
       }
@@ -497,7 +489,7 @@ export function validateRemoteDesktopInvocation(
         throw new TypeError("Thread environment is invalid.");
       }
       const attachments =
-        input.attachments === undefined ? [] : expectRemoteImages(input.attachments);
+        input.attachments === undefined ? [] : expectRemoteAttachments(input.attachments);
       const extensionFlags =
         input.extensionFlags === undefined
           ? undefined
@@ -972,35 +964,6 @@ function expectAuthorizedWorkspaceSessionTarget(
     workspaceId: expectAuthorizedWorkspace(target.workspaceId, workspaceIds),
     sessionId: expectString(target.sessionId, "sessionId", 256),
   };
-}
-
-/** A client's files live on its own disk, so only images travel, as bytes, never as paths. */
-function expectRemoteImages(value: unknown): readonly ComposerImageAttachment[] {
-  if (Array.isArray(value) && value.length > MAX_REMOTE_ATTACHMENTS) {
-    throw new TypeError(`At most ${MAX_REMOTE_ATTACHMENTS} attachments can be sent at once.`);
-  }
-  // Also enforces the per-image and total byte limits.
-  return expectComposerAttachments(value).map((attachment) => {
-    if (attachment.kind !== "image") {
-      throw new TypeError("Only images can be sent from a remote client.");
-    }
-    if (!IMAGE_MIME_TYPES.has(attachment.mimeType)) {
-      throw new TypeError("Image type is not supported.");
-    }
-    if (!/^[A-Za-z0-9+/]+={0,2}$/u.test(attachment.data)) {
-      throw new TypeError("Image data must be base64.");
-    }
-    if (attachment.id.length > 256 || attachment.name.length > 512) {
-      throw new TypeError("Image name is too long.");
-    }
-    return {
-      id: attachment.id,
-      kind: "image",
-      name: attachment.name,
-      mimeType: attachment.mimeType,
-      data: attachment.data,
-    };
-  });
 }
 
 function expectBoolean(value: unknown, name: string): boolean {
