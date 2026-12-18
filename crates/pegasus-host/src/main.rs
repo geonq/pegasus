@@ -116,6 +116,8 @@ async fn main() {
         }
         _ = exiting.wait_for(|x| *x) => {}
     }
+    let h = host.clone();
+    let _ = tokio::task::spawn_blocking(move || h.flush_index()).await;
     // Let ShuttingDown events flush to clients.
     tokio::time::sleep(Duration::from_millis(100)).await;
     transport::cleanup(&a.endpoint);
