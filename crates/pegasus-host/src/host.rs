@@ -150,6 +150,12 @@ impl Host {
         state.join("mobile-updates")
     }
 
+    /// `<.state>/phone-uploads`; remote-attachments.ts accepts phone files only under it.
+    pub fn phone_uploads_dir(&self) -> std::path::PathBuf {
+        let state = self.sessions_root.parent().and_then(|p| p.parent()).unwrap_or(&self.sessions_root);
+        state.join("phone-uploads")
+    }
+
     pub fn client_connected(&self) -> u32 {
         *self.last_change.lock().unwrap_or_else(|p| p.into_inner()) = Instant::now();
         self.clients.fetch_add(1, Ordering::SeqCst) + 1

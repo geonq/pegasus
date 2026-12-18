@@ -13,7 +13,7 @@
   "crates/pegasus-host/src/remote.rs": 1241,
   "apps/desktop/contracts/ipc.ts": 1090,
   "crates/pegasus-host/src/atlas/mod.rs": 1078,
-  "apps/desktop/electron/remote/remote-desktop-policy.ts": 1073,
+  "apps/desktop/electron/remote/remote-desktop-policy.ts": 1036,
   "apps/desktop/electron/conversation/app-store-composer.ts": 1026,
   "apps/desktop/tests/core/timeline-pinning.spec.ts": 983,
   "apps/desktop/tests/perf/streaming-profile.spec.ts": 962,

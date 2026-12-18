@@ -21,6 +21,7 @@ use tokio::sync::{mpsc, oneshot, Notify};
 
 /// `/v1/ws`: events and calls on one WebSocket (the phone).
 mod ws;
+mod upload;
 
 const MAX_BODY_BYTES: usize = 48 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = 24 * 1024 * 1024;
@@ -485,8 +486,7 @@ impl Remote {
 
     async fn handle(self: &Arc<Self>, host: &Arc<Host>, server: &Arc<Server>, req: Request<Incoming>, kill: Arc<Notify>) -> Response<Body> {
         let (parts, body) = req.into_parts();
-        let early = self.route(host, server, parts, body, kill).await;
-        match early {
+        match self.route(host, server, parts, body, kill).await {
             Routed::Done(r) => r,
             Routed::Drain(body, r) => {
                 drain(body).await;
@@ -651,6 +651,7 @@ impl Remote {
         let value = |raw: Option<Box<serde_json::value::RawValue>>| raw.and_then(|r| serde_json::from_str::<serde_json::Value>(r.get()).ok()).unwrap_or(serde_json::Value::Null);
         let ok = |v: &serde_json::Value| serde_json::to_vec(&serde_json::json!({ "version": 1, "result": v })).unwrap_or_default();
         match (method.as_str(), path) {
+            ("POST", "/v1/phone/upload") => upload::handle(&host.phone_uploads_dir(), headers, body, origin).await,
             ("GET", "/v1/phone/chats") => {
                 if headers.contains_key("transfer-encoding") || header(headers, "content-length").is_some_and(|l| l != "0") {
                     return Routed::Drain(body, error(400, "unexpected_body", "This route has no body.", Some(origin)));
@@ -802,7 +803,6 @@ async fn read_input<T: serde::de::DeserializeOwned>(headers: &HeaderMap, body: I
 }
 
 impl Remote {
-
     async fn handle_events(self: &Arc<Self>, host: &Arc<Host>, client_id: &str, headers: &HeaderMap, origin: &str, kill: Arc<Notify>) -> Response<Body> {
         if !header(headers, "accept").is_some_and(|a| a.split(',').any(|v| v.trim().starts_with("text/event-stream"))) {
             return error(406, "event_stream_required", "Accept: text/event-stream is required.", Some(origin));
