@@ -7,6 +7,8 @@ import type {
   WorktreeCatalogEntry,
   WorktreeCatalogSnapshot,
 } from "@pi-gui/catalogs";
+import type { GitCheckout } from "@pi-gui/host-protocol";
+import { sharedHost } from "@pi-gui/host-protocol/shared";
 import type { WorkspaceRef } from "@pi-gui/session-driver";
 import type { WorktreeSetupRecord } from "../../../contracts/desktop-state";
 import { prepareWorktree, readWorktreeSetupConfig, trustSetupCommand } from "./worktree-setup";
@@ -53,11 +55,6 @@ export interface PruneOrphanedWorktreesInput {
 export interface PruneOrphanedWorktreesResult {
   readonly removed: readonly string[];
   readonly skipped: readonly string[];
-}
-
-export interface GitWorkspaceInspection {
-  readonly canonicalPath: string;
-  readonly commonDir: string;
 }
 
 export class GitWorktreeManager {
@@ -139,48 +136,75 @@ export class GitWorktreeManager {
     workspace: WorkspaceRef,
     options: { readonly claimPath?: string } = {},
   ): Promise<WorktreeCatalogSnapshot> {
-    const run = this.refreshQueue.then(() => this.refreshWorktreesNow(workspace, options));
+    const [checkout] = await this.inspectCheckouts([workspace.path]);
+    const rows = await this.refreshMany([{ workspace, checkout: checkout! }], {
+      claimPath: options.claimPath,
+    });
+    return { worktrees: (rows.get(workspace.workspaceId) ?? []).map((entry) => ({ ...entry })) };
+  }
+
+  /**
+   * Rebuild several folders' rows in order, as if each refreshed after the one
+   * before, then save every change in one catalog write. `cleared` folders
+   * (app worktrees opened as folders) lose their rows first. A folder whose
+   * checkout failed keeps its rows.
+   */
+  async refreshMany(
+    owners: readonly { readonly workspace: WorkspaceRef; readonly checkout: GitCheckout }[],
+    options: { readonly claimPath?: string; readonly cleared?: readonly string[] } = {},
+  ): Promise<ReadonlyMap<string, readonly WorktreeCatalogEntry[]>> {
+    const run = this.refreshQueue.then(() => this.refreshManyNow(owners, options));
     this.refreshQueue = run.catch(() => undefined);
     return run;
   }
 
   private refreshQueue: Promise<unknown> = Promise.resolve();
 
-  private async refreshWorktreesNow(
-    workspace: WorkspaceRef,
-    options: { readonly claimPath?: string },
-  ): Promise<WorktreeCatalogSnapshot> {
-    const repoRoot = await resolveRepositoryRoot(workspace.path);
-    if (options.claimPath) {
-      await this.releaseClaimsElsewhere(workspace.workspaceId, options.claimPath);
+  private async refreshManyNow(
+    owners: readonly { readonly workspace: WorkspaceRef; readonly checkout: GitCheckout }[],
+    options: { readonly claimPath?: string; readonly cleared?: readonly string[] },
+  ): Promise<ReadonlyMap<string, readonly WorktreeCatalogEntry[]>> {
+    const byWorkspace = new Map<string, WorktreeCatalogEntry[]>();
+    for (const entry of (await this.options.catalogStorage.worktrees.listWorktrees()).worktrees) {
+      byWorkspace.set(entry.workspaceId, [...(byWorkspace.get(entry.workspaceId) ?? []), entry]);
     }
-    const existing = await this.options.catalogStorage.worktrees.listWorktrees(
-      workspace.workspaceId,
-    );
-    const discovered = await this.ownLinkedWorktrees(
-      workspace,
-      await listGitWorktrees(repoRoot, workspace, existing.worktrees),
-    );
-    await this.options.catalogStorage.worktrees.replaceWorkspaceWorktrees(
-      workspace.workspaceId,
-      discovered,
-    );
-    return { worktrees: discovered.map((entry) => ({ ...entry })) };
-  }
-
-  private async releaseClaimsElsewhere(workspaceId: string, path: string): Promise<void> {
-    const catalog = await this.options.catalogStorage.worktrees.listWorktrees();
-    const claimants = new Set(
-      catalog.worktrees
-        .filter((entry) => entry.path === path && entry.workspaceId !== workspaceId)
-        .map((entry) => entry.workspaceId),
-    );
-    for (const claimant of claimants) {
-      await this.options.catalogStorage.worktrees.replaceWorkspaceWorktrees(
-        claimant,
-        catalog.worktrees.filter((entry) => entry.workspaceId === claimant && entry.path !== path),
+    const changed = new Map<string, WorktreeCatalogEntry[]>();
+    const set = (workspaceId: string, rows: WorktreeCatalogEntry[]) => {
+      byWorkspace.set(workspaceId, rows);
+      changed.set(workspaceId, rows);
+    };
+    for (const workspaceId of options.cleared ?? []) set(workspaceId, []);
+    const claimPath = options.claimPath;
+    if (claimPath) {
+      const claimer = owners[0]?.workspace.workspaceId;
+      for (const [workspaceId, rows] of byWorkspace) {
+        if (workspaceId !== claimer && rows.some((entry) => entry.path === claimPath)) {
+          set(
+            workspaceId,
+            rows.filter((entry) => entry.path !== claimPath),
+          );
+        }
+      }
+    }
+    let failure: Error | undefined;
+    for (const { workspace, checkout } of owners) {
+      if (checkout.error !== undefined || checkout.commonDir === undefined) {
+        failure ??= new Error(checkout.error ?? `not a git repository: ${workspace.path}`);
+        continue;
+      }
+      const existing = byWorkspace.get(workspace.workspaceId) ?? [];
+      set(
+        workspace.workspaceId,
+        await this.ownLinkedWorktrees(
+          workspace,
+          listGitWorktrees(checkout, workspace, existing),
+          byWorkspace,
+        ),
       );
     }
+    await this.options.catalogStorage.worktrees.replaceWorktrees(changed);
+    if (failure && owners.length === 1) throw failure;
+    return changed;
   }
 
   /**
@@ -190,29 +214,32 @@ export class GitWorktreeManager {
   private async ownLinkedWorktrees(
     workspace: WorkspaceRef,
     discovered: readonly WorktreeCatalogEntry[],
+    byWorkspace: ReadonlyMap<string, readonly WorktreeCatalogEntry[]>,
   ): Promise<WorktreeCatalogEntry[]> {
-    const catalog = await this.options.catalogStorage.worktrees.listWorktrees();
     const claimedElsewhere = new Set(
-      catalog.worktrees
-        .filter((entry) => entry.kind === "linked" && entry.workspaceId !== workspace.workspaceId)
+      [...byWorkspace]
+        .filter(([workspaceId]) => workspaceId !== workspace.workspaceId)
+        .flatMap(([, rows]) => rows)
+        .filter((entry) => entry.kind === "linked")
         .map((entry) => entry.path),
     );
     const isAppWorktreePath = this.options.isAppWorktreePath;
-    const owned: WorktreeCatalogEntry[] = [];
-    for (const entry of discovered) {
-      if (
-        entry.kind === "primary" ||
-        (!claimedElsewhere.has(entry.path) &&
-          (!isAppWorktreePath || (await isAppWorktreePath(entry.path))))
-      ) {
-        owned.push(entry);
-      }
-    }
-    return owned;
+    const keep = await Promise.all(
+      discovered.map(
+        async (entry) =>
+          entry.kind === "primary" ||
+          (!claimedElsewhere.has(entry.path) &&
+            (!isAppWorktreePath || (await isAppWorktreePath(entry.path)))),
+      ),
+    );
+    return discovered.filter((_, index) => keep[index]);
   }
 
-  async inspectWorkspace(workspace: WorkspaceRef): Promise<GitWorkspaceInspection> {
-    return inspectGitWorkspace(workspace.path);
+  /** Each folder's checkout and its repository's worktrees, read by the host in one call. */
+  async inspectCheckouts(paths: readonly string[]): Promise<readonly GitCheckout[]> {
+    const host = await sharedHost(true);
+    if (!host) throw new Error("The Pegasus host is not running, so worktrees cannot be listed.");
+    return (await host.call("git.worktrees", { paths: [...paths] })).checkouts;
   }
 
   async createWorktree(
@@ -496,38 +523,20 @@ async function resolveRepositoryRoot(workspacePath: string): Promise<string> {
   return canonicalPath(output.trim());
 }
 
-async function inspectGitWorkspace(workspacePath: string): Promise<GitWorkspaceInspection> {
-  const canonicalPathValue = await canonicalPath(workspacePath);
-  const commonDirPath = (
-    await runGit(
-      ["-C", workspacePath, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-      5_000,
-    )
-  ).trim();
-
-  return {
-    canonicalPath: canonicalPathValue,
-    commonDir: await canonicalPath(commonDirPath),
-  };
-}
-
-async function listGitWorktrees(
-  repoRoot: string,
+function listGitWorktrees(
+  checkout: GitCheckout,
   workspace: WorkspaceRef,
   existingEntries: readonly WorktreeCatalogEntry[],
-): Promise<WorktreeCatalogEntry[]> {
-  const output = await runGit(["-C", repoRoot, "worktree", "list", "--porcelain"], 5_000);
+): WorktreeCatalogEntry[] {
   const existing = new Map(existingEntries.map((entry) => [entry.worktreeId, entry]));
   const discovered = new Map<string, WorktreeCatalogEntry>();
+  const workspacePath = checkout.canonicalPath;
 
-  for (const block of output.split(/\n\s*\n/)) {
-    const entry = await parseWorktreeBlock(block, workspace, existing);
-    if (entry) {
-      discovered.set(entry.worktreeId, mergeWorktreeEntry(entry, existing.get(entry.worktreeId)));
-    }
+  for (const worktree of checkout.worktrees) {
+    const entry = toCatalogEntry(worktree, workspacePath, workspace, existing);
+    discovered.set(entry.worktreeId, mergeWorktreeEntry(entry, existing.get(entry.worktreeId)));
   }
 
-  const workspacePath = await canonicalPath(workspace.path);
   if (!discovered.has(workspacePath)) {
     const primaryPath = workspacePath;
     discovered.set(
@@ -551,43 +560,26 @@ async function listGitWorktrees(
   return [...discovered.values()].sort(compareWorktreeEntries);
 }
 
-async function parseWorktreeBlock(
-  block: string,
+function toCatalogEntry(
+  worktree: GitCheckout["worktrees"][number],
+  workspacePath: string,
   workspace: WorkspaceRef,
   existing: ReadonlyMap<string, WorktreeCatalogEntry>,
-): Promise<WorktreeCatalogEntry | undefined> {
-  const lines = block
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length === 0) {
-    return undefined;
-  }
-
-  const worktreeLine = lines.find((line) => line.startsWith("worktree "));
-  if (!worktreeLine) {
-    return undefined;
-  }
-
-  const path = await canonicalPath(worktreeLine.slice("worktree ".length).trim());
-  const workspacePath = await canonicalPath(workspace.path);
+): WorktreeCatalogEntry {
+  const path = worktree.path;
   const kind: WorktreeCatalogEntry["kind"] = path === workspacePath ? "primary" : "linked";
-  const headLine = lines.find((line) => line.startsWith("HEAD "));
-  const branchLine = lines.find((line) => line.startsWith("branch "));
-  const status: WorktreeCatalogEntry["status"] = lines.includes("prunable") ? "missing" : "ready";
   const displayName =
     existing.get(path)?.displayName?.trim() || defaultWorktreeDisplayName(workspace, path, kind);
+  const branchName = worktree.branch ? normalizeBranchName(worktree.branch) : undefined;
   const entry: WorktreeCatalogEntry = {
     worktreeId: path,
     workspaceId: workspace.workspaceId,
     path,
     displayName,
     kind,
-    status,
-    ...(headLine ? { headSha: headLine.slice("HEAD ".length).trim() } : {}),
-    ...(branchLine
-      ? { branchName: normalizeBranchName(branchLine.slice("branch ".length).trim()) }
-      : {}),
+    status: worktree.prunable ? "missing" : "ready",
+    ...(worktree.headSha ? { headSha: worktree.headSha } : {}),
+    ...(branchName ? { branchName } : {}),
     createdAt: existing.get(path)?.createdAt ?? nowIso(),
     updatedAt: nowIso(),
     ...(existing.get(path)?.pinned !== undefined ? { pinned: existing.get(path)?.pinned } : {}),

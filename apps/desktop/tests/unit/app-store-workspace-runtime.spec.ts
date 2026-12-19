@@ -92,11 +92,14 @@ test("workspace runtime loading preserves project scope and never reloads sessio
   runtimeSupervisor.getRuntimeSnapshot = async (workspace) => fixtureRuntime(workspace);
   runtimeSupervisor.getGlobalModelSettings = async () => ({ enabledModelPatterns: [] });
   internals.driver.syncWorkspaces = async () => ({ failures: [] });
-  internals.worktreeManager.inspectWorkspace = async (workspace) => ({
-    canonicalPath: workspace.path,
-    commonDir: join(workspace.path, ".git"),
-  });
-  internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
+  internals.worktreeManager.inspectCheckouts = async (paths) =>
+    paths.map((path) => ({
+      path,
+      canonicalPath: path,
+      commonDir: join(path, ".git"),
+      worktrees: [],
+    }));
+  internals.worktreeManager.refreshMany = async () => new Map();
   internals.workspaceOwner.reconcileWorktrees = async () => {};
 
   let reloadCalls = 0;

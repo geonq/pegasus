@@ -78,11 +78,14 @@ async function createStore(persisted: PersistedUiState = {}) {
     runtime(workspace),
   );
   internals.driver.syncWorkspaces = async () => ({ failures: [] });
-  internals.worktreeManager.inspectWorkspace = async (workspace) => ({
-    canonicalPath: workspace.path,
-    commonDir: join(workspace.path, ".git"),
-  });
-  internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
+  internals.worktreeManager.inspectCheckouts = async (paths) =>
+    paths.map((path) => ({
+      path,
+      canonicalPath: path,
+      commonDir: join(path, ".git"),
+      worktrees: [],
+    }));
+  internals.worktreeManager.refreshMany = async () => new Map();
   internals.workspaceOwner.reconcileWorktrees = async () => {};
   const reloads: (readonly string[] | undefined)[] = [];
   internals.reloadOpenSessions = async (workspaceIds) => {

@@ -8,6 +8,9 @@ import type { CatalogStorage, WorktreeCatalogEntry } from "@pi-gui/catalogs";
 import type { WorkspaceRef } from "@pi-gui/session-driver";
 import { appWorktreeRootMatcher } from "../../electron/platform/worktrees/app-worktree-roots";
 import { GitWorktreeManager } from "../../electron/platform/worktrees/worktree-manager";
+import { useIsolatedHost } from "../helpers/isolated-host";
+
+useIsolatedHost();
 
 const execFileAsync = promisify(execFile);
 
@@ -20,6 +23,7 @@ const execFileAsync = promisify(execFile);
 
 class FakeCatalog {
   private readonly byWorkspace = new Map<string, WorktreeCatalogEntry[]>();
+  writes = 0;
 
   readonly worktrees = {
     listWorktrees: async (workspaceId?: string) => {
@@ -44,14 +48,14 @@ class FakeCatalog {
         );
       }
     },
-    replaceWorkspaceWorktrees: async (
-      workspaceId: string,
-      entries: readonly WorktreeCatalogEntry[],
-    ) => {
-      this.byWorkspace.set(
-        workspaceId,
-        entries.map((entry) => ({ ...entry })),
-      );
+    replaceWorktrees: async (byWorkspace: ReadonlyMap<string, readonly WorktreeCatalogEntry[]>) => {
+      this.writes += 1;
+      for (const [workspaceId, entries] of byWorkspace) {
+        this.byWorkspace.set(
+          workspaceId,
+          entries.map((entry) => ({ ...entry })),
+        );
+      }
     },
   };
 }
@@ -501,6 +505,34 @@ test("a failing setup command is reported on the worktree, and sharedDirectories
     await manager.whenSetupSettled(third.path);
     const failed = manager.setupFor(third.path);
     expect(failed?.state).toBe("failed");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("refreshing several folders saves the catalog in one call, and a repeat leaves it unchanged", async () => {
+  const root = await mkdtemp(join(tmpdir(), "wt-batch-"));
+  try {
+    const repo = await makeRepo(root);
+    const other = join(root, "other");
+    await git(repo, "worktree", "add", "-b", "feature/other", other, "HEAD");
+    const { manager, catalog } = makeManager(join(root, "worktrees"));
+    const folders: WorkspaceRef[] = [
+      { workspaceId: "main", path: repo, displayName: "repo" },
+      { workspaceId: "other", path: await realpath(other), displayName: "other" },
+    ];
+    const checkouts = await manager.inspectCheckouts(folders.map((folder) => folder.path));
+    const owners = folders.map((workspace, index) => ({ workspace, checkout: checkouts[index]! }));
+
+    const rows = await manager.refreshMany(owners);
+    expect(catalog.writes).toBe(1);
+    expect([...rows.keys()].sort()).toEqual(["main", "other"]);
+    expect(rows.get("main")?.map((entry) => entry.kind)).toEqual(["primary"]);
+
+    const before = (await catalog.worktrees.listWorktrees()).worktrees;
+    await manager.refreshMany(owners);
+    expect(catalog.writes).toBe(2);
+    expect((await catalog.worktrees.listWorktrees()).worktrees).toEqual(before);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

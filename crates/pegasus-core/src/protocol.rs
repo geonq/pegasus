@@ -418,6 +418,53 @@ pub struct FilesDescribeResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GitWorktreesParams {
+    /// Folders to inspect, each possibly inside a git checkout.
+    pub paths: Vec<String>,
+}
+
+/// One entry of `git worktree list --porcelain`, with the path resolved like `realpath`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GitWorktree {
+    pub path: String,
+    /// Absent only for a bare main repository.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[ts(optional)]
+    pub head_sha: Option<String>,
+    /// Without `refs/heads/`; absent when detached.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[ts(optional)]
+    pub branch: Option<String>,
+    /// Git would prune it: its folder is gone and it is not locked.
+    pub prunable: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GitCheckout {
+    /// The path as given.
+    pub path: String,
+    pub canonical_path: String,
+    /// The repository's common git dir; absent when the path is not in a git checkout.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[ts(optional)]
+    pub common_dir: Option<String>,
+    /// Every worktree of that repository, main first.
+    pub worktrees: Vec<GitWorktree>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[ts(optional)]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct GitWorktreesResult {
+    /// One per requested path, in order.
+    pub checkouts: Vec<GitCheckout>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AtlasBuildParams {
     /// Absolute folder of the project to map.
     pub root: String,
@@ -501,6 +548,7 @@ methods! {
     "usage.scan" => Empty => crate::usage::UsageScan,
     "files.describe" => FilesDescribeParams => FilesDescribeResult,
     "atlas.build" => AtlasBuildParams => AtlasBuildResult,
+    "git.worktrees" => GitWorktreesParams => GitWorktreesResult,
 }
 
 /// The whole generated TypeScript module.
@@ -551,6 +599,10 @@ pub fn ts_bindings() -> String {
         FilesDescribeResult::decl(&cfg),
         AtlasBuildParams::decl(&cfg),
         AtlasBuildResult::decl(&cfg),
+        GitWorktreesParams::decl(&cfg),
+        GitWorktree::decl(&cfg),
+        GitCheckout::decl(&cfg),
+        GitWorktreesResult::decl(&cfg),
         HostEvent::decl(&cfg),
     ];
     use crate::review_types as rv;

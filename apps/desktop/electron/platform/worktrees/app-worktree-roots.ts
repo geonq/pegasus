@@ -8,12 +8,19 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
  * created them; any other checkout the user opens is its own sidebar folder.
  */
 export function appWorktreeRootMatcher(profileRoot: string): (path: string) => Promise<boolean> {
+  let resolved: { readonly home: string; readonly roots: Promise<string[]> } | undefined;
   return async (path) => {
-    const candidate = await canonicalize(path);
     // Read HOME per call so tests that point HOME elsewhere see their legacy root.
-    const roots = await Promise.all(
-      [profileRoot, join(homedir(), ".pi", "worktrees")].map(canonicalize),
-    );
+    const home = homedir();
+    if (resolved?.home !== home) {
+      // shortcut: roots resolve once per HOME; a root later replaced by a link keeps its old
+      // spelling until restart. Re-resolve per refresh if roots ever move at runtime.
+      resolved = {
+        home,
+        roots: Promise.all([profileRoot, join(home, ".pi", "worktrees")].map(canonicalize)),
+      };
+    }
+    const [candidate, roots] = await Promise.all([canonicalize(path), resolved.roots]);
     return roots.some((root) => isStrictlyWithin(root, candidate));
   };
 }
