@@ -139,7 +139,7 @@ async function createStore() {
       commonDir: join(path, ".git"),
       worktrees: [],
     }));
-  internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
+  internals.worktreeManager.refreshMany = async () => new Map();
   internals.workspaceOwner.reconcileWorktrees = async () => {};
 
   return {

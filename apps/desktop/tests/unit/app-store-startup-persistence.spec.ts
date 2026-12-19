@@ -136,7 +136,7 @@ async function createStore(
       commonDir: join(path, ".git"),
       worktrees: [],
     }));
-  internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
+  internals.worktreeManager.refreshMany = async () => new Map();
   internals.workspaceOwner.reconcileWorktrees = async () => {};
 
   return {
@@ -426,14 +426,14 @@ test("flushing waits for the deferred startup refresh, which writes ui-state.jso
     releaseRefresh = resolve;
   });
   let refreshDone = false;
-  ctx.internals.worktreeManager.refreshWorktrees = async () => {
+  ctx.internals.worktreeManager.refreshMany = async () => {
     await gate;
     refreshDone = true;
-    return { worktrees: [] };
+    return new Map();
   };
   try {
     await ctx.store.initialize();
-    // The startup refresh is now parked inside refreshWorktrees, before its ui-state write.
+    // The startup refresh is now parked inside refreshMany, before its ui-state write.
     const flush = ctx.store.flushPersistence().then(() => "flushed" as const);
     const early = await Promise.race([
       flush,

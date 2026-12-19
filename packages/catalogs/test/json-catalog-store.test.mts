@@ -419,3 +419,45 @@ await test("startup batch sync preserves concurrent and untargeted catalog recor
     );
   });
 });
+
+await test("replaceWorktrees saves several folders in one write and skips the write when nothing changed", async () => {
+  await withTempDir(async (dir) => {
+    const catalogFilePath = join(dir, "catalogs.json");
+    const store = new JsonCatalogStore({ catalogFilePath });
+    const row = (workspaceId: string, name: string) => ({
+      worktreeId: join(dir, name),
+      workspaceId,
+      path: join(dir, name),
+      displayName: name,
+      kind: "primary" as const,
+      status: "ready" as const,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+    await store.worktrees.replaceWorktrees(new Map([["kept", [row("kept", "kept")]]]));
+    const rows = new Map([
+      ["a", [row("a", "a")]],
+      ["b", [row("b", "b")]],
+    ]);
+    await store.worktrees.replaceWorktrees(rows);
+    const written = await stat(catalogFilePath);
+    const persisted = JSON.parse(await readFile(catalogFilePath, "utf8")) as {
+      worktrees: { workspaceId: string }[];
+    };
+    assert.deepEqual(persisted.worktrees.map((entry) => entry.workspaceId).sort(), [
+      "a",
+      "b",
+      "kept",
+    ]);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await store.worktrees.replaceWorktrees(rows);
+    assert.equal((await stat(catalogFilePath)).mtimeMs, written.mtimeMs);
+
+    await store.worktrees.replaceWorktrees(new Map([["a", []]]));
+    const after = JSON.parse(await readFile(catalogFilePath, "utf8")) as {
+      worktrees: { workspaceId: string }[];
+    };
+    assert.deepEqual(after.worktrees.map((entry) => entry.workspaceId).sort(), ["b", "kept"]);
+  });
+});
