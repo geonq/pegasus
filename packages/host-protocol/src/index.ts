@@ -344,7 +344,7 @@ async function connectOrLaunch(
       if (message === "") deadline = Date.now() + connectTimeoutMs;
       else died = message;
     });
-    worker.on("error", (error) => (died = `spawn failed: ${error.message}`));
+    worker.on("error", (error: Error) => (died = `spawn failed: ${error.message}`));
     worker.unref();
     while (!socket && died === undefined && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 40));
