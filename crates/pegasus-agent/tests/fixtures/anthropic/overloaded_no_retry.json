@@ -1,0 +1,91 @@
+{
+ "input": {
+  "name": "overloaded_no_retry",
+  "model": {
+   "id": "claude-sonnet-4-5",
+   "provider": "anthropic",
+   "api": "anthropic-messages",
+   "baseUrl": "https://mock.anthropic.test",
+   "reasoning": false,
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 1000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 3,
+    "output": 15,
+    "cacheRead": 0.3,
+    "cacheWrite": 3.75
+   }
+  },
+  "context": {
+   "messages": [
+    {
+     "role": "user",
+     "content": "x",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {},
+  "responses": [
+   {
+    "status": 529,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}"
+   }
+  ],
+  "apiKeyPlaceholder": "<api-key>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "messages",
+    "path": "/v1/messages?beta=true",
+    "method": "POST",
+    "headers": {
+     "x-api-key": "<api-key>",
+     "anthropic-version": "2023-06-01",
+     "accept": "application/json",
+     "anthropic-dangerous-direct-browser-access": "true",
+     "content-type": "application/json"
+    },
+    "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"x\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true}"
+   }
+  ],
+  "events": [
+   {
+    "type": "error",
+    "reason": "error",
+    "error": {
+     "role": "assistant",
+     "content": [],
+     "api": "anthropic-messages",
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-5",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "error",
+     "timestamp": 0,
+     "errorMessage": "529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}"
+    }
+   }
+  ]
+ }
+}
