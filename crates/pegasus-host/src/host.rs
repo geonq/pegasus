@@ -353,6 +353,12 @@ impl Host {
                 .await
                 .map_err(|e| HostError::new(ErrorCode::Internal, format!("usage task failed: {e}")))?
             }
+            "git.worktrees" => {
+                let p: pegasus_core::protocol::GitWorktreesParams = parse(params)?;
+                tokio::task::spawn_blocking(move || to_body(&crate::worktrees::list(p)))
+                    .await
+                    .map_err(|e| HostError::new(ErrorCode::Internal, format!("worktrees task failed: {e}")))?
+            }
             "files.describe" => {
                 let p: pegasus_core::protocol::FilesDescribeParams = parse(params)?;
                 tokio::task::spawn_blocking(move || to_body(&crate::files::describe(p)?))
