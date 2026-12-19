@@ -7,6 +7,8 @@ import type {
   WorktreeCatalogEntry,
   WorktreeCatalogSnapshot,
 } from "@pi-gui/catalogs";
+import type { GitCheckout } from "@pi-gui/host-protocol";
+import { sharedHost } from "@pi-gui/host-protocol/shared";
 import type { WorkspaceRef } from "@pi-gui/session-driver";
 import type { WorktreeSetupRecord } from "../../../contracts/desktop-state";
 import { prepareWorktree, readWorktreeSetupConfig, trustSetupCommand } from "./worktree-setup";
@@ -53,11 +55,6 @@ export interface PruneOrphanedWorktreesInput {
 export interface PruneOrphanedWorktreesResult {
   readonly removed: readonly string[];
   readonly skipped: readonly string[];
-}
-
-export interface GitWorkspaceInspection {
-  readonly canonicalPath: string;
-  readonly commonDir: string;
 }
 
 export class GitWorktreeManager {
@@ -137,7 +134,7 @@ export class GitWorktreeManager {
    */
   async refreshWorktrees(
     workspace: WorkspaceRef,
-    options: { readonly claimPath?: string } = {},
+    options: { readonly claimPath?: string; readonly checkout?: GitCheckout } = {},
   ): Promise<WorktreeCatalogSnapshot> {
     const run = this.refreshQueue.then(() => this.refreshWorktreesNow(workspace, options));
     this.refreshQueue = run.catch(() => undefined);
@@ -148,9 +145,12 @@ export class GitWorktreeManager {
 
   private async refreshWorktreesNow(
     workspace: WorkspaceRef,
-    options: { readonly claimPath?: string },
+    options: { readonly claimPath?: string; readonly checkout?: GitCheckout },
   ): Promise<WorktreeCatalogSnapshot> {
-    const repoRoot = await resolveRepositoryRoot(workspace.path);
+    const checkout = options.checkout ?? (await this.inspectCheckouts([workspace.path]))[0]!;
+    if (checkout.error !== undefined || checkout.commonDir === undefined) {
+      throw new Error(checkout.error ?? `not a git repository: ${workspace.path}`);
+    }
     if (options.claimPath) {
       await this.releaseClaimsElsewhere(workspace.workspaceId, options.claimPath);
     }
@@ -159,7 +159,7 @@ export class GitWorktreeManager {
     );
     const discovered = await this.ownLinkedWorktrees(
       workspace,
-      await listGitWorktrees(repoRoot, workspace, existing.worktrees),
+      listGitWorktrees(checkout, workspace, existing.worktrees),
     );
     await this.options.catalogStorage.worktrees.replaceWorkspaceWorktrees(
       workspace.workspaceId,
@@ -211,8 +211,11 @@ export class GitWorktreeManager {
     return owned;
   }
 
-  async inspectWorkspace(workspace: WorkspaceRef): Promise<GitWorkspaceInspection> {
-    return inspectGitWorkspace(workspace.path);
+  /** Each folder's checkout and its repository's worktrees, read by the host in one call. */
+  async inspectCheckouts(paths: readonly string[]): Promise<readonly GitCheckout[]> {
+    const host = await sharedHost(true);
+    if (!host) throw new Error("The Pegasus host is not running, so worktrees cannot be listed.");
+    return (await host.call("git.worktrees", { paths: [...paths] })).checkouts;
   }
 
   async createWorktree(
@@ -496,38 +499,20 @@ async function resolveRepositoryRoot(workspacePath: string): Promise<string> {
   return canonicalPath(output.trim());
 }
 
-async function inspectGitWorkspace(workspacePath: string): Promise<GitWorkspaceInspection> {
-  const canonicalPathValue = await canonicalPath(workspacePath);
-  const commonDirPath = (
-    await runGit(
-      ["-C", workspacePath, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-      5_000,
-    )
-  ).trim();
-
-  return {
-    canonicalPath: canonicalPathValue,
-    commonDir: await canonicalPath(commonDirPath),
-  };
-}
-
-async function listGitWorktrees(
-  repoRoot: string,
+function listGitWorktrees(
+  checkout: GitCheckout,
   workspace: WorkspaceRef,
   existingEntries: readonly WorktreeCatalogEntry[],
-): Promise<WorktreeCatalogEntry[]> {
-  const output = await runGit(["-C", repoRoot, "worktree", "list", "--porcelain"], 5_000);
+): WorktreeCatalogEntry[] {
   const existing = new Map(existingEntries.map((entry) => [entry.worktreeId, entry]));
   const discovered = new Map<string, WorktreeCatalogEntry>();
+  const workspacePath = checkout.canonicalPath;
 
-  for (const block of output.split(/\n\s*\n/)) {
-    const entry = await parseWorktreeBlock(block, workspace, existing);
-    if (entry) {
-      discovered.set(entry.worktreeId, mergeWorktreeEntry(entry, existing.get(entry.worktreeId)));
-    }
+  for (const worktree of checkout.worktrees) {
+    const entry = toCatalogEntry(worktree, workspacePath, workspace, existing);
+    discovered.set(entry.worktreeId, mergeWorktreeEntry(entry, existing.get(entry.worktreeId)));
   }
 
-  const workspacePath = await canonicalPath(workspace.path);
   if (!discovered.has(workspacePath)) {
     const primaryPath = workspacePath;
     discovered.set(
@@ -551,43 +536,26 @@ async function listGitWorktrees(
   return [...discovered.values()].sort(compareWorktreeEntries);
 }
 
-async function parseWorktreeBlock(
-  block: string,
+function toCatalogEntry(
+  worktree: GitCheckout["worktrees"][number],
+  workspacePath: string,
   workspace: WorkspaceRef,
   existing: ReadonlyMap<string, WorktreeCatalogEntry>,
-): Promise<WorktreeCatalogEntry | undefined> {
-  const lines = block
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length === 0) {
-    return undefined;
-  }
-
-  const worktreeLine = lines.find((line) => line.startsWith("worktree "));
-  if (!worktreeLine) {
-    return undefined;
-  }
-
-  const path = await canonicalPath(worktreeLine.slice("worktree ".length).trim());
-  const workspacePath = await canonicalPath(workspace.path);
+): WorktreeCatalogEntry {
+  const path = worktree.path;
   const kind: WorktreeCatalogEntry["kind"] = path === workspacePath ? "primary" : "linked";
-  const headLine = lines.find((line) => line.startsWith("HEAD "));
-  const branchLine = lines.find((line) => line.startsWith("branch "));
-  const status: WorktreeCatalogEntry["status"] = lines.includes("prunable") ? "missing" : "ready";
   const displayName =
     existing.get(path)?.displayName?.trim() || defaultWorktreeDisplayName(workspace, path, kind);
+  const branchName = worktree.branch ? normalizeBranchName(worktree.branch) : undefined;
   const entry: WorktreeCatalogEntry = {
     worktreeId: path,
     workspaceId: workspace.workspaceId,
     path,
     displayName,
     kind,
-    status,
-    ...(headLine ? { headSha: headLine.slice("HEAD ".length).trim() } : {}),
-    ...(branchLine
-      ? { branchName: normalizeBranchName(branchLine.slice("branch ".length).trim()) }
-      : {}),
+    status: worktree.prunable ? "missing" : "ready",
+    ...(worktree.headSha ? { headSha: worktree.headSha } : {}),
+    ...(branchName ? { branchName } : {}),
     createdAt: existing.get(path)?.createdAt ?? nowIso(),
     updatedAt: nowIso(),
     ...(existing.get(path)?.pinned !== undefined ? { pinned: existing.get(path)?.pinned } : {}),
