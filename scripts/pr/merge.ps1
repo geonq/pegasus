@@ -22,6 +22,11 @@ $head = $info.headRefOid
 $why = Test-VerdictAllowsMerge -Verdict (Get-PrVerdict -Bodies @($info.comments | ForEach-Object body)) -HeadSha $head
 if ($why) { throw "PR #${Pr} cannot merge: $why." }
 
+$artifacts = @(gh pr-artifact list $Pr -R geonq/pegasus --json name,commitOid,body | ConvertFrom-Json)
+if ($LASTEXITCODE -ne 0) { throw "gh pr-artifact list failed (exit $LASTEXITCODE); cannot check the evidence" }
+$why = Test-EvidenceAllowsMerge -Artifacts $artifacts -HeadSha $head
+if ($why) { throw "PR #${Pr} cannot merge: $why." }
+
 git -C $Repo fetch -q geonq main $info.headRefName
 if ($LASTEXITCODE -ne 0) { throw 'git fetch geonq failed' }
 $main = (git -C $Repo rev-parse geonq/main).Trim()

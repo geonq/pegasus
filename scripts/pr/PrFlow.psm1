@@ -25,4 +25,14 @@ function Test-VerdictAllowsMerge {
     $null
 }
 
-Export-ModuleMember -Function Get-PrVerdict, Test-VerdictAllowsMerge
+function Test-EvidenceAllowsMerge {
+    <# The "evidence" artifact must be pinned to the head and show at least one image or video. Returns $null when allowed, else the reason. #>
+    param($Artifacts, [string]$HeadSha)
+    $e = @($Artifacts | Where-Object name -eq 'evidence') | Select-Object -First 1
+    if (-not $e) { return 'no "evidence" artifact on the PR (scripts/pr/evidence.ps1)' }
+    if ($e.commitOid -ne $HeadSha) { return "the evidence artifact is for $("$($e.commitOid)".PadRight(10).Substring(0, 10).Trim()), but the head is $($HeadSha.Substring(0, 10)); republish it" }
+    if ([string]$e.body -notmatch '(?i)(!\[[^\]]*\]\([^)]+\)|<(img|video)\b)') { return 'the evidence artifact shows no image or video' }
+    $null
+}
+
+Export-ModuleMember -Function Get-PrVerdict, Test-VerdictAllowsMerge, Test-EvidenceAllowsMerge
