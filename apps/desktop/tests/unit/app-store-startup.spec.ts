@@ -104,17 +104,19 @@ test("returns cached startup state while Git discovery is pending, then refreshe
   const reconciled = new Promise<void>((resolve) => {
     resolveReconcile = resolve;
   });
-  const originalInspectWorkspace = internals.worktreeManager.inspectWorkspace;
+  const originalInspectCheckouts = internals.worktreeManager.inspectCheckouts;
   const originalRefreshWorktrees = internals.worktreeManager.refreshWorktrees;
   const originalReconcileWorktrees = internals.workspaceOwner.reconcileWorktrees;
-  internals.worktreeManager.inspectWorkspace = async (inspectedWorkspace) => {
+  internals.worktreeManager.inspectCheckouts = async (paths) => {
     inspectionCalls += 1;
     resolveInspectionStarted();
     await inspectionGate;
-    return {
-      canonicalPath: inspectedWorkspace.path,
-      commonDir: join(inspectedWorkspace.path, ".git"),
-    };
+    return paths.map((path) => ({
+      path,
+      canonicalPath: path,
+      commonDir: join(path, ".git"),
+      worktrees: [],
+    }));
   };
   internals.worktreeManager.refreshWorktrees = async (refreshedWorkspace) => {
     refreshCalls += 1;
@@ -172,7 +174,7 @@ test("returns cached startup state while Git discovery is pending, then refreshe
   } finally {
     releaseInspection();
     unsubscribe?.();
-    internals.worktreeManager.inspectWorkspace = originalInspectWorkspace;
+    internals.worktreeManager.inspectCheckouts = originalInspectCheckouts;
     internals.worktreeManager.refreshWorktrees = originalRefreshWorktrees;
     internals.workspaceOwner.reconcileWorktrees = originalReconcileWorktrees;
     await rm(testRoot, { recursive: true, force: true });
@@ -223,10 +225,13 @@ test("inactive project extensions load on selection rather than delaying startup
     expect(syncWorkspaces).toHaveLength(2);
     return { failures: [] };
   };
-  internals.worktreeManager.inspectWorkspace = async (ws) => ({
-    canonicalPath: ws.path,
-    commonDir: join(ws.path, ".git"),
-  });
+  internals.worktreeManager.inspectCheckouts = async (paths) =>
+    paths.map((path) => ({
+      path,
+      canonicalPath: path,
+      commonDir: join(path, ".git"),
+      worktrees: [],
+    }));
   internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
   internals.workspaceOwner.reconcileWorktrees = async () => {};
   try {

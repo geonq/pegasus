@@ -344,17 +344,21 @@ export async function syncAndListWorktrees(
     lastOpenedAt: string;
   }[],
 ): Promise<readonly WorktreeCatalogEntry[]> {
+  const checkouts = await store.worktreeManager
+    .inspectCheckouts(workspaces.map((workspace) => workspace.path))
+    .catch((error: unknown) => {
+      console.warn("pi-gui: worktree refresh skipped:", error);
+      return undefined;
+    });
+  if (!checkouts) return (await store.catalogStore.worktrees.listWorktrees()).worktrees;
   const inspected = await Promise.all(
-    workspaces.map(async (workspace) => {
-      const inspection = await store.worktreeManager
-        .inspectWorkspace(workspace)
-        .catch(() => undefined);
+    workspaces.map(async (workspace, index) => {
+      const checkout = checkouts[index]!;
       return {
         workspace,
+        checkout,
         isAppWorktree: await store.isAppWorktreePath(workspace.path),
-        isMainCheckout: Boolean(
-          inspection && inspection.commonDir === join(inspection.canonicalPath, ".git"),
-        ),
+        isMainCheckout: checkout.commonDir === join(checkout.canonicalPath, ".git"),
       };
     }),
   );
@@ -381,13 +385,16 @@ export async function syncAndListWorktrees(
         left.workspace.lastOpenedAt.localeCompare(right.workspace.lastOpenedAt) ||
         left.workspace.path.localeCompare(right.workspace.path),
     );
-  for (const { workspace } of owners) {
+  for (const { workspace, checkout } of owners) {
     await store.worktreeManager
-      .refreshWorktrees({
-        workspaceId: workspace.workspaceId,
-        path: workspace.path,
-        displayName: workspace.displayName,
-      })
+      .refreshWorktrees(
+        {
+          workspaceId: workspace.workspaceId,
+          path: workspace.path,
+          displayName: workspace.displayName,
+        },
+        { checkout },
+      )
       .catch(() => undefined);
   }
 
