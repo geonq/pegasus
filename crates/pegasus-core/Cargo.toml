@@ -12,3 +12,8 @@ name = "pegasus_core"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 ts-rs = "12"
+tokio = { version = "1.54", features = ["fs", "io-util", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread"] }
