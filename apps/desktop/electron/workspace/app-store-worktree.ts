@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import type { WorktreeCatalogEntry } from "@pi-gui/catalogs";
+import { startupTraceStage } from "@pi-gui/pi-sdk-driver";
 import type { WorkspaceRef } from "@pi-gui/session-driver";
 import type {
   CreateWorktreeInput,
@@ -344,12 +345,12 @@ export async function syncAndListWorktrees(
     lastOpenedAt: string;
   }[],
 ): Promise<readonly WorktreeCatalogEntry[]> {
-  const checkouts = await store.worktreeManager
-    .inspectCheckouts(workspaces.map((workspace) => workspace.path))
-    .catch((error: unknown) => {
-      console.warn("pi-gui: worktree refresh skipped:", error);
-      return undefined;
-    });
+  const checkouts = await startupTraceStage("git.worktrees", () =>
+    store.worktreeManager.inspectCheckouts(workspaces.map((workspace) => workspace.path)),
+  ).catch((error: unknown) => {
+    console.warn("pi-gui: worktree refresh skipped:", error);
+    return undefined;
+  });
   if (!checkouts) return (await store.catalogStore.worktrees.listWorktrees()).worktrees;
   const inspected = await Promise.all(
     workspaces.map(async (workspace, index) => {
