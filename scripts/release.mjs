@@ -10,7 +10,11 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { hashFile } from "../apps/desktop/scripts/release-artifacts.mjs";
-import { RELEASE_PACKAGE_PATHS, verifyReleaseVersions } from "./verify-release-version.mjs";
+import {
+  RELEASE_PACKAGE_PATHS,
+  verifyReleaseVersions,
+  writeReleaseVersion,
+} from "./verify-release-version.mjs";
 
 const execFileAsync = promisify(execFile);
 const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -31,7 +35,6 @@ const STEPS = [
   "publish",
 ];
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
-const VERSION_LINE_RE = /^(\s*"version":\s*")[^"]+(")/m;
 
 const { values: args } = parseArgs({
   options: {
@@ -121,15 +124,7 @@ async function readVersion() {
   return verifyReleaseVersions(packages);
 }
 
-/** Rewrites only the version line, so concurrent edits by other agents to the same file survive. */
-async function writeVersion(version) {
-  for (const file of RELEASE_PACKAGE_PATHS) {
-    const filePath = path.join(repoDir, file);
-    const text = await readFile(filePath, "utf8");
-    if (!VERSION_LINE_RE.test(text)) throw new Error(`No version field found in ${file}`);
-    await writeFile(filePath, text.replace(VERSION_LINE_RE, `$1${version}$2`));
-  }
-}
+const writeVersion = (version) => writeReleaseVersion(repoDir, version);
 
 async function resolveVersion(current) {
   if (args.version) return args.version;
