@@ -12,7 +12,7 @@ Every change lands through a PR on geonq/pegasus, checked by a fresh agent that 
    - UI (`apps/desktop/src`, `apps/mobile`): before/after screenshots of the real app (Playwright e2e harness or verify-pi-gui), or a short recording. `render.mjs page` shots a page.
    - Performance: `render.mjs chart out.png before.json after.json` (arrays of ms; bars of median, p95, max with n).
    - Behaviour, backend, Rust: `render.mjs terminal out.png raw.log -- <command>` renders the real command and its output, and keeps the raw log.
-   Reference the media from `evidence.md` as `![alt](./file.png)`. A new commit voids the artifact: republish it.
+     Reference the media from `evidence.md` as `![alt](./file.png)`. A new commit voids the artifact: republish it.
 4. **Check**: start a fresh child with only the PR number, head SHA and acceptance criteria; use the
    prompt below. It posts the verdict as a PR comment. It uses the `implementer` role because it must
    run commands (`reviewer` is read-only); the prompt forbids edits and commits.
