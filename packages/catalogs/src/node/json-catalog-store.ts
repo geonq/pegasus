@@ -128,22 +128,32 @@ export class JsonCatalogStore implements SessionFileCatalogStorage {
         state.worktrees = state.worktrees.filter((worktree) => worktree.worktreeId !== worktreeId);
       });
     },
-    replaceWorkspaceWorktrees: async (
-      workspaceId: WorkspaceId,
-      entries: readonly WorktreeCatalogEntry[],
+    replaceWorktrees: async (
+      byWorkspace: ReadonlyMap<WorkspaceId, readonly WorktreeCatalogEntry[]>,
     ): Promise<void> => {
+      const changedIn = (state: CatalogFileState) =>
+        [...byWorkspace].filter(
+          ([workspaceId, entries]) =>
+            !areWorktreeListsEqual(
+              state.worktrees
+                .filter((worktree) => worktree.workspaceId === workspaceId)
+                .sort(compareWorktreeEntries),
+              entries,
+            ),
+        );
+      // Unchanged rows never wait in the write queue behind unrelated session writes.
+      if (changedIn(await this.getState()).length === 0) {
+        return;
+      }
       await this.mutateState((state) => {
-        const nextEntries = entries.map(cloneWorktreeEntry);
-        const existingEntries = state.worktrees
-          .filter((worktree) => worktree.workspaceId === workspaceId)
-          .sort(compareWorktreeEntries);
-        if (areWorktreeListsEqual(existingEntries, nextEntries)) {
+        const changed = changedIn(state);
+        if (changed.length === 0) {
           return false;
         }
-
+        const replaced = new Set(changed.map(([workspaceId]) => workspaceId));
         state.worktrees = [
-          ...state.worktrees.filter((worktree) => worktree.workspaceId !== workspaceId),
-          ...nextEntries,
+          ...state.worktrees.filter((worktree) => !replaced.has(worktree.workspaceId)),
+          ...changed.flatMap(([, entries]) => entries.map(cloneWorktreeEntry)),
         ];
       });
     },
