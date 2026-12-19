@@ -15,6 +15,15 @@ import test from "node:test";
 import { ESLint } from "eslint";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const editableEslint = new ESLint({
+  cwd: root,
+  // why: one shared editable program cache; each TypeScript project costs 2-3 s to build.
+  overrideConfig: {
+    languageOptions: {
+      parserOptions: { disallowAutomaticSingleRunInference: true },
+    },
+  },
+});
 // lintText replaces only the in-memory contents of existing project members.
 // No invalid fixture is written into the checkout or its compiled output.
 const paths = [
@@ -32,18 +41,36 @@ const paths = [
   "video/src/Root.tsx",
 ];
 
-test("each workspace and desktop execution context rejects unsafe values and unhandled promises", async () => {
-  const eslint = new ESLint({
-    cwd: root,
-    // These repeated lintText calls replace project members in memory. CI's
-    // single-run optimization otherwise reads their unchanged disk contents.
-    // Keep every production rule/project; use the parser's editable program mode.
-    overrideConfig: {
-      languageOptions: {
-        parserOptions: { disallowAutomaticSingleRunInference: true },
-      },
-    },
+test("the real lint config rejects shortcuts across source and script scopes", async () => {
+  const eslint = editableEslint;
+
+  for (const filePath of [
+    "apps/desktop/src/app/App.tsx",
+    "apps/desktop/electron/main.ts",
+    "apps/desktop/tests/core/smoke.spec.ts",
+    "apps/website/app/page.tsx",
+    "packages/session-driver/src/index.ts",
+    "video/src/Root.tsx",
+    "scripts/guard-fixture.mjs",
+    ".github/scripts/guard-fixture.mjs",
+  ]) {
+    const [invalid] = await eslint.lintText("debugger;\n", { filePath });
+    assert(
+      invalid.messages.some((message) => message.ruleId === "no-debugger"),
+      filePath,
+    );
+    const [valid] = await eslint.lintText("export const value = 1;\n", { filePath });
+    assert.equal(valid.errorCount + valid.warningCount, 0, filePath);
+  }
+  const [unsafe] = await eslint.lintText("new Promise(async (resolve) => { resolve(1); });\n", {
+    filePath: "apps/desktop/src/ui/syntax-highlight.ts",
   });
+  assert(unsafe.messages.some((message) => message.ruleId === "no-async-promise-executor"));
+});
+
+test("each workspace and desktop execution context rejects unsafe values and unhandled promises", async () => {
+  const eslint = editableEslint;
+
   const invalid = `
     declare const unsafe: any;
     const copy = unsafe;
