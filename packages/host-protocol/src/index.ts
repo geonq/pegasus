@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { Worker } from "node:worker_threads";
 import { createConnection, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -313,6 +313,16 @@ function tryConnect(endpoint: string): Promise<Socket | undefined> {
   });
 }
 
+const LAUNCH_WORKER = `
+const { workerData: w, parentPort: port } = require("node:worker_threads");
+const child = require("node:child_process").spawn(w.binary, w.args, { detached: true, stdio: "ignore", windowsHide: true });
+child.on("error", (error) => port.postMessage("spawn failed: " + error.message));
+child.on("exit", (code, signal) => {
+  if (code !== 0) port.postMessage("exited at start-up (" + (code ?? signal) + ")");
+});
+port.postMessage("");
+`;
+
 async function connectOrLaunch(
   options: AttachOptions,
   connectTimeoutMs: number,
@@ -322,19 +332,20 @@ async function connectOrLaunch(
   let socket = await tryConnect(options.endpoint);
   if (!socket && options.launch) {
     // --detach: the binary starts the real host without inheriting our handles and exits 0.
-    const child = spawn(options.launch.binary, ["--detach", ...options.launch.args], {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    // The launcher exits 0 once the host is started; anything else means it could not start it.
+    // CreateProcess blocks until Defender has scanned a binary it has not seen (1-10 s), so it runs
+    // on a worker thread; the launcher exits 0 once the host is started, anything else is a failure.
     let died: string | undefined;
-    child.on("error", (error) => (died = `spawn failed: ${error.message}`));
-    child.on("exit", (code, signal) => {
-      if (code !== 0) died = `exited at start-up (${code ?? signal})`;
+    let deadline = Infinity;
+    const worker = new Worker(LAUNCH_WORKER, {
+      eval: true,
+      workerData: { binary: options.launch.binary, args: ["--detach", ...options.launch.args] },
     });
-    child.unref();
-    const deadline = Date.now() + connectTimeoutMs;
+    worker.on("message", (message: string) => {
+      if (message === "") deadline = Date.now() + connectTimeoutMs;
+      else died = message;
+    });
+    worker.on("error", (error) => (died = `spawn failed: ${error.message}`));
+    worker.unref();
     while (!socket && died === undefined && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 40));
       socket = await tryConnect(options.endpoint);
