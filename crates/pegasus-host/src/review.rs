@@ -27,15 +27,15 @@ type R<T> = Result<T, String>;
 
 // ---------- git ----------
 
-struct GitResult {
-    stdout: Vec<u8>,
-    code: i32,
-    truncated: bool,
+pub(crate) struct GitResult {
+    pub stdout: Vec<u8>,
+    pub code: i32,
+    pub truncated: bool,
 }
 
 /// One Git invocation. Exit 0/1 are results (diff and status use 1); >1 is an error with stderr.
 /// Output past `max` stops the command and reports `truncated`, like Node's maxBuffer.
-fn git(cwd: &Path, args: &[&str], max: u64) -> R<GitResult> {
+pub(crate) fn git(cwd: &Path, args: &[&str], max: u64) -> R<GitResult> {
     let mut cmd = Command::new("git");
     cmd.args(["--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false"])
         .args(args)

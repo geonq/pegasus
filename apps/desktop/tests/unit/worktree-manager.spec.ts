@@ -8,6 +8,9 @@ import type { CatalogStorage, WorktreeCatalogEntry } from "@pi-gui/catalogs";
 import type { WorkspaceRef } from "@pi-gui/session-driver";
 import { appWorktreeRootMatcher } from "../../electron/platform/worktrees/app-worktree-roots";
 import { GitWorktreeManager } from "../../electron/platform/worktrees/worktree-manager";
+import { useIsolatedHost } from "../helpers/isolated-host";
+
+useIsolatedHost();
 
 const execFileAsync = promisify(execFile);
 
