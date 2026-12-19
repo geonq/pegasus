@@ -18,7 +18,28 @@ Check 'verdict for an older head blocks' ((Test-VerdictAllowsMerge -Verdict @{ S
 Check 'FAIL blocks' ((Test-VerdictAllowsMerge -Verdict @{ Sha = $a; Result = 'FAIL' } -HeadSha $a) -match 'FAIL')
 Check 'PASS for the exact head allows' ($null -eq (Test-VerdictAllowsMerge -Verdict @{ Sha = $a; Result = 'PASS' } -HeadSha $a))
 
-foreach ($f in 'open.ps1', 'merge.ps1', 'PrFlow.psm1') {
+$img = '![after](./after.png)'
+function Ev($name, $sha, $body) { @(@{ name = $name; commitOid = $sha; body = $body }) }
+Check 'no artifacts blocks' ((Test-EvidenceAllowsMerge -Artifacts @() -HeadSha $a) -match 'no "evidence"')
+Check 'other artifact name blocks' ($null -ne (Test-EvidenceAllowsMerge -Artifacts (Ev 'notes' $a $img) -HeadSha $a))
+Check 'evidence for an older commit blocks' ((Test-EvidenceAllowsMerge -Artifacts (Ev 'evidence' $a $img) -HeadSha $b) -match 'republish')
+Check 'evidence without a commit blocks' ($null -ne (Test-EvidenceAllowsMerge -Artifacts (Ev 'evidence' $null $img) -HeadSha $b))
+Check 'text-only evidence blocks' ((Test-EvidenceAllowsMerge -Artifacts (Ev 'evidence' $a 'all green, trust me') -HeadSha $a) -match 'no image')
+Check 'image evidence for the head allows' ($null -eq (Test-EvidenceAllowsMerge -Artifacts (Ev 'evidence' $a $img) -HeadSha $a))
+Check 'video evidence for the head allows' ($null -eq (Test-EvidenceAllowsMerge -Artifacts (Ev 'evidence' $a '<video src="x.mp4"></video>') -HeadSha $a))
+
+function gh { $global:LASTEXITCODE = 0; if ($args -contains 'pr-artifact' -and $args -contains 'list') { $global:ghArtifacts } else { $global:ghPr } }
+$global:ghPr = '{"headRefName":"task/x","headRefOid":"' + $a + '","state":"OPEN","comments":[{"body":"Verdict for ' + $a + ': PASS"}]}'
+$global:ghArtifacts = '[{"name":"notes","commitOid":"' + $a + '","body":"![x](y.png)"}]'
+$run = { & (Join-Path $PSScriptRoot '..\merge.ps1') -Pr 1 -Repo $env:TEMP *>&1 | Out-String }
+$out = try { & $run } catch { "$_" }
+Check 'merge.ps1 refuses without an evidence artifact' ($out -match 'no "evidence" artifact')
+$global:ghArtifacts = '[{"name":"evidence","commitOid":"' + $a + '","body":"![x](y.png)"}]'
+$out = try { & $run } catch { "$_" }
+Check 'merge.ps1 passes the evidence gate with evidence' ($out -notmatch 'evidence' -and $out -match 'fetch')
+Remove-Item Function:\gh
+
+foreach ($f in 'open.ps1', 'merge.ps1', 'evidence.ps1', 'PrFlow.psm1') {
     $errs = $null; [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot "..\$f"), [ref]$null, [ref]$errs)
     Check "$f parses" ($errs.Count -eq 0)
 }
