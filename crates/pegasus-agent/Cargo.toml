@@ -1,0 +1,13 @@
+[package]
+name = "pegasus-agent"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Pegasus agent: pi-compatible session JSONL v3 reader and writer."
+
+[lib]
+name = "pegasus_agent"
+
+[dependencies]
+serde = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }

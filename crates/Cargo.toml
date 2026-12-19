@@ -1,5 +1,5 @@
 [workspace]
-members = ["pegasus-core", "pegasus-host"]
+members = ["pegasus-agent", "pegasus-core", "pegasus-host"]
 resolver = "3"
 
 [profile.release]
