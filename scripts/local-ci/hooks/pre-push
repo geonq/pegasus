@@ -21,6 +21,12 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       >> "D:/Pi/ci/local-ci/history.jsonl"
     continue
   fi
+  history="D:/Pi/ci/local-ci/history.jsonl"
+  if grep -qE "\"sha\":\"$local_sha\",\"result\":\"(passed|partial)\"" "$history" 2>/dev/null; then
+    echo "local-ci: $local_sha already passed local CI (history.jsonl); not re-running" >&2
+    printf '{"sha":"%s","result":"reused","trigger":"pre-push-reused","time":"%s"}\n' "$local_sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$history"
+    continue
+  fi
   # Waits up to 20 minutes if the scheduled runner is busy, rather than letting the push through.
   "$pwsh_exe" -NoProfile -NonInteractive -File "$script" -Trigger pre-push -Sha "$local_sha" -SkipIos -WaitSeconds 1200 </dev/null
   code=$?
