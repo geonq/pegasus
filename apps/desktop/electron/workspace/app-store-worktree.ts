@@ -364,17 +364,6 @@ export async function syncAndListWorktrees(
     }),
   );
 
-  // App worktrees opened as folders never own rows; their owner lists them.
-  await Promise.all(
-    inspected
-      .filter((entry) => entry.isAppWorktree)
-      .map((entry) =>
-        store.catalogStore.worktrees
-          .replaceWorkspaceWorktrees(entry.workspace.workspaceId, [])
-          .catch(() => undefined),
-      ),
-  );
-
   // Sequential, main checkouts first: an app worktree no folder has claimed yet
   // goes to the first folder that refreshes, and existing claims are kept.
   const owners = inspected
@@ -386,18 +375,24 @@ export async function syncAndListWorktrees(
         left.workspace.lastOpenedAt.localeCompare(right.workspace.lastOpenedAt) ||
         left.workspace.path.localeCompare(right.workspace.path),
     );
-  for (const { workspace, checkout } of owners) {
-    await store.worktreeManager
-      .refreshWorktrees(
-        {
+  // App worktrees opened as folders never own rows; their owner lists them.
+  await store.worktreeManager
+    .refreshMany(
+      owners.map(({ workspace, checkout }) => ({
+        workspace: {
           workspaceId: workspace.workspaceId,
           path: workspace.path,
           displayName: workspace.displayName,
         },
-        { checkout },
-      )
-      .catch(() => undefined);
-  }
+        checkout,
+      })),
+      {
+        cleared: inspected
+          .filter((entry) => entry.isAppWorktree)
+          .map((entry) => entry.workspace.workspaceId),
+      },
+    )
+    .catch((error: unknown) => console.warn("pi-gui: worktree refresh failed:", error));
 
   return (await store.catalogStore.worktrees.listWorktrees()).worktrees;
 }

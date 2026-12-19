@@ -28,9 +28,9 @@ export interface CatalogStorage {
     getWorktree(worktreeId: WorktreeId): Promise<WorktreeCatalogEntry | undefined>;
     upsertWorktree(entry: WorktreeCatalogEntry): Promise<void>;
     deleteWorktree(worktreeId: WorktreeId): Promise<void>;
-    replaceWorkspaceWorktrees(
-      workspaceId: WorkspaceId,
-      entries: readonly WorktreeCatalogEntry[],
+    /** Replaces each listed folder's rows in one write; writes nothing when all are unchanged. */
+    replaceWorktrees(
+      byWorkspace: ReadonlyMap<WorkspaceId, readonly WorktreeCatalogEntry[]>,
     ): Promise<void>;
   };
 }

@@ -56,7 +56,7 @@ test("returns cached startup state while Git discovery is pending, then refreshe
     path: join(workspacePath, "refreshed"),
     displayName: "Refreshed worktree",
   };
-  await catalog.worktrees.replaceWorkspaceWorktrees(workspace.workspaceId, [cachedWorktree]);
+  await catalog.worktrees.replaceWorktrees(new Map([[workspace.workspaceId, [cachedWorktree]]]));
   await writePersistedUiState(join(userDataDir, "ui-state.json"), {
     selectedWorkspaceId: workspace.workspaceId,
     composerDraft: "restored draft",
@@ -105,7 +105,7 @@ test("returns cached startup state while Git discovery is pending, then refreshe
     resolveReconcile = resolve;
   });
   const originalInspectCheckouts = internals.worktreeManager.inspectCheckouts;
-  const originalRefreshWorktrees = internals.worktreeManager.refreshWorktrees;
+  const originalRefreshMany = internals.worktreeManager.refreshMany;
   const originalReconcileWorktrees = internals.workspaceOwner.reconcileWorktrees;
   internals.worktreeManager.inspectCheckouts = async (paths) => {
     inspectionCalls += 1;
@@ -118,13 +118,13 @@ test("returns cached startup state while Git discovery is pending, then refreshe
       worktrees: [],
     }));
   };
-  internals.worktreeManager.refreshWorktrees = async (refreshedWorkspace) => {
+  internals.worktreeManager.refreshMany = async (owners) => {
     refreshCalls += 1;
-    await internals.catalogStore.worktrees.replaceWorkspaceWorktrees(
-      refreshedWorkspace.workspaceId,
-      [refreshedWorktree],
+    const rows = new Map(
+      owners.map(({ workspace }) => [workspace.workspaceId, [refreshedWorktree]]),
     );
-    return { worktrees: [refreshedWorktree] };
+    await internals.catalogStore.worktrees.replaceWorktrees(rows);
+    return rows;
   };
   internals.workspaceOwner.reconcileWorktrees = async () => {
     reconcileCalls += 1;
@@ -175,7 +175,7 @@ test("returns cached startup state while Git discovery is pending, then refreshe
     releaseInspection();
     unsubscribe?.();
     internals.worktreeManager.inspectCheckouts = originalInspectCheckouts;
-    internals.worktreeManager.refreshWorktrees = originalRefreshWorktrees;
+    internals.worktreeManager.refreshMany = originalRefreshMany;
     internals.workspaceOwner.reconcileWorktrees = originalReconcileWorktrees;
     await rm(testRoot, { recursive: true, force: true });
   }
@@ -232,7 +232,7 @@ test("inactive project extensions load on selection rather than delaying startup
       commonDir: join(path, ".git"),
       worktrees: [],
     }));
-  internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
+  internals.worktreeManager.refreshMany = async () => new Map();
   internals.workspaceOwner.reconcileWorktrees = async () => {};
   try {
     await store.initialize();
