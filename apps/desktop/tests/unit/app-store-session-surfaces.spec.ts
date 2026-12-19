@@ -155,10 +155,13 @@ async function createStore(options: { keepDialogs?: () => boolean } = {}) {
     return sessionFile;
   };
   driver.reloadSessionWhenIdle = async () => "reloaded";
-  internals.worktreeManager.inspectWorkspace = async (ws) => ({
-    canonicalPath: ws.path,
-    commonDir: join(ws.path, ".git"),
-  });
+  internals.worktreeManager.inspectCheckouts = async (paths) =>
+    paths.map((path) => ({
+      path,
+      canonicalPath: path,
+      commonDir: join(path, ".git"),
+      worktrees: [],
+    }));
   internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
   internals.workspaceOwner.reconcileWorktrees = async () => {};
 
