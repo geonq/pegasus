@@ -162,7 +162,7 @@ async function createStore(options: { keepDialogs?: () => boolean } = {}) {
       commonDir: join(path, ".git"),
       worktrees: [],
     }));
-  internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
+  internals.worktreeManager.refreshMany = async () => new Map();
   internals.workspaceOwner.reconcileWorktrees = async () => {};
 
   return {

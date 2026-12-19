@@ -99,7 +99,7 @@ test("workspace runtime loading preserves project scope and never reloads sessio
       commonDir: join(path, ".git"),
       worktrees: [],
     }));
-  internals.worktreeManager.refreshWorktrees = async () => ({ worktrees: [] });
+  internals.worktreeManager.refreshMany = async () => new Map();
   internals.workspaceOwner.reconcileWorktrees = async () => {};
 
   let reloadCalls = 0;
