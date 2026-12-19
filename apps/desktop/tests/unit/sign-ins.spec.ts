@@ -135,7 +135,8 @@ test("a signed-out sign-in is checked again within minutes, so signing in clears
   const delays: number[] = [];
   // Records when the monitor plans its next check instead of waiting minutes for it.
   globalThis.setTimeout = ((_fn: () => void, ms?: number) => {
-    if (ms !== 20_000) delays.push(ms ?? 0);
+    const fromMonitor = /usage[\\/]sign-ins/.test(new Error().stack ?? "");
+    if (fromMonitor && ms !== 20_000) delays.push(ms ?? 0);
     return realSetTimeout(() => undefined, 0);
   }) as typeof setTimeout;
   const monitor = startSignInMonitor(
