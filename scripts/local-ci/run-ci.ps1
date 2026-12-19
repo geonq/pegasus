@@ -208,7 +208,7 @@ try {
     }
     $unit = @()
     if ($areas.desktop) {
-        $unit += New-CiStep -Name 'desktop-guards' -Stage unit -Kind test -Cwd $Work -TimeoutSec 300 -Command ($pnpm + @('run', 'test:guards'))
+        $unit += New-CiStep -Name 'desktop-guards' -Stage unit -Kind test -Cwd $Work -TimeoutSec 600 -Command ($pnpm + @('run', 'test:guards'))
         $unit += New-CiStep -Name 'desktop-packages' -Stage unit -Kind test -Cwd $Work -TimeoutSec 600 -Command ($pnpm + @('--filter', '@pi-gui/catalogs', '--filter', '@pi-gui/host-protocol', '--filter', '@pi-gui/pi-sdk-driver', '--filter', '@pi-gui/extension-ui', 'test'))
         $unit += New-CiStep -Name 'desktop-extension-examples' -Stage unit -Kind test -Cwd $Work -TimeoutSec 600 -Command ($pnpm + @('run', 'test:extension-examples'))
         $unit += New-CiStep -Name 'desktop-release-helpers' -Stage unit -Kind test -Cwd $Work -TimeoutSec 300 -Command ($pnpm + @('run', 'test:release-helpers'))

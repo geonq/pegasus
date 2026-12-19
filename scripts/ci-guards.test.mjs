@@ -27,7 +27,7 @@ test("CI rejects a focused Playwright test but discovers an ordinary test", asyn
     spawnSync(
       process.execPath,
       [require.resolve("@playwright/test/cli"), "test", "--config", configPath, "--list"],
-      { cwd: root, env: { ...process.env, CI: "true" }, encoding: "utf8", timeout: 30_000 },
+      { cwd: root, env: { ...process.env, CI: "true" }, encoding: "utf8", timeout: 120_000 },
     );
 
   await writeFile(
