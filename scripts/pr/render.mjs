@@ -19,7 +19,7 @@ const stats = (xs) => {
 }
 
 async function shot(html, url, width = 1100, height = 200) {
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ channel: 'msedge' })
   const page = await browser.newPage({ viewport: { width, height } })
   if (html) await page.setContent(html)
   else await page.goto(url)
