@@ -69,3 +69,5 @@ target/
 # Atlas map template: copied as is from the Atlas skill, built into the host binary.
 /crates/pegasus-host/assets/atlas-template.html
 /packages/host-protocol/src/state/generated.ts
+# ui-state files as the app writes them; tests/state.rs compares their bytes.
+/crates/pegasus-core/tests/fixtures/
