@@ -310,6 +310,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "libc",
  "pegasus-core",
  "portable-pty",
  "serde",
