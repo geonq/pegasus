@@ -1,12 +1,4 @@
 #Requires -Version 7
-<#
-.SYNOPSIS
-  Publishes <Dir>/evidence.md and every png/jpg/gif/mp4/mov/webm beside it as the PR artifact "evidence",
-  pinned to the PR's exact head sha. The merge gate (merge.ps1) needs this artifact.
-  Reference the media from evidence.md as ![alt](./file.png). Helpers: render.mjs (terminal, chart, page).
-.EXAMPLE
-  pwsh -File scripts/pr/evidence.ps1 -Pr 47 -Dir D:\Pi\ci\evidence\47
-#>
 param(
     [Parameter(Mandatory)][int]$Pr,
     [Parameter(Mandatory)][string]$Dir,

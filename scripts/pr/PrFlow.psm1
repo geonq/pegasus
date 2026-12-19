@@ -26,7 +26,6 @@ function Test-VerdictAllowsMerge {
 }
 
 function Test-EvidenceAllowsMerge {
-    <# The "evidence" artifact must be pinned to the head and show at least one image or video. Returns $null when allowed, else the reason. #>
     param($Artifacts, [string]$HeadSha)
     $e = @($Artifacts | Where-Object name -eq 'evidence') | Select-Object -First 1
     if (-not $e) { return 'no "evidence" artifact on the PR (scripts/pr/evidence.ps1)' }

@@ -1,7 +1,3 @@
-// Evidence renderers on the repo's Playwright. Usage:
-//   node render.mjs terminal <out.png> <log.txt> -- <command...>   run it, save raw log, render the transcript
-//   node render.mjs chart <out.png> <before.json> <after.json>     arrays of ms; bars of n/median/p95/max
-//   node render.mjs page <out.png> <url-or-file> [width height]    screenshot of a page
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
