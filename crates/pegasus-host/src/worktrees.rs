@@ -1,8 +1,3 @@
-//! `git.worktrees`: each folder's git checkout and every worktree of its repository, as
-//! `git rev-parse` and `git worktree list --porcelain` report them. Plain repositories are read from
-//! their files, so a refresh starts no process. Layouts that reader does not model (bare, reftable,
-//! `core.worktree`) fall back to the git CLI, run in parallel and cached until the files that
-//! shape the listing change.
 use pegasus_core::protocol::{GitCheckout, GitWorktree, GitWorktreesParams, GitWorktreesResult};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -51,7 +46,6 @@ pub fn list(p: GitWorktreesParams) -> GitWorktreesResult {
     GitWorktreesResult { checkouts }
 }
 
-/// `realpath` with the fallback Node's `canonicalPath` uses: the resolved path when it cannot be read.
 fn realpath(p: &Path) -> PathBuf {
     match std::fs::canonicalize(p) {
         Ok(c) => {
@@ -88,7 +82,6 @@ fn read_trim(p: &Path) -> Option<String> {
     std::fs::read_to_string(p).ok().map(|s| s.trim().to_string())
 }
 
-/// `<dir>/.git` as a repository: the git dir it names (a folder, or a `gitdir:` file).
 fn git_dir_at(dir: &Path) -> Option<PathBuf> {
     let dot = dir.join(".git");
     let meta = std::fs::metadata(&dot).ok()?;
@@ -112,7 +105,6 @@ fn discover(path: &Path) -> Result<Found, String> {
             };
             return Ok(Found { canonical: text(&canonical), common_dir: realpath(&common) });
         }
-        // Like git: a broken `.git` stops the search instead of reaching an enclosing repository.
         if d.join(".git").exists() {
             break;
         }
@@ -128,7 +120,6 @@ fn worktrees(common: &Path) -> Result<Vec<GitWorktree>, String> {
     }
 }
 
-/// None when the repository uses something this reader does not model.
 fn read_files(common: &Path) -> Option<Vec<GitWorktree>> {
     let config = std::fs::read_to_string(common.join("config")).unwrap_or_default().to_ascii_lowercase();
     let squeezed: String = config.chars().filter(|c| !c.is_whitespace()).collect();
@@ -146,7 +137,6 @@ fn read_files(common: &Path) -> Option<Vec<GitWorktree>> {
         if !admin.is_dir() {
             continue;
         }
-        // git skips admin folders without a readable `gitdir` file in its listing.
         let Some(target) = read_trim(&admin.join("gitdir")) else { continue };
         let dot_git = resolve(&admin.join(&target));
         let prunable = !dot_git.exists() && !admin.join("locked").exists();
@@ -184,7 +174,6 @@ fn resolve_ref(common: &Path, name: &str, packed: &str, depth: u8) -> Option<Str
     })
 }
 
-/// Modification times of everything the CLI listing depends on; a change in any reruns git.
 type Stamp = Vec<(PathBuf, Option<SystemTime>)>;
 
 static CLI_CACHE: Mutex<Vec<(PathBuf, Stamp, Vec<GitWorktree>)>> = Mutex::new(Vec::new());
@@ -274,7 +263,6 @@ mod tests {
         realpath(&d)
     }
 
-    /// The file reader must report exactly what `git worktree list --porcelain` does.
     #[test]
     fn file_reader_matches_git() {
         let root = scratch("parity");
