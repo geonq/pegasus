@@ -9,7 +9,7 @@ description = "Pegasus core: host protocol schema and the read-only pi session s
 name = "pegasus_core"
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
 ts-rs = { version = "12", features = ["indexmap-impl"] }
 indexmap = { version = "2", features = ["serde"] }

@@ -98,6 +98,8 @@ export class HostClient {
   private buffer: Buffer = Buffer.alloc(0);
   private bufferEnd = 0;
   private closedError: Error | undefined;
+  /** The `v` of the host's last frame; differs from HOST_PROTOCOL only for a host of another protocol. */
+  private peerProtocol: number | undefined;
   hello: HelloResult | undefined;
 
   private constructor(
@@ -125,10 +127,14 @@ export class HostClient {
     const connectTimeoutMs = options.connectTimeoutMs ?? 10_000;
     const callTimeoutMs = options.callTimeoutMs ?? 30_000;
     let client = await connectOrLaunch(options, connectTimeoutMs, callTimeoutMs, log);
-    let hello = await client.call("hello", {
-      client: options.client,
-      appVersion: options.appVersion,
-    });
+    let hello = await client.helloOrReplaceOldProtocol(options, log);
+    if (hello === undefined) {
+      client = await connectOrLaunch(options, connectTimeoutMs, callTimeoutMs, log);
+      hello = await client.call("hello", {
+        client: options.client,
+        appVersion: options.appVersion,
+      });
+    }
     if (
       (hello.hostVersion !== options.appVersion || options.replaceRunning === true) &&
       options.launch &&
@@ -162,13 +168,52 @@ export class HostClient {
     return client;
   }
 
+  /**
+   * `hello`, or undefined after a host of another protocol (an install left the old host running)
+   * agreed to exit, so the caller starts a new one. The old host is asked in its own protocol; the
+   * `shutdown` method and its params are the same in every version.
+   */
+  private async helloOrReplaceOldProtocol(
+    options: AttachOptions,
+    log: (message: string) => void,
+  ): Promise<HelloResult | undefined> {
+    try {
+      return await this.call("hello", { client: options.client, appVersion: options.appVersion });
+    } catch (error) {
+      const old = this.peerProtocol;
+      if (
+        !(error instanceof HostCallError && error.code === "unsupported_protocol") ||
+        old === undefined ||
+        !options.launch ||
+        options.replaceMismatched === false
+      ) {
+        throw error;
+      }
+      const { accepted, activeWork } = (await this.call(
+        "shutdown",
+        { reason: `replaced by protocol ${HOST_PROTOCOL}`, force: false },
+        old,
+      )) as HostMethods["shutdown"]["result"];
+      if (!accepted) {
+        this.close();
+        throw new HostUnavailableError(
+          `host speaks protocol ${old}, client ${HOST_PROTOCOL}; kept for ${activeWork} active work item(s)`,
+        );
+      }
+      log(`replacing protocol ${old} host`);
+      await this.waitClosed(5_000);
+      return undefined;
+    }
+  }
+
   call<M extends keyof HostMethods>(
     method: M,
     params: HostMethods[M]["params"],
+    protocol: number = HOST_PROTOCOL,
   ): Promise<HostMethods[M]["result"]> {
     if (this.closedError) return Promise.reject(this.closedError);
     const id = this.nextId++;
-    const body = Buffer.from(JSON.stringify({ v: HOST_PROTOCOL, id, method, params }));
+    const body = Buffer.from(JSON.stringify({ v: protocol, id, method, params }));
     const frame = Buffer.allocUnsafe(4 + body.length);
     frame.writeUInt32BE(body.length, 0);
     body.copy(frame, 4);
@@ -256,6 +301,7 @@ export class HostClient {
 
   private onFrame(body: Buffer): void {
     let message: {
+      v?: number;
       id?: number;
       result?: unknown;
       error?: { code: ErrorCode; message: string };
@@ -267,6 +313,7 @@ export class HostClient {
       this.log(`unreadable frame from host: ${String(error)}`);
       return;
     }
+    if (typeof message.v === "number") this.peerProtocol = message.v;
     if (message.event !== undefined) {
       const event = message as unknown as HostEvent;
       for (const listener of this.listeners) listener(event);

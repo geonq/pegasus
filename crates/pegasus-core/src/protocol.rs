@@ -3,13 +3,16 @@
 //! Rust host and the TS clients cannot drift apart.
 //!
 //! Envelope (u32 big-endian length, then UTF-8 JSON):
-//! request  `{"v":2,"id":N,"method":"..","params":{..}}`
-//! response `{"v":2,"id":N,"result":..}` or `{"v":2,"id":N,"error":{"code":"..","message":".."}}`
-//! event    `{"v":2,"event":"..","data":..}` (host -> client, no id)
+//! request  `{"v":3,"id":N,"method":"..","params":{..}}`
+//! response `{"v":3,"id":N,"result":..}` or `{"v":3,"id":N,"error":{"code":"..","message":".."}}`
+//! event    `{"v":3,"event":"..","data":..}` (host -> client, no id)
+use crate::state::DesktopAppState;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use ts_rs::TS;
 
-pub const PROTOCOL: u32 = 2;
+/// v3 added the app state methods (`state.*`) and the `stateUpdate` event.
+pub const PROTOCOL: u32 = 3;
 /// Largest request frame. Remote replies and published states carry up to the remote API's 24 MB
 /// response cap; the pipe/socket only accepts local connections of the same user.
 pub const MAX_REQUEST: usize = 32 << 20;
@@ -32,6 +35,8 @@ pub enum ErrorCode {
     SpawnFailed,
     ShuttingDown,
     Internal,
+    /// A known `state.command` kind this host does not run (yet, or ever: window commands stay in Electron).
+    UnsupportedCommand,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -471,6 +476,77 @@ pub struct AtlasBuildResult {
     pub reused: u32,
     pub scan_ms: u32,
 }
+/// Which state `state.get` returns. Only the desktop app state exists so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum StateView {
+    Desktop,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct StateGetParams {
+    pub view: StateView,
+}
+
+/// Generates `StateCommandKind` and its `ALL` list from the variant names.
+macro_rules! state_command_kinds {
+    ($($kind:ident),* $(,)?) => {
+        /// One kind per `ipcMain` handler in apps/desktop/electron/ipc/register-desktop-ipc.ts, named
+        /// like its `desktopIpc` key, so the Electron relay is a table (tests/protocol.rs pins the set).
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+        #[serde(rename_all = "camelCase")]
+        pub enum StateCommandKind { $($kind),* }
+        impl StateCommandKind {
+            pub const ALL: &[StateCommandKind] = &[$(StateCommandKind::$kind),*];
+        }
+    };
+}
+
+state_command_kinds! {
+    Ping, GetThemeMode, GetResolvedTheme, SetThemeMode, SetThemePresetId, OpenExternal, RelaunchApplication,
+    StateRequest, SelectedTranscriptRequest, AddWorkspacePath, PickWorkspace, SelectWorkspace, RenameWorkspace,
+    RemoveWorkspace, ReorderWorkspaces, ReorderPinnedSessions, OpenWorkspaceInFinder, MapWorkspace, CreateWorktree,
+    RemoveWorktree, ApproveWorktreeSetup, SyncCurrentWorkspace, SelectSession, RenameSession, ArchiveSession,
+    UnarchiveSession, MarkSessionRead, SetSessionPinned, SetSessionSnoozed, SetActiveView, SetSidebarCollapsed,
+    SetWorkspaceDescription, SetThreadGrouping, SetWorkspaceCollapsed, RefreshRuntime, LoadWorkspaceRuntime,
+    SetModelSettingsScopeMode, SetSessionModel, SetDefaultModel, SetDefaultThinkingLevel, SetSessionThinkingLevel,
+    SetSessionPermission, LoginProvider, LogoutProvider, SetProviderApiKey, SetEnableSkillCommands,
+    ListCustomProviders, SetCustomProvider, DeleteCustomProvider, ProbeCustomProviderModels, SetScopedModelPatterns,
+    SetSkillEnabled, SetExtensionEnabled, SetResourcePlacement, SetProjectResourceEnabled, ListMcpServers,
+    AddMcpServer, RemoveMcpServer, SetMcpServerEnabled, SetCodemodeAlwaysOn, RespondToHostUiRequest,
+    AnswerGenerativeUi, SetNotificationPreferences, SetIntegratedTerminalShell, SetEnableTransparency,
+    GetNotificationPermissionStatus, RequestNotificationPermission, OpenSystemNotificationSettings, CreateSession,
+    StartThread, ForkThread, SendChildThreadFollowUp, SetChildSupervisionLoop, CreateScheduledTask,
+    UpdateScheduledTask, DeleteScheduledTask, BeginScheduledTaskInterview, OpenSkillInFinder, OpenExtensionInFinder,
+    CancelCurrentRun, PickComposerAttachments, ReadClipboardImage, AddComposerAttachments, AttachComposerFolders,
+    RemoveComposerAttachment, EditQueuedComposerMessage, CancelQueuedComposerEdit, RemoveQueuedComposerMessage,
+    SteerQueuedComposerMessage, UpdateComposerDraft, SubmitComposer, GetSessionTree, NavigateSessionTree,
+    ToggleWindowMaximize, MinimizeWindow, CloseWindow, IsWindowMaximized, TerminalEnsurePanel, TerminalCreateSession,
+    TerminalSetActiveSession, TerminalWrite, TerminalResize, TerminalRestartSession, TerminalCloseSession,
+    TerminalSetTitle, ListQuickCommands, SaveQuickCommand, DeleteQuickCommand, RunQuickCommand, TerminalSetFocused,
+    SidePanelSetFocused, ListWorkspaceFiles, GetUsageReport, GetAccountStates, GetAccountLimits, GetClaudeSlots,
+    GetHostStatus, GetPhoneAccess, PairPhone, RevokePhone, GetPhoneNotifications, SetPhoneNotifications,
+    SendPhoneTestNotification, RestartApp, GetSignIns, ReadWorkspaceFile, RevealWorkspaceFile, GetChangedFiles,
+    GetFileDiff, StageFile,
+}
+
+/// `{kind, args}`: `args` are the IPC handler's positional arguments, untyped until the owning
+/// module is ported (P3-07..P3-11), which replaces them with typed fields per kind.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct StateCommandParams {
+    pub kind: StateCommandKind,
+    #[serde(default)]
+    #[ts(type = "unknown[]")]
+    pub args: Vec<serde_json::Value>,
+}
+
+/// Whatever the IPC handler of that kind returns today.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(type = "unknown")]
+pub struct StateCommandResult(pub serde_json::Value);
+
 /// Host -> client pushes.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "event", content = "data", rename_all = "camelCase")]
@@ -489,6 +565,18 @@ pub enum HostEvent {
         method: String,
         #[ts(type = "unknown[]")]
         args: serde_json::Value,
+    },
+    /// The app state moved to revision `rev`: a patch on the previous revision, or the full state
+    /// (first update, or a client that cannot apply the patch). Only `state.subscribe`d connections
+    /// receive it. Arc: the broadcast clones the event once per connection.
+    StateUpdate {
+        rev: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        full: Option<Arc<DesktopAppState>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        patch: Option<Arc<serde_json::Value>>,
     },
 }
 
@@ -540,6 +628,9 @@ methods! {
     "files.describe" => FilesDescribeParams => FilesDescribeResult,
     "atlas.build" => AtlasBuildParams => AtlasBuildResult,
     "git.worktrees" => GitWorktreesParams => GitWorktreesResult,
+    "state.get" => StateGetParams => DesktopAppState,
+    "state.subscribe" => Empty => DesktopAppState,
+    "state.command" => StateCommandParams => StateCommandResult,
 }
 
 /// The whole generated TypeScript module.
@@ -594,6 +685,11 @@ pub fn ts_bindings() -> String {
         GitWorktree::decl(&cfg),
         GitCheckout::decl(&cfg),
         GitWorktreesResult::decl(&cfg),
+        StateView::decl(&cfg),
+        StateGetParams::decl(&cfg),
+        StateCommandKind::decl(&cfg),
+        StateCommandParams::decl(&cfg),
+        StateCommandResult::decl(&cfg),
         HostEvent::decl(&cfg),
     ];
     use crate::review_types as rv;
@@ -638,7 +734,8 @@ pub fn ts_bindings() -> String {
     let decls: Vec<String> = decls.into_iter().chain(review).chain(usage).collect();
     let mut out = String::from(
         "// GENERATED by crates/pegasus-core/src/protocol.rs. Do not edit; run `corepack pnpm protocol:emit`.\n\
-         import type { SessionEntry } from \"@earendil-works/pi-coding-agent\";\n\n",
+         import type { SessionEntry } from \"@earendil-works/pi-coding-agent\";\n\
+         import type { DesktopAppState } from \"./state/generated.js\";\n\n",
     );
     out.push_str(&format!("export const HOST_PROTOCOL = {PROTOCOL};\n\n"));
     out.push_str("/** pi's own session entry, passed through unparsed. */\nexport type RawEntry = SessionEntry;\n\n");
