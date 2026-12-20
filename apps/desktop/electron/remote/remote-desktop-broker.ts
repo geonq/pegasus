@@ -74,7 +74,6 @@ export interface RemoteDesktopBrokerOptions {
     readonly text: string;
     /** A running chat takes it at its next turn instead of after the run. */
     readonly deliverAs?: "steer";
-    /** Images as bytes; files only from a phone, already uploaded into this chat's folder. */
     readonly attachments?: readonly ComposerAttachment[];
   }) => Promise<void>;
   /** Running threads host-wide; answered only for the Seher server's client. */
