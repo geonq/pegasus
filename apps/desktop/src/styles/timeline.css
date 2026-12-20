@@ -73,7 +73,7 @@
 
 .timeline-jump {
   position: sticky;
-  /* Measured from the scroller's padding edge, which already clears the composer
+  /* why: measured from the scroller's padding edge, which already clears the composer
      (--composer-overlap), so no overlap is added here. */
   bottom: 12px;
   margin: var(--space-4) auto 0;
