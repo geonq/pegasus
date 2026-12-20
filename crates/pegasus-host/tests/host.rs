@@ -66,7 +66,7 @@ async fn recv(c: &mut Box<dyn Io>) -> Value {
 }
 
 async fn call(c: &mut Box<dyn Io>, id: u64, method: &str, params: Value) -> Value {
-    send(c, json!({"v":2,"id":id,"method":method,"params":params})).await;
+    send(c, json!({"v":3,"id":id,"method":method,"params":params})).await;
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
@@ -93,7 +93,7 @@ async fn lifecycle_handshake_errors_and_shutdown() {
     let mut c = connect(&ep).await;
 
     let hello = call(&mut c, 1, "hello", json!({"client":"test","appVersion":"0.0.0"})).await;
-    assert_eq!(hello["result"]["protocol"], 2, "{hello}");
+    assert_eq!(hello["result"]["protocol"], 3, "{hello}");
     assert_eq!(hello["result"]["pid"], host.id());
 
     // A second host on the same endpoint refuses to start (exit 3) and the first keeps serving.
@@ -105,9 +105,21 @@ async fn lifecycle_handshake_errors_and_shutdown() {
     // Typed errors.
     assert_eq!(call(&mut c, 3, "nope", json!({})).await["error"]["code"], "unknown_method");
     assert_eq!(call(&mut c, 4, "status", json!({"x":1})).await["error"]["code"], "bad_params");
-    send(&mut c, json!({"v":1,"id":5,"method":"status"})).await;
+    // A v2 client (before the state methods) is refused, and replaces the host as for a version change.
+    send(&mut c, json!({"v":2,"id":5,"method":"status"})).await;
     assert_eq!(recv(&mut c).await["error"]["code"], "unsupported_protocol");
     assert_eq!(call(&mut c, 6, "index.list", json!({})).await["result"]["sessions"], json!([]));
+
+    // State methods: get and subscribe return the full state; commands are typed by kind.
+    let st = call(&mut c, 20, "state.get", json!({"view":"desktop"})).await;
+    assert_eq!(st["result"]["revision"], 0, "{st}");
+    assert_eq!(st["result"]["workspaces"], json!([]));
+    assert_eq!(call(&mut c, 21, "state.get", json!({"view":"phone"})).await["error"]["code"], "bad_params");
+    let sub = call(&mut c, 22, "state.subscribe", json!({})).await;
+    assert_eq!(sub["result"], st["result"]);
+    let cmd = call(&mut c, 23, "state.command", json!({"kind":"setSidebarCollapsed","args":[true]})).await;
+    assert_eq!(cmd["error"]["code"], "unsupported_command", "{cmd}");
+    assert_eq!(call(&mut c, 24, "state.command", json!({"kind":"noSuchKind"})).await["error"]["code"], "bad_params");
 
     // Shutdown: reply, then a shuttingDown event, then the process exits 0.
     let sd = call(&mut c, 7, "shutdown", json!({"reason":"test"})).await;
@@ -168,7 +180,7 @@ async fn terminals_run_replay_survive_reconnect_and_block_soft_shutdown() {
     assert_eq!(r["result"]["info"]["status"], "running", "{r}");
     assert!(r["result"]["info"]["pid"].as_u64().is_some());
 
-    send(&mut c, json!({"v":2,"id":2,"method":"terminal.write","params":{"id":"t1","data":"echo pegasus-marker-1\r"}})).await;
+    send(&mut c, json!({"v":3,"id":2,"method":"terminal.write","params":{"id":"t1","data":"echo pegasus-marker-1\r"}})).await;
     let mut out = String::new();
     until(&mut c, &mut out, 15, |_, o| o.matches("pegasus-marker-1").count() >= 2).await;
 
@@ -185,7 +197,7 @@ async fn terminals_run_replay_survive_reconnect_and_block_soft_shutdown() {
     assert_eq!(list["result"]["terminals"][0]["tag"], "{\"workspace\":\"w\"}");
     let snap = call(&mut c2, 2, "terminal.attach", json!({"id":"t1"})).await;
     assert!(snap["result"]["replay"].as_str().unwrap().contains("pegasus-marker-1"));
-    send(&mut c2, json!({"v":2,"id":3,"method":"terminal.write","params":{"id":"t1","data":"echo pegasus-marker-2\r"}})).await;
+    send(&mut c2, json!({"v":3,"id":3,"method":"terminal.write","params":{"id":"t1","data":"echo pegasus-marker-2\r"}})).await;
     let mut out2 = String::new();
     until(&mut c2, &mut out2, 15, |_, o| o.matches("pegasus-marker-2").count() >= 2).await;
 
@@ -197,7 +209,7 @@ async fn terminals_run_replay_survive_reconnect_and_block_soft_shutdown() {
     assert_eq!(call(&mut c2, 6, "terminal.write", json!({"id":"nope","data":"x"})).await["error"]["code"], "not_found");
 
     // Exit is reported, then kill forgets it.
-    send(&mut c2, json!({"v":2,"id":7,"method":"terminal.write","params":{"id":"t1","data":"exit 7\r"}})).await;
+    send(&mut c2, json!({"v":3,"id":7,"method":"terminal.write","params":{"id":"t1","data":"exit 7\r"}})).await;
     let ex = until(&mut c2, &mut out2, 15, |v, _| v["event"] == "terminalExit").await;
     assert_eq!(ex["data"]["exitCode"], 7, "{ex}");
     assert_eq!(call(&mut c2, 8, "terminal.kill", json!({"id":"t1"})).await["result"], json!({}));
@@ -326,7 +338,7 @@ async fn remote_api_serves_native_clients_without_origin_and_only_binds_tailscal
     assert_eq!(ev["data"]["clientId"], "phone");
     assert_eq!(ev["data"]["method"], "getState");
     let rid = ev["data"]["requestId"].clone();
-    send(&mut c, json!({"v":2,"id":3,"method":"remote.reply","params":{"requestId": rid, "ok": true, "value": {"workspaces": []}}})).await;
+    send(&mut c, json!({"v":3,"id":3,"method":"remote.reply","params":{"requestId": rid, "ok": true, "value": {"workspaces": []}}})).await;
     let (status, body) = request.await.unwrap();
     assert_eq!(status, 200, "{body}");
     assert_eq!(serde_json::from_str::<Value>(&body).unwrap(), json!({"version": 1, "result": {"workspaces": []}}));
@@ -434,7 +446,7 @@ async fn phone_routes_shrink_the_wire_and_keep_auth() {
                 _ => Value::Null,
             };
             id += 1;
-            send(&mut c, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
+            send(&mut c, json!({"v":3,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
         }
     });
     let auth = format!("Host: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\nAccept-Encoding: br\r\n");
@@ -535,7 +547,7 @@ async fn phone_atlas_builds_the_map_for_an_open_project_behind_the_same_gate() {
             let v = recv(&mut c).await;
             if v["event"] != "remoteInvoke" { continue; }
             id += 1;
-            send(&mut c, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": state.clone()}})).await;
+            send(&mut c, json!({"v":3,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": state.clone()}})).await;
         }
     });
     let auth = format!("Host: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\n");
@@ -663,11 +675,11 @@ async fn event_stream_resumes_after_last_event_id_and_invoke_runs_once_per_idemp
                         _ => Value::Null,
                     };
                     id += 1;
-                    send(&mut c, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
+                    send(&mut c, json!({"v":3,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
                 }
                 Some(event) = publish_rx.recv() => {
                     id += 1;
-                    send(&mut c, json!({"v":2,"id":id,"method":"remote.publish","params":{"clientId": "phone", "event": event}})).await;
+                    send(&mut c, json!({"v":3,"id":id,"method":"remote.publish","params":{"clientId": "phone", "event": event}})).await;
                 }
             }
         }
@@ -817,11 +829,11 @@ async fn websocket_carries_events_and_calls_resumes_and_keeps_the_gate() {
                         _ => Value::Null,
                     };
                     id += 1;
-                    send(&mut c, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
+                    send(&mut c, json!({"v":3,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
                 }
                 Some(event) = publish_rx.recv() => {
                     id += 1;
-                    send(&mut c, json!({"v":2,"id":id,"method":"remote.publish","params":{"clientId": "phone", "event": event}})).await;
+                    send(&mut c, json!({"v":3,"id":id,"method":"remote.publish","params":{"clientId": "phone", "event": event}})).await;
                 }
             }
         }
