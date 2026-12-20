@@ -1,6 +1,3 @@
-// App start on a copy of real sessions, hidden window (PI_APP_TEST_MODE=background).
-// usage: node startup-bench.mjs <repo> <fixture> <work dir> <runs> <out.json> [cold]
-// cold: a fresh profile (no index cache, no catalog) before every run; the OS file cache stays warm.
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { delimiter, join } from "node:path";
@@ -39,7 +36,6 @@ for (let i = 0; i < Number(runsArg); i++) {
   if (mode === "cold" && i > 0) await freshProfile();
   const t0 = Date.now();
   const trace = [];
-  // --no-sandbox: agent shells run restricted and Chromium's renderer sandbox cannot start there (tests use the same flag).
   const app = await electron.launch({
     executablePath: electronExe,
     args: [desktop, "--no-sandbox"],

@@ -1,6 +1,3 @@
-// Bundles session-bench.ts with the main checkout's node_modules (worktrees have none).
-// usage: node build.mjs <repo-with-node_modules> <out.mjs> [entry.ts]; pi stays external, so put <out.mjs> under
-// <repo>/node_modules/.cache where Node resolves it from <repo>/node_modules.
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
