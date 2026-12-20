@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Fails when the installed app, package.json, the latest tag and the latest GitHub release disagree.
-//   node scripts/version-audit.mjs [--installed-exe D:\Pi\app\Pegasus.exe | --no-installed]
-//   node scripts/version-audit.mjs --ci   per-commit check: no installed app, and package.json may be
-//                                         one unreleased ship ahead of the tag, never behind it
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -39,7 +35,6 @@ async function main() {
   });
   const run = (command, args) =>
     execFileSync(command, args, { cwd: repoDir, encoding: "utf8", windowsHide: true }).trim();
-  // <Pi>/app beside the main checkout, also from a worktree.
   const gitDir = run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
   const exe = values["installed-exe"] ?? path.resolve(gitDir, "..", "..", "app", "Pegasus.exe");
   let installed;

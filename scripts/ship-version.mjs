@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Every app ship is a release, so no version number is ever installed twice. Run in the ship's build copy:
-//   node scripts/ship-version.mjs bump [--installed 1.1.5]  commits "Pegasus <next>" on top of geonq/main
-//   node scripts/ship-version.mjs publish                   tags it, pushes main and the tag, creates the release
-// Installers stay with `pnpm release`; GitHub Actions is off on geonq/pegasus, so release.yml cannot run.
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -25,11 +21,9 @@ export const maxVersion = (versions) =>
     .sort(compareVersions)
     .at(-1);
 
-/** Highest vX.Y.Z among `git ls-remote --tags --refs` lines or plain tag names, without the v. */
 export const latestTag = (lines) =>
   maxVersion(lines.map((line) => /(?:refs\/tags\/)?v(\d+\.\d+\.\d+)$/.exec(line.trim())?.[1]));
 
-/** True when a diff changes nothing but `"version"` lines. */
 export function onlyVersionLines(diff) {
   const changed = diff
     .split("\n")
@@ -37,7 +31,6 @@ export function onlyVersionLines(diff) {
   return changed.length > 0 && changed.every((line) => /^[+-]\s*"version": "[^"]+",?$/.test(line));
 }
 
-/** One patch above every number already used by package.json, the install or a tag. */
 export function nextVersion({ installed, current, latest }) {
   const [major, minor, patch] = maxVersion([current, installed, latest]).split(".").map(Number);
   return `${major}.${minor}.${patch + 1}`;
@@ -88,7 +81,6 @@ async function main() {
     if (git("log", "-1", "--format=%s") !== `Pegasus ${current}`) {
       throw new Error(`HEAD is not the bump commit for ${current}; run bump first.`);
     }
-    // A rerun after a partial publish finds main already at HEAD.
     if (headSha !== remoteMain && git("rev-parse", "HEAD^") !== remoteMain) {
       throw new Error(`${REMOTE}/main moved since the bump; ship again.`);
     }
@@ -98,8 +90,6 @@ async function main() {
     const tagged = tryRun("git", ["rev-parse", "-q", "--verify", `refs/tags/${tag}^{commit}`]);
     if (tagged && tagged !== headSha) throw new Error(`${tag} already names another commit.`);
     if (!tagged) git("tag", tag);
-    // The parent passed the local CI in this ship and the bump only changes version lines, so the
-    // pre-push gate is bypassed (it logs the bypass) instead of rerunning every desktop check.
     execFileSync(
       "git",
       ["push", "--atomic", "-q", REMOTE, "HEAD:refs/heads/main", `refs/tags/${tag}`],
