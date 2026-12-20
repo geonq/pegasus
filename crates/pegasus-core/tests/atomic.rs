@@ -253,7 +253,6 @@ enum Start {
     CorruptPrimary,
 }
 
-/// Fails the write right after `fail_at`, then reads the way a restarted process would.
 async fn inject(start: Start, fail_at: Option<Step>, with_preserve: bool) -> (Option<Value>, Vec<Step>) {
     let dir = Dir::new();
     let path = dir.0.join("state.json");
