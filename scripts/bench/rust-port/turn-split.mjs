@@ -1,6 +1,3 @@
-// Where a turn's wall time goes, from pi's own timestamps in real session files:
-// model = previous entry -> assistant message; tool = assistant tool call -> its tool result.
-// usage: node turn-split.mjs <sessions dir> <out.json>
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

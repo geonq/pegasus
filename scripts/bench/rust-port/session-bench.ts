@@ -1,5 +1,3 @@
-// Session store and phone sync costs, TS (pi SessionManager) vs the Rust host, on real session files.
-// Build and run: see docs/rust-port-plan.md "Reproduce".
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,7 +53,6 @@ const record = (k: string, xs: number[], extra: object = {}) => {
   console.log(k, JSON.stringify(results[k]));
 };
 
-// 1. TS path: pi opens and parses the whole file, then the driver projects the transcript.
 let items: ReturnType<typeof transcriptFromSession> = [];
 record("ts.open", await time(RUNS, () => SessionManager.open(largest.f)));
 const sm = SessionManager.open(largest.f);
@@ -77,7 +74,6 @@ record(
   { needle, hits },
 );
 
-// 2. Rust host on a private pipe: the same file via session.context, then index.list over all files.
 const ep = `\\\\.\\pipe\\pegasus-bench-${process.pid}`;
 mkdirSync(join(fixture, "..", "bench", "logs"), { recursive: true });
 const hostStart = performance.now();
@@ -198,7 +194,6 @@ await c.call("shutdown", { reason: "bench done", force: true });
 c.close();
 await new Promise((r) => setTimeout(r, 1500));
 
-// Host start: process launch to the first answered call, a fresh process and pipe each run.
 record(
   "host.start->hello",
   await time(RUNS, async () => {
@@ -220,7 +215,6 @@ record(
   }),
 );
 
-// 3. Phone sync: one streamed token changes one session's preview and the open transcript's last row.
 const ws = (id: string, n: number) => ({
   id,
   name: id,

@@ -1,4 +1,3 @@
-// Cold index.list on a fresh host: one whole-root call, per-folder sequential, per-folder parallel (what the app does).
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
