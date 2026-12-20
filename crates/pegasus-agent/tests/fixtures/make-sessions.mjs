@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 const out = join(dirname(fileURLToPath(import.meta.url)), "sessions");
 const FILES = 24;
 const TURNS = 9;
+const LONG_FILES = 2;
+const LONG_TURNS = 32;
+const LONG_WORDS = 300;
 const START = Date.UTC(2026, 0, 5, 9, 0, 0);
 
 let seed = 20260105;
@@ -142,9 +145,85 @@ function session(index) {
   ];
 }
 
+function longSession(index, branched) {
+  let clock = START + index * 86_400_000;
+  let parentId = null;
+  const id = `00000000-0000-7000-8000-${index.toString(16).padStart(12, "0")}`;
+  const started = new Date(clock).toISOString();
+  const lines = [{ type: "session", version: 3, id, timestamp: started, cwd: cwds[index % 2] }];
+  const add = (type, fields) => {
+    const entryId = hex(8);
+    clock += 1 + int(5000);
+    lines.push({
+      type,
+      id: entryId,
+      parentId,
+      timestamp: new Date(clock).toISOString(),
+      ...fields,
+    });
+    parentId = entryId;
+    return entryId;
+  };
+  const message = (role, fields) =>
+    add("message", { message: { role, ...fields, timestamp: clock } });
+  const turn = (number) => {
+    const callId = `call_${hex(12)}`;
+    const userId = message("user", { content: sentence(LONG_WORDS) });
+    message("assistant", {
+      content: [
+        {
+          type: "toolCall",
+          id: callId,
+          name: ["read", "write", "edit"][number % 3],
+          arguments: { path: `src/${pick(words)}.ts` },
+        },
+      ],
+      stopReason: "toolUse",
+    });
+    message("toolResult", {
+      toolCallId: callId,
+      toolName: ["read", "write", "edit"][number % 3],
+      content: [{ type: "text", text: samples[number % samples.length] }],
+      isError: false,
+    });
+    message("assistant", {
+      content: [{ type: "text", text: sentence(LONG_WORDS) }],
+      stopReason: "stop",
+    });
+    return userId;
+  };
+
+  add("model_change", { provider: "demo", modelId: "demo-model" });
+  const firstUserId = turn(0);
+  const keptUserId = turn(1);
+  if (branched) {
+    const forkPoint = parentId;
+    turn(2);
+    const abandoned = parentId;
+    parentId = forkPoint;
+    add("branch_summary", { fromId: abandoned, summary: sentence(20) });
+    add("label", { targetId: firstUserId, label: "start" });
+    add("compaction", {
+      summary: sentence(30),
+      firstKeptEntryId: keptUserId,
+      tokensBefore: 1200,
+      details: { readFiles: ["src/old-read.ts"], modifiedFiles: ["src/old-edit.ts"] },
+    });
+  }
+  for (let number = 3; number < LONG_TURNS; number++) turn(number);
+  return [
+    `${started.replace(/[:.]/g, "-")}_${id}.jsonl`,
+    lines.map((line) => `${JSON.stringify(line)}\n`).join(""),
+  ];
+}
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 for (let index = 0; index < FILES; index++) {
   const [name, text] = session(index);
+  writeFileSync(join(out, name), text);
+}
+for (let index = 0; index < LONG_FILES; index++) {
+  const [name, text] = longSession(FILES + index, index === 1);
   writeFileSync(join(out, name), text);
 }

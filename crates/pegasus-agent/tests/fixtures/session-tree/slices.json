@@ -1,0 +1,302 @@
+{
+ "2026-01-05T09-00-00-000Z_00000000-0000-7000-8000-000000000000.jsonl": {
+  "leafId": "a1688f82",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "low",
+  "contextHash": "a913ca08451c8c53",
+  "contextEntries": 42,
+  "treeHash": "693142bef905b690",
+  "prepare": null
+ },
+ "2026-01-06T09-00-00-000Z_00000000-0000-7000-8000-000000000001.jsonl": {
+  "leafId": "72b5cecf",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "460e01dea7bdb37e",
+  "contextEntries": 42,
+  "treeHash": "5e52cfa287061086",
+  "prepare": null
+ },
+ "2026-01-07T09-00-00-000Z_00000000-0000-7000-8000-000000000002.jsonl": {
+  "leafId": "250873a5",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "7e35f0ba4d0cfa64",
+  "contextEntries": 42,
+  "treeHash": "74a9f83347095c06",
+  "prepare": null
+ },
+ "2026-01-08T09-00-00-000Z_00000000-0000-7000-8000-000000000003.jsonl": {
+  "leafId": "e45062a6",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "1a8a51a28b8f0267",
+  "contextEntries": 42,
+  "treeHash": "b8983580e34eff85",
+  "prepare": null
+ },
+ "2026-01-09T09-00-00-000Z_00000000-0000-7000-8000-000000000004.jsonl": {
+  "leafId": "6d1414d9",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "low",
+  "contextHash": "32816a9de3f494b1",
+  "contextEntries": 42,
+  "treeHash": "d91a86793f516d78",
+  "prepare": null
+ },
+ "2026-01-10T09-00-00-000Z_00000000-0000-7000-8000-000000000005.jsonl": {
+  "leafId": "566c14a8",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "high",
+  "contextHash": "7f56236be3a93c38",
+  "contextEntries": 42,
+  "treeHash": "fab3374c6c80485f",
+  "prepare": null
+ },
+ "2026-01-11T09-00-00-000Z_00000000-0000-7000-8000-000000000006.jsonl": {
+  "leafId": "3242c71c",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "low",
+  "contextHash": "cc54d672e444b0b7",
+  "contextEntries": 42,
+  "treeHash": "712737c511673711",
+  "prepare": null
+ },
+ "2026-01-12T09-00-00-000Z_00000000-0000-7000-8000-000000000007.jsonl": {
+  "leafId": "ab4c12de",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "a6100cb8d2601db0",
+  "contextEntries": 42,
+  "treeHash": "5463dee15b6fe12e",
+  "prepare": null
+ },
+ "2026-01-13T09-00-00-000Z_00000000-0000-7000-8000-000000000008.jsonl": {
+  "leafId": "c64d8e61",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "low",
+  "contextHash": "cd3fdba1972c668a",
+  "contextEntries": 42,
+  "treeHash": "dc3de93d11fd433e",
+  "prepare": null
+ },
+ "2026-01-14T09-00-00-000Z_00000000-0000-7000-8000-000000000009.jsonl": {
+  "leafId": "a10d16fb",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "5c01f21b2337a19a",
+  "contextEntries": 42,
+  "treeHash": "7c9839dc1943ad3b",
+  "prepare": null
+ },
+ "2026-01-15T09-00-00-000Z_00000000-0000-7000-8000-00000000000a.jsonl": {
+  "leafId": "ab523463",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "high",
+  "contextHash": "5eb2b1e2e181f0ab",
+  "contextEntries": 42,
+  "treeHash": "b17cfc2b9273e1dd",
+  "prepare": null
+ },
+ "2026-01-16T09-00-00-000Z_00000000-0000-7000-8000-00000000000b.jsonl": {
+  "leafId": "9c6f746a",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "low",
+  "contextHash": "e4b366535fbc88d9",
+  "contextEntries": 42,
+  "treeHash": "fdbd9349e2b76d53",
+  "prepare": null
+ },
+ "2026-01-17T09-00-00-000Z_00000000-0000-7000-8000-00000000000c.jsonl": {
+  "leafId": "00faffef",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "high",
+  "contextHash": "2c1cf4ea300a396a",
+  "contextEntries": 42,
+  "treeHash": "7fe2b5ff7b348882",
+  "prepare": null
+ },
+ "2026-01-18T09-00-00-000Z_00000000-0000-7000-8000-00000000000d.jsonl": {
+  "leafId": "9186f142",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "9ee9950494959e16",
+  "contextEntries": 42,
+  "treeHash": "86145d5300562fd5",
+  "prepare": null
+ },
+ "2026-01-19T09-00-00-000Z_00000000-0000-7000-8000-00000000000e.jsonl": {
+  "leafId": "841a1ee1",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "2ffafd54c0831789",
+  "contextEntries": 42,
+  "treeHash": "720af4e3de0c89da",
+  "prepare": null
+ },
+ "2026-01-20T09-00-00-000Z_00000000-0000-7000-8000-00000000000f.jsonl": {
+  "leafId": "365edc70",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "high",
+  "contextHash": "957cc6b5acf9285b",
+  "contextEntries": 42,
+  "treeHash": "d3416fc8e23e5a42",
+  "prepare": null
+ },
+ "2026-01-21T09-00-00-000Z_00000000-0000-7000-8000-000000000010.jsonl": {
+  "leafId": "6e410235",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "high",
+  "contextHash": "e433f7c55c6522e4",
+  "contextEntries": 42,
+  "treeHash": "33cba3355a5ff0bc",
+  "prepare": null
+ },
+ "2026-01-22T09-00-00-000Z_00000000-0000-7000-8000-000000000011.jsonl": {
+  "leafId": "d2f5191e",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "b00745712492c239",
+  "contextEntries": 42,
+  "treeHash": "2fb644a7982a06a9",
+  "prepare": null
+ },
+ "2026-01-23T09-00-00-000Z_00000000-0000-7000-8000-000000000012.jsonl": {
+  "leafId": "f7097b82",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "high",
+  "contextHash": "04f432f95fbe961f",
+  "contextEntries": 42,
+  "treeHash": "0d3bdf1ba9df0209",
+  "prepare": null
+ },
+ "2026-01-24T09-00-00-000Z_00000000-0000-7000-8000-000000000013.jsonl": {
+  "leafId": "f17f263a",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "high",
+  "contextHash": "f835616ba5702029",
+  "contextEntries": 42,
+  "treeHash": "b282a8ca3282d9f0",
+  "prepare": null
+ },
+ "2026-01-25T09-00-00-000Z_00000000-0000-7000-8000-000000000014.jsonl": {
+  "leafId": "74689ad3",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "low",
+  "contextHash": "9160a51414289c16",
+  "contextEntries": 42,
+  "treeHash": "a200a3e9d9dafc97",
+  "prepare": null
+ },
+ "2026-01-26T09-00-00-000Z_00000000-0000-7000-8000-000000000015.jsonl": {
+  "leafId": "573284e7",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "26cd674f22c49fb9",
+  "contextEntries": 42,
+  "treeHash": "19bcba0daeb7ceb4",
+  "prepare": null
+ },
+ "2026-01-27T09-00-00-000Z_00000000-0000-7000-8000-000000000016.jsonl": {
+  "leafId": "5d5d1d7f",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "medium",
+  "contextHash": "670cc473fc9f2164",
+  "contextEntries": 42,
+  "treeHash": "f51acdcdbc944981",
+  "prepare": null
+ },
+ "2026-01-28T09-00-00-000Z_00000000-0000-7000-8000-000000000017.jsonl": {
+  "leafId": "7bbcfca8",
+  "entries": 42,
+  "branch": 42,
+  "messages": 38,
+  "thinkingLevel": "high",
+  "contextHash": "362b3a8f0977497e",
+  "contextEntries": 42,
+  "treeHash": "27f3888fa0fe00a5",
+  "prepare": null
+ },
+ "2026-01-29T09-00-00-000Z_00000000-0000-7000-8000-000000000018.jsonl": {
+  "leafId": "19754bf4",
+  "entries": 125,
+  "branch": 125,
+  "messages": 124,
+  "thinkingLevel": "off",
+  "contextHash": "8b3a94ffc765a2f8",
+  "contextEntries": 125,
+  "treeHash": "eb1a949be019207e",
+  "prepare": {
+   "firstKeptEntryId": "a1f7de24",
+   "tokensBefore": 30161,
+   "isSplitTurn": false,
+   "toSummarize": 40,
+   "prefix": 0,
+   "hash": "8fc461bea373c559"
+  }
+ },
+ "2026-01-30T09-00-00-000Z_00000000-0000-7000-8000-000000000019.jsonl": {
+  "leafId": "aac4d151",
+  "entries": 132,
+  "branch": 128,
+  "messages": 122,
+  "thinkingLevel": "off",
+  "contextHash": "98bb1b3cd21c0c7d",
+  "contextEntries": 123,
+  "treeHash": "ab8f28656a638185",
+  "prepare": {
+   "firstKeptEntryId": "6ddfb3ac",
+   "tokensBefore": 29246,
+   "isSplitTurn": false,
+   "toSummarize": 37,
+   "prefix": 0,
+   "hash": "f05b4c59321ba2c1"
+  }
+ }
+}

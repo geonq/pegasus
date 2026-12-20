@@ -217,7 +217,9 @@ files in 1,000 kills**, restart-to-ready p95 ≤ 1.5 s. Plus: main RSS ≤ 150 M
 **Layout.** New workspace crate `crates/pegasus-agent`:
 
 ```
-session/   writer.rs (JSONL v3, byte-compatible), tree.rs (branch, fork, navigate, labels), compact.rs
+session/   writer.rs (JSONL v3, byte-compatible), tree.rs (SessionManager: append, labels, v1/v2
+           migration), branch.rs (branch, fork, navigate), context.rs (entries to model context),
+           compact.rs (compaction plan; the summary call belongs to loop.rs)
 loop.rs    turn loop: context build, stream, tool dispatch, steering/follow-up queue, abort
 providers/ anthropic.rs openai_responses.rs openai_codex.rs openai_completions.rs google.rs
            bedrock.rs azure.rs mistral.rs openrouter.rs  + auth.rs (auth.json, OAuth refresh)
@@ -249,6 +251,8 @@ integers; `-0` → `0`). A golden test diffs Rust re-serialization of every line
 sessions (`D:\pf\fixture`, 256 MB) against the original bytes. Those sessions are real chats and stay
 on the PC (`PEGASUS_SESSION_FIXTURE`); the repo holds only made-up sessions, written by
 `crates/pegasus-agent/tests/fixtures/make-sessions.mjs`. Never commit a real session, even redacted.
+`session-tree/record.mjs` runs pi's own `SessionManager` over scripted operations and those made-up
+sessions; `tests/session_tree.rs` requires the same results and file bytes.
 
 **Flag and parity.** `PEGASUS_AGENT=pi|rust` per session (default `pi`). Parity lane: faux
 provider record/replay — the same recorded provider stream drives both loops; require identical
