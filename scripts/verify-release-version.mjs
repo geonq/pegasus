@@ -20,7 +20,6 @@ export function compareVersions(a, b) {
   return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
 }
 
-/** Rewrites only the version line, so concurrent edits by other agents to the same file survive. */
 export async function writeReleaseVersion(repoDir, version) {
   for (const file of RELEASE_PACKAGE_PATHS) {
     const filePath = path.join(repoDir, file);
