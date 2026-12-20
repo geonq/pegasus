@@ -1,4 +1,3 @@
-// Regenerates packages/host-protocol/src/generated.ts (protocol.rs) and src/state/generated.ts (state_ts.rs).
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
