@@ -1,6 +1,3 @@
-//! Anthropic Messages API client: the Rust port of pi-ai 1.5.2 `anthropic-messages.ts` (`stream`).
-//! Not ported yet (they fail closed or are skipped): workload-identity federation, message threads,
-//! strict-tool fallback, managed-effort and native-tool-change models, OpenRouter cost.
 
 mod request;
 mod stream;
@@ -24,9 +21,7 @@ use stream::EventFilter;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(600);
 
 pub enum Auth<'a> {
-    /// `opts.api_key` and `opts.headers` carry the credentials.
     Direct,
-    /// `auth.json` (OAuth with refresh, then the environment) supplies them.
     Store(&'a AnthropicAuth),
 }
 
@@ -111,7 +106,6 @@ async fn sleep_or_cancel(ms: f64, opts: &StreamOptions) -> bool {
     }
 }
 
-/// pi's `retryProviderRequest`: same retry policy as the Anthropic SDK, with a sleep that honors cancel.
 async fn send_with_retry(http: &reqwest::Client, url: &str, headers: &[(String, String)], body: &str, opts: &StreamOptions) -> Sent {
     let mut remaining = opts.max_retries;
     loop {
@@ -183,8 +177,6 @@ fn finish(acc: &mut Accumulator, started: Instant, event: Event, tx: &UnboundedS
     out
 }
 
-/// Streams one assistant response. Events go to `tx`; the final message is returned.
-/// A 401 with an OAuth credential from `Auth::Store` refreshes the token once and resends.
 pub async fn stream(http: &reqwest::Client, model: &Value, ctx: &Context, opts: &StreamOptions, auth: Auth<'_>, tx: UnboundedSender<Event>) -> Value {
     let started = Instant::now();
     let mut acc = Accumulator::new(model, &ctx.tools, false);

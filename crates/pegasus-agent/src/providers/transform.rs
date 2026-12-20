@@ -1,4 +1,3 @@
-//! Port of pi-ai `api/transform-messages.ts`: history clean-up before a provider converts it.
 
 use std::collections::{HashMap, HashSet};
 
@@ -40,7 +39,6 @@ fn replace_images(content: &[Value], placeholder: &str) -> Vec<Value> {
     result
 }
 
-/// Anthropic rejects images in error tool results: they follow all results of the turn instead.
 pub fn split_error_tool_result_images(msg: &Value) -> Option<ErrorImageSplit> {
     if !msg.get("isError").is_some_and(Value::truthy) {
         return None;
