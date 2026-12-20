@@ -1,5 +1,3 @@
-//! Supervisor behaviour against a scripted Node worker: job-object kill, crash backoff, ping kill.
-//! The worker appends `<pid> <epoch ms>` per start (and `child <pid>`, `die <ms>`) to a log.
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -33,7 +31,6 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         let _ = self.host.kill();
         let _ = self.host.wait();
-        // The worker ends with the host's job; give the OS a moment before removing its files.
         std::thread::sleep(Duration::from_millis(100));
         let _ = std::fs::remove_dir_all(&self.dir);
     }
@@ -73,7 +70,6 @@ fn start(tag: &str, mode: &str) -> Fixture {
     Fixture { dir, log, host }
 }
 
-/// `(kind, value)` per log line: `("pid", n)` for a start, else the line's own tag.
 fn lines(log: &Path) -> Vec<(String, Vec<u64>)> {
     let text = std::fs::read_to_string(log).unwrap_or_default();
     text.lines()
@@ -146,7 +142,6 @@ fn crashing_worker_restarts_with_growing_backoff() {
         let starts = starts(&f.log);
         (starts.len() >= 5 && dies.len() >= 4).then_some((starts, dies))
     });
-    // Death to next start is at least the backoff 100·2^n ms (node boot time comes on top).
     let gaps: Vec<u64> = (0..4).map(|n| starts[n + 1].1 - dies[n]).collect();
     for (n, gap) in gaps.iter().enumerate() {
         assert!(*gap >= 100 << n, "gap {n} was {gap} ms: {gaps:?}");
@@ -169,7 +164,6 @@ fn healthy_worker_is_not_restarted() {
     assert_eq!(starts(&f.log).len(), 1);
 }
 
-/// Prints the worker-died → next-worker-running latency over 20 fresh hosts.
 #[test]
 #[ignore = "measurement: cargo test -p pegasus-host --test runtime restart_latency -- --ignored --nocapture"]
 fn restart_latency() {
