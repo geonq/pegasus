@@ -10,6 +10,5 @@ name = "pegasus_core"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-# float_roundtrip: cached mtimes must parse back bit-exact or unchanged files count as changed.
 serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
 ts-rs = "12"

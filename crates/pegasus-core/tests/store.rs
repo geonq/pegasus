@@ -109,7 +109,6 @@ fn a_crash_mid_write_keeps_the_old_cache() {
     let cache = d.join("cache.json");
     Index::new(Some(cache.clone())).list_dir(&d);
     let good = fs::read(&cache).unwrap();
-    // A killed writer leaves a truncated temp file next to the intact cache.
     fs::write(cache.with_extension("tmp"), &good[..good.len() / 2]).unwrap();
     let idx = Index::new(Some(cache.clone()));
     assert_eq!(idx.list_dir(&d).len(), 3);
