@@ -2,9 +2,10 @@
 use crate::terminals::Terminals;
 use pegasus_core::protocol::{
     Empty, ErrorCode, HelloParams, HelloResult, HostError, HostEvent, QuickCommandDeleteParams, QuickCommandList,
-    QuickCommandRunParams, QuickCommandSaveParams, QuickCommandsParams, ShutdownParams, ShutdownResult, StatusResult, TerminalId, TerminalList, TerminalResizeParams, TerminalSpawnParams, TerminalWriteParams,
-    PROTOCOL,
+    QuickCommandRunParams, QuickCommandSaveParams, QuickCommandsParams, ShutdownParams, ShutdownResult, StateCommandParams, StateGetParams,
+    StatusResult, TerminalId, TerminalList, TerminalResizeParams, TerminalSpawnParams, TerminalWriteParams, PROTOCOL,
 };
+use pegasus_core::state::DesktopAppState;
 use std::collections::HashSet;
 use pegasus_core::rpc::Server as Sessions;
 use serde::Deserialize;
@@ -28,6 +29,8 @@ pub struct Conn {
     pub remote_provider: std::sync::atomic::AtomicBool,
     pub name: Mutex<String>,
     pub subs: Mutex<HashSet<String>>,
+    /// Called `state.subscribe` (receives `stateUpdate`).
+    pub state_sub: std::sync::atomic::AtomicBool,
 }
 
 impl Conn {
@@ -42,6 +45,7 @@ impl Conn {
             }
             HostEvent::ShuttingDown { .. } => true,
             HostEvent::RemoteInvoke { .. } => self.remote_provider.load(std::sync::atomic::Ordering::SeqCst),
+            HostEvent::StateUpdate { .. } => self.state_sub.load(std::sync::atomic::Ordering::SeqCst),
         }
     }
     /// Returns whether the set changed.
@@ -69,6 +73,8 @@ pub struct Host {
     pub events: broadcast::Sender<HostEvent>,
     /// `true` once a shutdown is accepted; main exits on it.
     pub exiting: watch::Sender<bool>,
+    /// The app state `state.get` serves. Stays the empty state until the StateOwner (P3-05) owns it.
+    pub state: watch::Sender<Arc<DesktopAppState>>,
     /// The supervisor task owns the Node runtime worker and restarts it after a crash.
     _runtime_worker: Option<tokio::task::JoinHandle<()>>,
 }
@@ -132,6 +138,7 @@ impl Host {
             last_change: Mutex::new(Instant::now()),
             events,
             exiting,
+            state: watch::channel(Arc::new(DesktopAppState::default())).0,
             _runtime_worker: runtime_worker,
         })
     }
@@ -405,6 +412,20 @@ impl Host {
                 conn.remote_provider.store(false, std::sync::atomic::Ordering::SeqCst);
                 to_body(&Empty {})
             }
+            "state.get" => {
+                let _: StateGetParams = parse(params)?;
+                to_body(&*self.state.borrow().clone())
+            }
+            "state.subscribe" => {
+                let _: Empty = parse(params)?;
+                // Subscribe before reading, so an update between the two is delivered, not lost.
+                conn.state_sub.store(true, Ordering::SeqCst);
+                to_body(&*self.state.borrow().clone())
+            }
+            "state.command" => {
+                let p: StateCommandParams = parse(params)?;
+                Err(HostError::new(ErrorCode::UnsupportedCommand, format!("{:?} still runs in Electron main", p.kind)))
+            }
             other => Err(HostError::new(ErrorCode::UnknownMethod, other)),
         }
     }
@@ -446,7 +467,7 @@ fn review_call(method: &str, params: Params) -> Reply {
     }
 }
 
-/// `{"v":2,"id":N,"result":<body>}` without re-parsing the (possibly large) result body.
+/// `{"v":3,"id":N,"result":<body>}` without re-parsing the (possibly large) result body.
 fn envelope(id: u64, reply: Reply) -> Vec<u8> {
     match reply {
         Ok(body) => {
@@ -456,7 +477,7 @@ fn envelope(id: u64, reply: Reply) -> Vec<u8> {
             out
         }
         Err(e) => serde_json::to_vec(&serde_json::json!({ "v": PROTOCOL, "id": id, "error": e }))
-            .unwrap_or_else(|_| br#"{"v":2,"id":0,"error":{"code":"internal","message":"encode"}}"#.to_vec()),
+            .unwrap_or_else(|_| format!(r#"{{"v":{PROTOCOL},"id":0,"error":{{"code":"internal","message":"encode"}}}}"#).into_bytes()),
     }
 }
 
@@ -466,4 +487,25 @@ pub fn event_frame(e: &HostEvent) -> Vec<u8> {
         o.insert("v".into(), PROTOCOL.into());
     }
     serde_json::to_vec(&v).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn state_updates_reach_only_subscribed_connections() {
+        let full = HostEvent::StateUpdate { rev: 4, full: Some(Arc::new(DesktopAppState::default())), patch: None };
+        let patch = HostEvent::StateUpdate { rev: 5, full: None, patch: Some(Arc::new(serde_json::json!({"version": 1}))) };
+        let conn = Conn::default();
+        assert!(!conn.wants(&full));
+        conn.state_sub.store(true, Ordering::SeqCst);
+        assert!(conn.wants(&full) && conn.wants(&patch));
+
+        let v: serde_json::Value = serde_json::from_slice(&event_frame(&patch)).unwrap();
+        assert_eq!(v, serde_json::json!({"v": PROTOCOL, "event": "stateUpdate", "data": {"rev": 5, "patch": {"version": 1}}}));
+        let v: serde_json::Value = serde_json::from_slice(&event_frame(&full)).unwrap();
+        assert_eq!(v["data"]["full"]["revision"], 0);
+        assert!(v["data"].get("patch").is_none());
+    }
 }

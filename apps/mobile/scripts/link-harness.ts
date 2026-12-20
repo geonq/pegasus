@@ -196,7 +196,7 @@ class Desktop {
     const id = this.nextId++;
     return new Promise((resolve) => {
       this.pending.set(id, resolve);
-      this.write({ v: 2, id, method, params });
+      this.write({ v: 3, id, method, params });
     });
   }
 
