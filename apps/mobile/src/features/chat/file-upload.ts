@@ -1,6 +1,5 @@
 import type { Pairing } from "../../api/types.ts";
 
-/** The PC refuses larger files (MAX_UPLOAD_BYTES in crates/pegasus-host/src/remote/upload.rs). */
 export const FILE_MAX_BYTES = 100 * 1024 * 1024;
 export const FILES_MAX_COUNT = 8;
 
@@ -13,7 +12,6 @@ export interface FileAttachment {
   readonly sizeBytes: number;
 }
 
-/** A file in the composer: on its way to the PC, there, or refused. */
 export type FileChip =
   | {
       readonly id: string;
@@ -35,7 +33,6 @@ export interface PickedFile {
   readonly size?: number | undefined;
 }
 
-/** Why a picked file cannot join the composer, or null when it can. */
 export function fileProblem(chips: readonly FileChip[], file: PickedFile): string | null {
   if (chips.filter((chip) => chip.state !== "failed").length >= FILES_MAX_COUNT) {
     return `At most ${FILES_MAX_COUNT} files per message.`;
@@ -66,7 +63,6 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** The upload request for one chat; header values are percent-encoded (names may be any Unicode). */
 export function uploadRequest(
   pairing: Pairing,
   target: { readonly workspaceId: string; readonly sessionId: string },
@@ -84,7 +80,6 @@ export function uploadRequest(
   };
 }
 
-/** The attachment the PC's reply describes, or the reason it failed in words the person can act on. */
 export function parseUploadReply(
   status: number,
   body: string,
@@ -95,9 +90,7 @@ export function parseUploadReply(
   let parsed: { result?: Record<string, unknown>; error?: { message?: unknown } } = {};
   try {
     parsed = JSON.parse(body) as typeof parsed;
-  } catch {
-    // a non-JSON reply falls through to the status
-  }
+  } catch {}
   const result = parsed.result;
   if (status === 200 && result && typeof result.fsPath === "string" && result.fsPath) {
     return {

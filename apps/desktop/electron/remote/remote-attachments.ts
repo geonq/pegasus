@@ -6,28 +6,21 @@ import { SUPPORTED_COMPOSER_IMAGE_TYPES } from "../../contracts/composer-attachm
 import { expectComposerAttachments } from "../ipc/request-validation";
 import { resolveAgentDir } from "../platform/agent-dir";
 
-/** Same as MAX_UPLOAD_BYTES in crates/pegasus-host/src/remote/upload.rs. */
 export const PHONE_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
 const MAX_REMOTE_ATTACHMENTS = 16;
 const IMAGE_MIME_TYPES = new Set<string>(
   SUPPORTED_COMPOSER_IMAGE_TYPES.map((type) => type.mimeType),
 );
 
-/** `<.state>/phone-uploads`, where the host stores what a phone uploads (host.rs phone_uploads_dir). */
 export function phoneUploadsRoot(agentDir = resolveAgentDir()): string {
   return join(dirname(agentDir), "phone-uploads");
 }
 
-/** Same as chat_folder in upload.rs. */
 export function chatUploadsDir(root: string, workspaceId: string, sessionId: string): string {
   const digest = createHash("sha256").update(`${workspaceId}\n${sessionId}`).digest("hex");
   return join(root, digest.slice(0, 32));
 }
 
-/**
- * Images travel as bytes. Files only with `files` (sendText from a phone): their bytes were uploaded
- * to the PC first, and assertPhoneUploads checks the path once the chat is known.
- */
 export function expectRemoteAttachments(
   value: unknown,
   files = false,
@@ -75,7 +68,6 @@ function inside(dir: string, target: string): boolean {
   return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
 }
 
-/** Each file must be a regular file the phone uploaded into this chat's folder, within the size cap. */
 export async function assertPhoneUploads(
   attachments: readonly ComposerAttachment[],
   chatDir: string | undefined,

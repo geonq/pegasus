@@ -12,8 +12,6 @@ export interface ChatActions {
   readonly target: { readonly workspaceId: string; readonly sessionId: string };
   /**
    * Sends to the chat open in this phone's view: `followUp` waits for a running turn to end (the PC
-   * queues it), `steer` reaches the running turn now. Photos travel as base64 bytes, files as the
-   * path the PC stored their upload at. `sendId`
    * (newSendId) names this message: the PC sends it once however often it is retried.
    */
   readonly send: (

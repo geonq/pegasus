@@ -150,7 +150,6 @@ impl Host {
         state.join("mobile-updates")
     }
 
-    /// `<.state>/phone-uploads`; remote-attachments.ts accepts phone files only under it.
     pub fn phone_uploads_dir(&self) -> std::path::PathBuf {
         let state = self.sessions_root.parent().and_then(|p| p.parent()).unwrap_or(&self.sessions_root);
         state.join("phone-uploads")
