@@ -6,7 +6,6 @@ import { expectSessionTarget } from "../ipc/request-validation";
 import { hostWindow, type AppSurface } from "./app-surface";
 import type { WindowOwner } from "./window-owner";
 
-/** A new window starts on its source window's view, switched to the given chat. */
 export function newWindowView(
   windows: Pick<WindowOwner, "viewForWindow">,
   from: AppSurface | null,
@@ -23,7 +22,6 @@ export function registerWindowChromeIpc(
   openNewWindow: (from: AppSurface, target?: WorkspaceSessionTarget) => void,
 ): void {
   const handle = mainFrameArgsHandler(windows);
-  // A pane's window controls act on the window around it.
   const host = (request: MainFrameRequest) => hostWindow(request.window);
   handle(desktopIpc.toggleWindowMaximize, (request) => {
     const window = host(request);
