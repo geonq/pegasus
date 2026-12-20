@@ -1,7 +1,3 @@
-//! Kill-as-a-unit handle for the worker and everything it spawns afterwards.
-//! Windows: a job object with KILL_ON_JOB_CLOSE, so even a killed host takes the tree with it.
-//! Unix: the worker leads its own process group.
-// shortcut: on unix a SIGKILLed host leaves the group running, upgrade with PR_SET_PDEATHSIG when the Mac/Linux host ships the worker by default.
 use tokio::process::{Child, Command};
 
 #[cfg(windows)]
