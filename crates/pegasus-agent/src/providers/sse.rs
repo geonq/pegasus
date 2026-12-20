@@ -1,5 +1,3 @@
-//! Port of the SSE line decoder in pi-ai `anthropic-messages.ts`, quirks included:
-//! a CRLF split across two chunks reads as two line breaks, and `raw` is not cleared by an empty flush.
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SseEvent {
@@ -23,7 +21,6 @@ impl SseDecoder {
         self.drain_lines()
     }
 
-    /// End of body: flush the TextDecoder, the unterminated last line and the pending event.
     pub fn finish(&mut self) -> Vec<SseEvent> {
         if !self.incomplete.is_empty() {
             self.incomplete.clear();
