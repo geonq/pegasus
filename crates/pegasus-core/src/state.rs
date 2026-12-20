@@ -1,5 +1,3 @@
-//! `DesktopAppState` and its records (apps/desktop/contracts/desktop-state.ts). Field order is the
-//! TS declaration order; `tests/state.rs` pins it and checks the TS export.
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -510,7 +508,6 @@ pub struct DesktopAppState {
 }
 
 impl Default for DesktopAppState {
-    /// `createEmptyDesktopAppState()`.
     fn default() -> Self {
         DesktopAppState {
             workspaces: vec![],
