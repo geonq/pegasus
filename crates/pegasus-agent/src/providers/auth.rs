@@ -1,6 +1,3 @@
-//! `auth.json` credentials and OAuth refresh, compatible with pi's `AuthStorage` (`proper-lockfile` lock,
-//! `JSON.stringify(_, null, 2)` rewrite that keeps every other provider's entry untouched).
-//! Tokens never appear in `Debug` output or in error text.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -13,7 +10,6 @@ const MIN_VALIDITY_MS: f64 = 5.0 * 60.0 * 1000.0;
 const LOCK_STALE: Duration = Duration::from_secs(30);
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(15);
 pub const ANTHROPIC_TOKEN_URL: &str = "https://platform.claude.com/v1/oauth/token";
-// pi-ai ships this public client id base64-encoded in `auth/oauth/anthropic.ts`.
 const ANTHROPIC_CLIENT_ID: &str = "9d1c250a-e61b-44d9-88ed-5944d1962f5e";
 
 #[derive(Clone, PartialEq)]
@@ -126,7 +122,6 @@ impl AuthStore {
         self.read_value()?.get(provider).map(|v| parse_credential(provider, v)).transpose()
     }
 
-    /// proper-lockfile compatible: `<file>.lock` is a directory; one older than 30 s is stale and taken over.
     async fn lock(&self) -> Result<LockGuard, AuthError> {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| io("Failed to create the auth.json folder", &e))?;
@@ -157,7 +152,6 @@ impl AuthStore {
         }
     }
 
-    /// Replaces one provider's entry under the lock, rewriting the file like pi does.
     pub async fn modify<F, Fut>(&self, provider: &str, f: F) -> Result<Option<Credential>, AuthError>
     where
         F: FnOnce(Option<Credential>) -> Fut,
@@ -287,7 +281,6 @@ fn resolve_config_value(config: &str, env: &[(String, String)]) -> Result<Option
     Ok(Some(out))
 }
 
-/// A stored credential owns the provider; environment variables apply only when nothing is stored.
 pub struct AnthropicAuth {
     pub store: AuthStore,
     pub endpoint: OAuthEndpoint,
@@ -304,7 +297,6 @@ impl AnthropicAuth {
         self.env.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()).filter(|v| !v.is_empty()).or_else(|| std::env::var(name).ok().filter(|v| !v.is_empty()))
     }
 
-    /// Refreshes under the lock when `needs_refresh` still holds for what is stored now (another process may have won).
     async fn refresh_locked(&self, needs_refresh: impl Fn(&Credential) -> bool) -> Result<Option<Credential>, AuthError> {
         let endpoint = self.endpoint.clone();
         let http = self.http.clone();
@@ -357,7 +349,6 @@ impl AnthropicAuth {
         Err(AuthError::Invalid("No API key for provider: anthropic".into()))
     }
 
-    /// After a 401 for `rejected`: another process may already have stored a newer token, else refresh now.
     pub async fn refresh_after_rejection(&self, rejected: &str) -> Result<Option<String>, AuthError> {
         let rejected = rejected.to_owned();
         match self.refresh_locked(move |c| matches!(c, Credential::OAuth { access, .. } if *access == rejected)).await? {

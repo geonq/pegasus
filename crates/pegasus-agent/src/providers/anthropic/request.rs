@@ -1,5 +1,3 @@
-//! Request building: port of `buildParams`, `convertMessages`, `convertTools` and `createClient` headers
-//! from pi-ai 1.5.2 `anthropic-messages.ts`, over JSON `Value`s so key order matches `JSON.stringify` of the TS body.
 
 use std::collections::HashMap;
 
@@ -26,7 +24,6 @@ pub struct Context {
 }
 
 impl Context {
-    /// `{systemPrompt?, tools?, messages}`; later `system` role messages are not part of this port.
     pub fn from_json(v: &Value) -> Context {
         let list = |key: &str| v.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
         Context {
@@ -370,7 +367,6 @@ fn beta_features(model: &Value, opts: &StreamOptions, is_oauth: bool, has_tools:
     features
 }
 
-/// Model features this port does not implement fail the request instead of sending a body that differs from pi's.
 fn reject_unported(model: &Value, tools: &[Value]) -> Result<(), String> {
     if compat_flag(model, "supportsMidConvoEffort", false) {
         return Err("Model uses managed effort messages (supportsMidConvoEffort), which the Rust anthropic provider does not support yet".into());
@@ -465,7 +461,6 @@ pub fn build_params(model: &Value, ctx: &Context, is_oauth: bool, opts: &StreamO
     Ok(BuiltRequest { body: params, betas, tools: ctx.tools.clone() })
 }
 
-/// Headers in the order the SDK merges them; later sources win, `null` removes.
 pub fn build_headers(model: &Value, api_key: Option<&str>, opts: &StreamOptions, betas: &[String], is_oauth: bool) -> Vec<(String, String)> {
     let mut merged: Vec<(String, String)> = Vec::new();
     let mut put = |name: &str, value: Option<&str>| {

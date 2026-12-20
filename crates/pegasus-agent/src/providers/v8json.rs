@@ -1,5 +1,3 @@
-//! The message V8 (Node 24) gives a failed `JSON.parse`. Provider errors quote it, so parity needs the same text.
-//! shortcut: lone-surrogate `\ud800` escapes are accepted by JS but not representable in a Rust `String`; they fail here.
 
 struct P<'a> {
     s: &'a [u16],
@@ -228,7 +226,6 @@ fn token_message(s: &[u16], pos: usize) -> String {
     }
 }
 
-/// `Ok(())` when `JSON.parse` accepts `text`, else the `SyntaxError` message V8 gives.
 pub fn v8_json_error(text: &str) -> Option<String> {
     let s: Vec<u16> = text.encode_utf16().collect();
     let mut p = P { s: &s, i: 0 };

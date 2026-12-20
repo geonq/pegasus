@@ -1,8 +1,3 @@
-//! Parity of the Rust anthropic provider against recorded pi-ai 1.5.2 behaviour.
-//! tests/fixtures/anthropic/*.json hold, per scenario, the scripted server responses (input) and what the TS
-//! provider sent and emitted (expected). A local mock HTTP server replays the responses; every request body,
-//! the security-relevant headers, the event sequence and the stored credentials must equal the TS record.
-//! Regenerate with `node tests/fixtures/anthropic/make-fixtures.mjs`. All tokens in the fixtures are fake.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;

@@ -1,4 +1,3 @@
-//! LLM provider clients. Each mirrors the pi-ai 1.5.2 client it replaces, request body for request body.
 
 pub mod anthropic;
 pub mod auth;
@@ -22,7 +21,6 @@ pub(crate) fn num(n: f64) -> Value {
     Value::Number(n)
 }
 
-/// `String.prototype.trim`: JS whitespace is Unicode White_Space minus U+0085, plus U+FEFF.
 pub(crate) fn js_trim(text: &str) -> &str {
     text.trim_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
