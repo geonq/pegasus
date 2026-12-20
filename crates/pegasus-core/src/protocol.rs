@@ -419,38 +419,30 @@ pub struct FilesDescribeResult {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GitWorktreesParams {
-    /// Folders to inspect, each possibly inside a git checkout.
     pub paths: Vec<String>,
 }
 
-/// One entry of `git worktree list --porcelain`, with the path resolved like `realpath`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GitWorktree {
     pub path: String,
-    /// Absent only for a bare main repository.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[ts(optional)]
     pub head_sha: Option<String>,
-    /// Without `refs/heads/`; absent when detached.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[ts(optional)]
     pub branch: Option<String>,
-    /// Git would prune it: its folder is gone and it is not locked.
     pub prunable: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GitCheckout {
-    /// The path as given.
     pub path: String,
     pub canonical_path: String,
-    /// The repository's common git dir; absent when the path is not in a git checkout.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[ts(optional)]
     pub common_dir: Option<String>,
-    /// Every worktree of that repository, main first.
     pub worktrees: Vec<GitWorktree>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[ts(optional)]
@@ -459,7 +451,6 @@ pub struct GitCheckout {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct GitWorktreesResult {
-    /// One per requested path, in order.
     pub checkouts: Vec<GitCheckout>,
 }
 

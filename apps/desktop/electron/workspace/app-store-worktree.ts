@@ -375,7 +375,6 @@ export async function syncAndListWorktrees(
         left.workspace.lastOpenedAt.localeCompare(right.workspace.lastOpenedAt) ||
         left.workspace.path.localeCompare(right.workspace.path),
     );
-  // App worktrees opened as folders never own rows; their owner lists them.
   await store.worktreeManager
     .refreshMany(
       owners.map(({ workspace, checkout }) => ({
