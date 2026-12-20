@@ -1,5 +1,3 @@
-//! Session JSONL v3 file, byte-compatible with pi 1.5.2 `SessionManager`
-//! (`session-manager.js` `loadEntriesFromFile` :326, `_rewriteFile` :755, `_persist` :795).
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -15,7 +13,6 @@ pub struct SessionFile {
 }
 
 impl SessionFile {
-    /// A new session whose file is written only once a user or assistant message exists.
     pub fn create(path: impl Into<PathBuf>, header: Value) -> SessionFile {
         SessionFile { path: path.into(), entries: vec![header], flushed: false }
     }
@@ -68,7 +65,6 @@ impl SessionFile {
         Ok(())
     }
 
-    /// Replaces the file atomically; pi truncates in place (`openSync(file, "w")`), which a crash can tear.
     pub fn rewrite(&mut self) -> io::Result<()> {
         atomic_write(&self.path, self.serialize().as_bytes())?;
         self.flushed = true;
@@ -93,8 +89,6 @@ fn js_line(entry: &Value) -> String {
     line
 }
 
-/// Parsed entries as pi loads them: blank and malformed lines are skipped, a file whose first
-/// entry is not a session header yields nothing, and a torn last line gets its missing `\n`.
 pub fn load_entries(path: &Path) -> io::Result<Vec<Value>> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,

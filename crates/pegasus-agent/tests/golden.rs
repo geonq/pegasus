@@ -1,6 +1,3 @@
-//! Replays real pi session files through `SessionFile` and requires byte-identical output.
-//! Committed slices live in tests/fixtures/sessions; set PEGASUS_SESSION_FIXTURE to a sessions
-//! root (e.g. D:\pf\fixture) to also replay full files.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,7 +15,6 @@ fn jsonl_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Returns (files, entries) after asserting every file replays byte-for-byte via append and rewrite.
 fn replay_all(root: &Path, name: &str) -> (usize, usize) {
     let mut files = Vec::new();
     jsonl_files(root, &mut files);
@@ -35,8 +31,6 @@ fn replay_all(root: &Path, name: &str) -> (usize, usize) {
 
         let appended = work.join(format!("{i}.jsonl"));
         let mut session = SessionFile::create(&appended, lines[0].clone());
-        // Files without a user/assistant message come from pi opening an empty file, which writes
-        // the header with _rewriteFile and appends from then on (session-manager.js:677-680).
         if !text.contains(r#""role":"user""#) && !text.contains(r#""role":"assistant""#) {
             session.rewrite().unwrap();
         }

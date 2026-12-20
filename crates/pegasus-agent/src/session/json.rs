@@ -1,4 +1,3 @@
-//! JSON values with JavaScript semantics, so `to_js_string` reproduces `JSON.stringify(JSON.parse(line))`.
 
 use std::fmt::{self, Write};
 
@@ -91,7 +90,6 @@ fn write_js_str(s: &str, out: &mut String) {
     out.push('"');
 }
 
-/// `Number.prototype.toString()` (ECMA-262 Number::toString, radix 10).
 fn write_js_number(n: f64, out: &mut String) {
     if !n.is_finite() {
         out.push_str("null");
@@ -104,7 +102,6 @@ fn write_js_number(n: f64, out: &mut String) {
     if n < 0.0 {
         out.push('-');
     }
-    // Rust's `{:e}` yields the shortest round-trip digits, the same digits JS picks.
     let sci = format!("{:e}", n.abs());
     let (mantissa, exp) = sci.split_once('e').expect("{:e} has an exponent");
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
@@ -155,7 +152,6 @@ impl<'de> Visitor<'de> for ValueVisitor {
         Ok(Value::Bool(v))
     }
 
-    // Integers become doubles exactly as JSON.parse does (nearest, ties to even).
     fn visit_i64<E>(self, v: i64) -> Result<Value, E> {
         Ok(Value::Number(v as f64))
     }
@@ -184,7 +180,6 @@ impl<'de> Visitor<'de> for ValueVisitor {
         Ok(Value::Array(items))
     }
 
-    // JSON.parse keeps a duplicate key at its first position with the last value.
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
         let mut fields: Vec<(String, Value)> = Vec::new();
         while let Some((key, value)) = map.next_entry::<String, Value>()? {
@@ -205,7 +200,6 @@ mod tests {
         Value::parse(text).unwrap().to_js_string()
     }
 
-    // Expected strings come from node -e "console.log(JSON.stringify(v))".
     #[test]
     fn numbers_match_js() {
         for (input, expected) in [
