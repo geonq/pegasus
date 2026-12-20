@@ -9,7 +9,6 @@ interface SidebarNewRowProps {
   readonly onNewThread: () => void;
 }
 
-/** New chat, with New window beside it: Windows has no File menu to offer it. */
 export function SidebarNewRow({ api, canStartChat, onNewThread }: SidebarNewRowProps) {
   return (
     <div className="sidebar__new-row">
