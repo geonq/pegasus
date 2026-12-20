@@ -174,7 +174,6 @@ impl Host {
         let _ = self.exiting.send(true);
     }
 
-    /// Writes the session index cache the debounce is still holding.
     pub fn flush_index(&self) {
         self.sessions.lock().unwrap_or_else(|p| p.into_inner()).flush_index();
     }

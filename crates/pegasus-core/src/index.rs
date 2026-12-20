@@ -229,7 +229,6 @@ pub fn scan_file(path: &Path, prev: Option<&FileIndex>) -> Option<FileIndex> {
 #[derive(Default, Serialize, Deserialize)]
 struct CacheFile { format: u32, files: HashMap<String, FileIndex> }
 
-/// First and latest unsaved change of a burst.
 #[derive(Default)]
 struct Pending { since: Option<(Instant, Instant)>, stop: bool }
 
@@ -244,7 +243,6 @@ struct Shared {
 
 pub struct Index {
     shared: Arc<Shared>,
-    /// Files being scanned; a concurrent caller waits for that scan and reuses its entry.
     scanning: Mutex<HashSet<String>>,
     scanned: Condvar,
     writer: Option<JoinHandle<()>>,
@@ -258,7 +256,6 @@ impl Shared {
         self.wake.notify_one();
     }
 
-    /// Writes the pending burst, if any. Holds `writing` so a flush never returns mid-write.
     fn write_pending(&self) {
         let _w = self.writing.lock().unwrap();
         if self.pending.lock().unwrap().since.take().is_none() { return }
@@ -266,7 +263,6 @@ impl Shared {
         let body = serde_json::to_vec(&serde_json::json!({ "format": CACHE_FORMAT, "files": &*self.files.lock().unwrap() }));
         let Ok(body) = body else { return };
         self.writes.fetch_add(1, Ordering::Relaxed);
-        // Best effort: a failed cache write only costs a rescan next start.
         let _ = write_atomic(p, &body);
     }
 
@@ -292,7 +288,6 @@ impl Shared {
     }
 }
 
-/// Temp file, fsync, rename: a crash at any point leaves the previous cache intact.
 fn write_atomic(path: &Path, body: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension("tmp");
     let mut f = File::create(&tmp)?;
@@ -337,7 +332,6 @@ impl Index {
         Index { shared, scanning: Mutex::default(), scanned: Condvar::new(), writer }
     }
 
-    /// Writes any pending change now and returns how many cache writes this index has made.
     pub fn flush(&self) -> usize {
         self.shared.write_pending();
         self.shared.writes.load(Ordering::Relaxed)
@@ -363,7 +357,6 @@ impl Index {
         self.list_paths(&paths)
     }
 
-    /// Scans one file unless another call is already scanning it, and records the result.
     fn refresh(&self, path: &Path) -> (Option<FileIndex>, bool) {
         let key = path.to_string_lossy().to_string();
         let mut busy = self.scanning.lock().unwrap();
