@@ -1,5 +1,3 @@
-//! `POST /v1/phone/upload`: one file from the phone, streamed to
-//! `<.state>/phone-uploads/<chat>/<unique>/<name>`; the desktop accepts it as an attachment only there.
 use super::{error, header, json_response, Routed};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
@@ -9,7 +7,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 
-/// Same as PHONE_UPLOAD_MAX_BYTES in apps/desktop/electron/remote/remote-attachments.ts.
 pub const MAX_UPLOAD_BYTES: u64 = 100 * 1024 * 1024;
 const NAME_MAX_CHARS: usize = 120;
 const RESERVED: [&str; 22] = [
@@ -74,7 +71,6 @@ pub async fn handle(root: &Path, headers: &HeaderMap, mut body: Incoming, origin
     Routed::Done(json_response(200, serde_json::to_vec(&reply).unwrap_or_default(), false, origin).await)
 }
 
-/// Same as chatUploadsDir in remote-attachments.ts: one folder per chat, named without its ids.
 pub fn chat_folder(workspace_id: &str, session_id: &str) -> String {
     crate::review::digest(format!("{workspace_id}\n{session_id}").as_bytes())[..32].to_string()
 }
@@ -103,7 +99,6 @@ fn percent_decode(raw: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// The last path segment, without characters Windows refuses, reserved device names or dot tricks.
 pub fn sanitize_name(raw: &str) -> String {
     let last = raw.rsplit(['/', '\\']).next().unwrap_or("");
     let cleaned: String = last.chars().map(|c| if c.is_control() || "<>:\"|?*".contains(c) { '_' } else { c }).collect();
