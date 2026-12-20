@@ -1,8 +1,6 @@
 //! Long-lived Node runtime worker supervision. The host owns this child so Electron can quit
 //! without interrupting an agent run. The worker speaks the same length-prefixed JSON framing as
 //! the host connection; protocol-specific requests are added by the runtime slice.
-//! The worker and its descendants live in one job (see `job`); a hung worker is killed after
-//! `MISSES` unanswered pings and restarts back off exponentially.
 mod job;
 
 use job::Job;
@@ -20,7 +18,6 @@ const MISSES: u32 = 2;
 const START: Duration = Duration::from_secs(30);
 const BACKOFF_BASE: Duration = Duration::from_millis(100);
 const BACKOFF_MAX: Duration = Duration::from_secs(10);
-/// A worker that ran this long was healthy; the next failure starts the backoff over.
 const STABLE: Duration = Duration::from_secs(30);
 const MAX_FRAME: usize = 32 * 1024 * 1024;
 
@@ -32,8 +29,6 @@ struct Spec {
 }
 
 impl Spec {
-    /// `PEGASUS_RUNTIME_WORKER` (+ `_SCRIPT`) wins; otherwise a `node` and `runtime-worker.js` shipped
-    /// next to the host binary turn supervision on. No worker present means no supervision.
     fn discover(log_dir: Option<&Path>) -> Option<Self> {
         let (executable, script) = match std::env::var_os("PEGASUS_RUNTIME_WORKER") {
             Some(exe) => (exe, std::env::var_os("PEGASUS_RUNTIME_WORKER_SCRIPT")),
@@ -70,7 +65,6 @@ enum Ended {
 pub struct RuntimeWorker;
 
 impl RuntimeWorker {
-    /// Start supervision when a worker is configured or shipped.
     pub fn start(log_dir: Option<&Path>, exiting: watch::Receiver<bool>) -> Option<tokio::task::JoinHandle<()>> {
         let spec = Spec::discover(log_dir)?;
         Some(tokio::spawn(supervise(spec, exiting)))
@@ -129,7 +123,6 @@ impl Running {
         Job::configure(&mut command);
         let job = Job::new()?;
         let mut child = command.spawn()?;
-        // Fail closed: a worker outside the job could outlive a host kill.
         if let Err(error) = job.assign(&child) {
             let _ = child.kill().await;
             return Err(error);
@@ -137,7 +130,6 @@ impl Running {
         let mut stdin = child.stdin.take().ok_or_else(|| std::io::Error::other("worker stdin missing"))?;
         let mut stdout = child.stdout.take().ok_or_else(|| std::io::Error::other("worker stdout missing"))?;
         write_frame(&mut stdin, br#"{"v":1,"type":"hello","role":"pegasus-runtime"}"#).await?;
-        // Every complete frame counts as a sign of life; `RPC` slices will parse them.
         let (tx, frames) = mpsc::channel(16);
         tokio::spawn(async move {
             let mut head = [0u8; 4];
@@ -159,7 +151,6 @@ impl Running {
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut missed = 0u32;
         let mut awaiting = false;
-        // Node start-up can take seconds on a loaded machine; pings begin only after a first frame.
         let mut ready = false;
         let started = Instant::now();
         loop {
@@ -196,7 +187,6 @@ impl Running {
     }
 }
 
-/// Resolves once the host is exiting (or gone); the `Ref` stays inside so the future is `Send`.
 async fn host_exiting(exiting: &mut watch::Receiver<bool>) {
     let _ = exiting.wait_for(|x| *x).await;
 }
