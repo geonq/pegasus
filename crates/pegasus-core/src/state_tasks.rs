@@ -1,4 +1,3 @@
-//! Scheduled tasks (contracts/scheduled-tasks.ts) and workbench layouts (contracts/workbench.ts).
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 

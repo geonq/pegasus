@@ -1,5 +1,3 @@
-//! State records: checked-in TS export, key order, and ui-state round trips.
-//! `PEGASUS_UI_STATE_CORPUS=<file listing ui-state paths>` also round-trips every v18/v19 file listed.
 use pegasus_core::state::*;
 use pegasus_core::state_ts_bindings;
 use std::path::PathBuf;
@@ -22,7 +20,6 @@ fn state_ts_is_current() {
     assert!(have == want, "packages/host-protocol/src/state/generated.ts is stale: run `corepack pnpm protocol:emit`");
 }
 
-/// Top-level keys in encoded order (`to_value` would sort them).
 fn keys<T: serde::Serialize>(v: &T) -> Vec<String> {
     let text = serde_json::to_string(v).unwrap();
     serde_json::from_str::<indexmap::IndexMap<String, serde::de::IgnoredAny>>(&text).unwrap().into_keys().collect()
@@ -57,7 +54,6 @@ fn ui_state_keys_follow_writer_order() {
     assert_eq!(field_order, written);
 }
 
-/// Every PersistedUiState key, in struct order.
 const PERSISTED_KEY_ORDER: &[&str] = &[
     "taskWorkbenchTemplatesBySession",
     "selectedWorkspaceId",
@@ -121,7 +117,6 @@ fn sample(key: &str) -> &'static str {
     }
 }
 
-/// Decodes like the TS reader and re-encodes; `Ok(true)` when the bytes are identical.
 fn round_trip(text: &str) -> Result<bool, String> {
     let decoded = decode_ui_state(text)?;
     Ok(encode_ui_state(&decoded.file) == text)
@@ -168,7 +163,6 @@ fn decode_matches_ts_reader_on_edge_cases() {
     assert_eq!(encode_ui_state(&decode_ui_state(&line).unwrap().file), line);
 }
 
-/// Order-preserving JSON value, to compact a pretty file without sorting its keys.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 enum Ordered {

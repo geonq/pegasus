@@ -1,6 +1,3 @@
-//! ui-state.json v2..v19 (electron/persistence/app-store-persistence.ts). Field order is the order the
-//! app writes (`ui-state-persistence.ts` persistUiState, version last), so a decoded file re-encodes
-//! to the same bytes.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -100,14 +97,11 @@ pub struct PersistedUiState {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19")]
     pub version: Option<u8>,
-    /// Top-level key order of the file this came from; `encode_ui_state` keeps it.
     #[serde(skip)]
     #[ts(skip)]
     pub key_order: Vec<String>,
 }
 
-/// A decoded file: the raw records stay in `PersistedUiState` (so it re-encodes byte-equal), the
-/// typed views are what the app reads.
 #[derive(Debug, Clone)]
 pub struct DecodedUiState {
     pub file: PersistedUiState,
@@ -115,14 +109,11 @@ pub struct DecodedUiState {
     pub orchestration_children: Vec<OrchestrationChildThread>,
 }
 
-/// `decodePersistedUiState`: an invalid file is an error (the caller keeps the original); one bad
-/// workbench layout is dropped, like the TS reader.
 pub fn decode_ui_state(text: &str) -> Result<DecodedUiState, String> {
     let root: Value = serde_json::from_str(text).map_err(|e| format!("Invalid ui-state JSON: {e}"))?;
     if !root.is_object() {
         return Err("Invalid ui-state: expected an object; original data was retained.".into());
     }
-    // Raw records keep their text; compact it first (keys in place) so they encode like the writer.
     let text = &serde_json::to_string(&serde_json::from_str::<Ordered>(text).map_err(|e| format!("Invalid ui-state JSON: {e}"))?)
         .map_err(|e| e.to_string())?;
     let mut file: PersistedUiState =
@@ -177,7 +168,6 @@ pub fn decode_ui_state(text: &str) -> Result<DecodedUiState, String> {
     Ok(DecodedUiState { file, templates, orchestration_children })
 }
 
-/// A JSON value that keeps object key order.
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum Ordered {
@@ -189,8 +179,6 @@ enum Ordered {
     Object(Map<Ordered>),
 }
 
-/// Compact JSON plus a newline, as `writePersistedUiState` writes it. Keys keep the decoded file's
-/// order; keys it lacked follow in struct order (the app's writer order).
 pub fn encode_ui_state(file: &PersistedUiState) -> String {
     let text = serde_json::to_string(file).expect("ui-state serializes");
     let mut fields: Map<Box<RawValue>> = serde_json::from_str(&text).expect("ui-state is an object");
@@ -231,7 +219,6 @@ fn text(value: &str, limit: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// `decodeTaskWorkbenchTemplate` plus the reader's key check.
 pub fn decode_template(key: &str, raw: &Value) -> Result<TaskWorkbenchTemplate, String> {
     if key.is_empty() || key.chars().count() > 8192 {
         return Err("Invalid workbench task reference".into());
@@ -331,11 +318,8 @@ fn non_empty(v: &Value, key: &str) -> Result<String, String> {
     }
 }
 
-/// `toPersistedOrchestrationChildren` for one child: required fields must be non-empty, the rest
-/// get the TS defaults, transcript keeps the last 40 and evidence the first 80.
 fn decode_child(raw: &Value) -> Result<OrchestrationChildThread, String> {
     let obj = raw.as_object().ok_or("expected an object")?;
-    // The TS validator lists no `role` key for saved children.
     if obj.contains_key("role") {
         return Err("role (unsupported field)".into());
     }

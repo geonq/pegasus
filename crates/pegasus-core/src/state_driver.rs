@@ -1,4 +1,3 @@
-//! State records owned by `packages/session-driver` (runtime, usage, transcript, host UI).
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -38,7 +37,6 @@ pub enum ThinkingLevel {
     Max,
 }
 
-// Field order follows the files the app writes (enabledModelPatterns first), not the TS declaration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(optional_fields)]
@@ -378,7 +376,6 @@ pub enum WidgetPlacement {
     BelowComposer,
 }
 
-/// `Extract<HostUiRequest, { kind: "confirm" | "select" | "input" | "editor" }>`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SessionExtensionDialogRecord {
