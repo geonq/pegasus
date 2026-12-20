@@ -1,7 +1,3 @@
-// Builds tests/fixtures/sessions from real pi session files: node make-sessions.mjs <sessions-root>
-// Each output file is a slice of one source file (header, the first lines, and every line holding
-// a number JSON.stringify prints specially), with secrets redacted and long strings shortened.
-// Every output line is still JSON.stringify of a parsed entry, which is what pi writes.
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
