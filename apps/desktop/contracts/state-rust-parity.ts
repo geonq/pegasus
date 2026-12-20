@@ -1,5 +1,3 @@
-// Fails the desktop typecheck when crates/pegasus-core/src/state*.rs and the hand-written contracts
-// drift apart. The generated file is rewritten by `corepack pnpm protocol:emit`.
 import type * as Rust from "../../../packages/host-protocol/src/state/generated";
 import type * as Ts from "./desktop-state";
 import type { ModelSettingsSnapshot, RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
