@@ -59,7 +59,6 @@ impl Value {
         }
     }
 
-    /// JS truthiness.
     pub fn truthy(&self) -> bool {
         match self {
             Value::Null => false,
@@ -90,7 +89,6 @@ impl Value {
         }
     }
 
-    /// `obj[key] = value`: an existing key keeps its position, a new one is appended.
     pub fn set(&mut self, key: &str, value: Value) {
         if let Value::Object(fields) = self {
             match fields.iter_mut().find(|(k, _)| k == key) {
@@ -100,7 +98,6 @@ impl Value {
         }
     }
 
-    /// `JSON.stringify(value, null, 2)`.
     pub fn to_js_pretty(&self) -> String {
         let mut out = String::new();
         self.write_pretty(&mut out, 0);

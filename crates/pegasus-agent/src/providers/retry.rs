@@ -1,10 +1,8 @@
-//! Port of pi-ai `utils/provider-retry.ts` (the pinned Anthropic SDK retry policy with an interruptible sleep).
 
 use reqwest::header::HeaderMap;
 
 pub const DEFAULT_MAX_RETRY_DELAY_MS: f64 = 60_000.0;
 
-/// An HTTP or connection failure; `status` is `None` for connection errors.
 #[derive(Debug, Clone)]
 pub struct ApiError {
     pub status: Option<u16>,
@@ -28,7 +26,6 @@ pub fn is_retryable(error: &ApiError) -> bool {
     }
 }
 
-/// `Number.parseFloat`: the longest numeric prefix, NaN when there is none.
 pub fn parse_float(text: &str) -> f64 {
     let t = text.trim_start();
     for end in (1..=t.len()).rev().filter(|e| t.is_char_boundary(*e)) {

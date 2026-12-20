@@ -1,10 +1,8 @@
-//! Port of pi-ai `utils/json-parse.ts`: tolerant parsing of model-produced JSON.
 
 use super::v8json::v8_json_error;
 use super::{js_trim, obj};
 use crate::session::Value;
 
-/// Escapes raw control characters inside strings and doubles backslashes before invalid escapes.
 pub fn repair_json(json: &str) -> String {
     let chars: Vec<char> = json.chars().collect();
     let mut out = String::with_capacity(json.len());
@@ -57,7 +55,6 @@ fn parse_or_v8_error(json: &str) -> Result<Value, String> {
     Value::parse(json).map_err(|e| v8_json_error(json).unwrap_or_else(|| e.to_string()))
 }
 
-/// `JSON.parse` with one repair attempt; errors read like the V8 `SyntaxError` pi shows.
 pub fn parse_json_with_repair(json: &str) -> Result<Value, String> {
     let first = match parse_or_v8_error(json) {
         Ok(v) => return Ok(v),
@@ -67,7 +64,6 @@ pub fn parse_json_with_repair(json: &str) -> Result<Value, String> {
     if repaired == json { Err(first) } else { parse_or_v8_error(&repaired) }
 }
 
-/// The arguments of a finished tool call: `{}` plus an error text for the model when the text is not a JSON object.
 pub fn parse_tool_call_arguments(json: &str) -> (Value, Option<String>) {
     if js_trim(json).is_empty() {
         return (obj([]), None);

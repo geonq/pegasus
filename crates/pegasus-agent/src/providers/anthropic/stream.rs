@@ -1,5 +1,3 @@
-//! Port of the `stream` event loop in pi-ai 1.5.2 `anthropic-messages.ts`: Anthropic SSE events in,
-//! assistant-message events out. Partial messages are not emitted; the final message rides on `Done`/`Error`.
 
 use std::collections::HashMap;
 
@@ -25,7 +23,6 @@ pub enum Event {
 }
 
 impl Event {
-    /// The shape of the pi-ai `AssistantMessageEvent` without `partial`.
     pub fn to_json(&self) -> Value {
         let idx = |i: &usize| num(*i as f64);
         match self {
@@ -124,7 +121,6 @@ impl Accumulator {
         self.set_usage("totalTokens", total);
     }
 
-    /// pi-ai `calculateCost`, same operation order so the floats match bit for bit.
     fn calculate_cost(&mut self) {
         let input_tokens = self.usage("input") + self.usage("cacheRead") + self.usage("cacheWrite");
         let mut rates = self.cost_rates.clone();
@@ -168,7 +164,6 @@ impl Accumulator {
         content_index
     }
 
-    /// The `message_start` usage; a missing `usage` object counts as zeros.
     fn on_message_start(&mut self, ev: &Value) {
         let message = ev.get("message");
         if let Some(id) = message.and_then(|m| m.get("id")) {
@@ -351,7 +346,6 @@ impl Accumulator {
         }
     }
 
-    /// Applies one Anthropic stream event; an `Err` ends the stream with that message.
     pub fn apply(&mut self, ev: &Value) -> Result<Vec<Event>, String> {
         let mut out = Vec::new();
         match str_at(ev, "type") {
@@ -365,7 +359,6 @@ impl Accumulator {
         Ok(out)
     }
 
-    /// Checks after the stream ends; mirrors the order of pi's post-loop `throw`s.
     pub fn finish(&mut self) -> Result<Event, String> {
         match str_at(&self.output, "stopReason") {
             Some("pending") => return Err("Anthropic stream ended without a stop reason".into()),
@@ -402,7 +395,6 @@ impl Accumulator {
     }
 }
 
-/// What the SSE layer hands over: a parsed event or the end-of-stream verdict, in pi's `iterateAnthropicEvents` order.
 pub struct EventFilter {
     saw_start: bool,
     saw_end: bool,
