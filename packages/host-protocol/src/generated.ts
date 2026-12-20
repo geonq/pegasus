@@ -199,45 +199,13 @@ index: string, files: number,
  */
 reused: number, scanMs: number, };
 
-export type GitWorktreesParams = { 
-/**
- * Folders to inspect, each possibly inside a git checkout.
- */
-paths: Array<string>, };
+export type GitWorktreesParams = { paths: Array<string>, };
 
-export type GitWorktree = { path: string, 
-/**
- * Absent only for a bare main repository.
- */
-headSha?: string, 
-/**
- * Without `refs/heads/`; absent when detached.
- */
-branch?: string, 
-/**
- * Git would prune it: its folder is gone and it is not locked.
- */
-prunable: boolean, };
+export type GitWorktree = { path: string, headSha?: string, branch?: string, prunable: boolean, };
 
-export type GitCheckout = { 
-/**
- * The path as given.
- */
-path: string, canonicalPath: string, 
-/**
- * The repository's common git dir; absent when the path is not in a git checkout.
- */
-commonDir?: string, 
-/**
- * Every worktree of that repository, main first.
- */
-worktrees: Array<GitWorktree>, error?: string, };
+export type GitCheckout = { path: string, canonicalPath: string, commonDir?: string, worktrees: Array<GitWorktree>, error?: string, };
 
-export type GitWorktreesResult = { 
-/**
- * One per requested path, in order.
- */
-checkouts: Array<GitCheckout>, };
+export type GitWorktreesResult = { checkouts: Array<GitCheckout>, };
 
 export type HostEvent = { "event": "shuttingDown", "data": { reason: string, } } | { "event": "terminalData", "data": { id: string, data: string, } } | { "event": "terminalExit", "data": { id: string, exitCode: number | null, signal: string | null, } } | { "event": "remoteInvoke", "data": { requestId: number, clientId: string, method: string, args: unknown[], } };
 

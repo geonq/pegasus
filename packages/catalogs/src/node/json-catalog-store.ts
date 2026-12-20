@@ -141,7 +141,6 @@ export class JsonCatalogStore implements SessionFileCatalogStorage {
               entries,
             ),
         );
-      // Unchanged rows never wait in the write queue behind unrelated session writes.
       if (changedIn(await this.getState()).length === 0) {
         return;
       }
