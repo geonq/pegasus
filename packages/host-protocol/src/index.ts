@@ -332,8 +332,6 @@ async function connectOrLaunch(
   let socket = await tryConnect(options.endpoint);
   if (!socket && options.launch) {
     // --detach: the binary starts the real host without inheriting our handles and exits 0.
-    // CreateProcess blocks until Defender has scanned a binary it has not seen (1-10 s), so it runs
-    // on a worker thread; the launcher exits 0 once the host is started, anything else is a failure.
     let died: string | undefined;
     let deadline = Infinity;
     const worker = new Worker(LAUNCH_WORKER, {
