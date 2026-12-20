@@ -143,12 +143,6 @@ export class GitWorktreeManager {
     return { worktrees: (rows.get(workspace.workspaceId) ?? []).map((entry) => ({ ...entry })) };
   }
 
-  /**
-   * Rebuild several folders' rows in order, as if each refreshed after the one
-   * before, then save every change in one catalog write. `cleared` folders
-   * (app worktrees opened as folders) lose their rows first. A folder whose
-   * checkout failed keeps its rows.
-   */
   async refreshMany(
     owners: readonly { readonly workspace: WorkspaceRef; readonly checkout: GitCheckout }[],
     options: { readonly claimPath?: string; readonly cleared?: readonly string[] } = {},
@@ -235,7 +229,6 @@ export class GitWorktreeManager {
     return discovered.filter((_, index) => keep[index]);
   }
 
-  /** Each folder's checkout and its repository's worktrees, read by the host in one call. */
   async inspectCheckouts(paths: readonly string[]): Promise<readonly GitCheckout[]> {
     const host = await sharedHost(true);
     if (!host) throw new Error("The Pegasus host is not running, so worktrees cannot be listed.");

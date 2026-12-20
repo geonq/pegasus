@@ -433,7 +433,6 @@ test("flushing waits for the deferred startup refresh, which writes ui-state.jso
   };
   try {
     await ctx.store.initialize();
-    // The startup refresh is now parked inside refreshMany, before its ui-state write.
     const flush = ctx.store.flushPersistence().then(() => "flushed" as const);
     const early = await Promise.race([
       flush,
