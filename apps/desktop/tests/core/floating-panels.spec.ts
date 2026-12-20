@@ -120,7 +120,6 @@ test("the side panel floats pinned top-right and its bottom edge can be pulled u
       Number.parseFloat(getComputedStyle(node).borderTopRightRadius),
     );
     expect(radius).toBeGreaterThanOrEqual(8);
-    // The floating composer stays in the chat column, never under the panel.
     const composer = await box(window.locator(".main > .composer"));
     const canvas = await box(window.locator(".main > .canvas"));
     expect(composer.x + composer.width).toBeLessThanOrEqual(rect.x);
