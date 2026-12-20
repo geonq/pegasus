@@ -10,11 +10,32 @@ pub struct SessionFile {
     path: PathBuf,
     entries: Vec<Value>,
     flushed: bool,
+    persist: bool,
 }
 
 impl SessionFile {
     pub fn create(path: impl Into<PathBuf>, header: Value) -> SessionFile {
-        SessionFile { path: path.into(), entries: vec![header], flushed: false }
+        SessionFile { path: path.into(), entries: vec![header], flushed: false, persist: true }
+    }
+
+    pub fn in_memory(header: Value) -> SessionFile {
+        SessionFile { path: PathBuf::new(), entries: vec![header], flushed: false, persist: false }
+    }
+
+    pub fn restore(path: impl Into<PathBuf>, entries: Vec<Value>, flushed: bool, persist: bool) -> SessionFile {
+        SessionFile { path: path.into(), entries, flushed, persist }
+    }
+
+    pub fn set_path(&mut self, path: impl Into<PathBuf>) {
+        self.path = path.into();
+    }
+
+    pub fn set_flushed(&mut self, flushed: bool) {
+        self.flushed = flushed;
+    }
+
+    pub fn entries_mut(&mut self) -> &mut Vec<Value> {
+        &mut self.entries
     }
 
     pub fn open(path: impl Into<PathBuf>) -> io::Result<SessionFile> {
@@ -27,11 +48,11 @@ impl SessionFile {
             Some(Value::Number(v)) => *v,
             _ => 1.0,
         };
-        // shortcut: v1/v2 files are refused instead of migrated; port migrateToCurrentVersion when P5-02 needs old files.
+        // shortcut: the bare file refuses v1/v2; `SessionManager` (tree.rs) migrates them and rewrites the file.
         if version < f64::from(CURRENT_SESSION_VERSION) {
             return Err(invalid(format!("session version {version} needs migration: {}", path.display())));
         }
-        Ok(SessionFile { path, entries, flushed: true })
+        Ok(SessionFile { path, entries, flushed: true, persist: true })
     }
 
     pub fn path(&self) -> &Path {
@@ -52,6 +73,9 @@ impl SessionFile {
     }
 
     fn persist_last(&mut self) -> io::Result<()> {
+        if !self.persist {
+            return Ok(());
+        }
         if self.flushed {
             let line = js_line(self.entries.last().expect("append pushed an entry"));
             return OpenOptions::new().append(true).create(true).open(&self.path)?.write_all(line.as_bytes());
@@ -59,6 +83,7 @@ impl SessionFile {
         if !self.has_conversation() {
             return Ok(());
         }
+        make_parent_dir(&self.path)?;
         let mut file = OpenOptions::new().write(true).create_new(true).open(&self.path)?;
         file.write_all(self.serialize().as_bytes())?;
         self.flushed = true;
@@ -66,12 +91,16 @@ impl SessionFile {
     }
 
     pub fn rewrite(&mut self) -> io::Result<()> {
+        if !self.persist {
+            return Ok(());
+        }
+        make_parent_dir(&self.path)?;
         atomic_write(&self.path, self.serialize().as_bytes())?;
         self.flushed = true;
         Ok(())
     }
 
-    fn has_conversation(&self) -> bool {
+    pub fn has_conversation(&self) -> bool {
         self.entries.iter().any(|e| {
             e.get("type").and_then(Value::as_str) == Some("message")
                 && matches!(e.get("message").and_then(|m| m.get("role")).and_then(Value::as_str), Some("user" | "assistant"))
@@ -80,6 +109,13 @@ impl SessionFile {
 
     fn serialize(&self) -> String {
         self.entries.iter().map(js_line).collect()
+    }
+}
+
+fn make_parent_dir(path: &Path) -> io::Result<()> {
+    match path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => fs::create_dir_all(dir),
+        _ => Ok(()),
     }
 }
 
