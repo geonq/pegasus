@@ -71,3 +71,7 @@ target/
 /packages/host-protocol/src/state/generated.ts
 # ui-state files as the app writes them; tests/state.rs compares their bytes.
 /crates/pegasus-core/tests/fixtures/
+
+# Recorded from pi and replayed byte for byte by crates/pegasus-agent tests; the recorders write them.
+/crates/pegasus-agent/tests/fixtures/openai/*.json
+/crates/pegasus-agent/tests/fixtures/session-tree/*.json
