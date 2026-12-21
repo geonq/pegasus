@@ -9,7 +9,7 @@ import { hitSize, radius, spacing, text, usePalette } from "../../theme";
 import { CopyButton, ErrorRow, InlineDiff, LiveLine, NewDivider, TurnBar } from "./ChatRows";
 import { activityForTool } from "./activity-state";
 import { GenerativeUiCard } from "./GenerativeUiCard";
-import { toolPatch, toolRunSentence, type ChatRow } from "./turns";
+import { humanToolName, toolPatch, toolRunSentence, type ChatRow } from "./turns";
 import { messageImages, type MessageImage } from "./wire";
 
 /** What a long-press on a message offers; the screen owns the actions. */
@@ -111,12 +111,9 @@ export const TranscriptRow = memo(function TranscriptRow({
             accessibilityHint="Long-press to copy, edit or send again"
             delayLongPress={350}
             onLongPress={() => actions.onLongPress(item)}
-            style={[
-              styles.userBubble,
-              { backgroundColor: palette.userBubble, borderColor: palette.lineStrong },
-            ]}
+            style={[styles.userBubble, { backgroundColor: palette.userBubble }]}
           >
-            <Text style={[text.body, { color: palette.text }]}>{item.text}</Text>
+            <Text style={[text.body, { color: palette.textStrong }]}>{item.text}</Text>
           </PressableScale>
         ) : null}
       </View>
@@ -195,54 +192,60 @@ function ToolRun({
   readonly onToggle: (id: string) => void;
 }) {
   const palette = usePalette();
-  // Orca: one sentence for the run, the latest call under it, failures counted outside truncation.
+  // The desktop's quiet tool-group line (timeline-item.tsx TimelineToolGroupItem): a chevron and one
+  // sentence in --muted-strong, no card; open, it lists each call as the desktop's tool rows.
   const title = toolRunSentence(row.tools, row.running);
   const latest = row.tools[row.tools.length - 1];
   const time = row.durationMs === undefined ? null : formatDuration(row.durationMs);
-  const tone =
-    row.failed > 0 ? palette.dangerText : row.running ? palette.accentText : palette.textMuted;
   return (
-    <View
-      style={[
-        styles.toolCard,
-        { backgroundColor: palette.surfaceElevated, borderColor: palette.borderDefault },
-      ]}
-    >
+    <View>
       <PressableScale
         accessibilityHint={expanded ? "Hides the steps" : "Lists each step"}
         accessibilityLabel={`${title}${row.failed > 0 ? `, ${row.failed} failed` : ""}${time ? `, ${time}` : ""}`}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         onPress={() => onToggle(row.id)}
-        pressedStyle={{ backgroundColor: palette.overlayActive }}
+        pressedStyle={{ opacity: 0.6 }}
         style={styles.toolHeader}
       >
-        <StatusGlyph
-          status={row.running ? "running" : row.failed > 0 ? "error" : "success"}
-          toolName={row.tools.find((tool) => tool.status === "running")?.toolName}
-        />
-        <View style={styles.toolTitles}>
-          <View style={[styles.titleLine]}>
-            <Text style={[text.subheadline, styles.shrink, { color: palette.text }]}>{title}</Text>
-            {row.failed > 0 ? (
-              <Text style={[text.footnote, styles.semibold, { color: palette.dangerText }]}>
-                {` · ${row.failed} failed`}
-              </Text>
-            ) : null}
+        {row.running ? (
+          <StatusGlyph
+            status="running"
+            toolName={row.tools.find((tool) => tool.status === "running")?.toolName}
+          />
+        ) : (
+          <View style={styles.glyph}>
+            <Icon
+              name={expanded ? "chevron.down" : "chevron.right"}
+              color={palette.textSoft}
+              size={11}
+              weight="semibold"
+            />
           </View>
-          <Text style={[text.caption, { color: row.running ? tone : palette.textMuted }]}>
-            {latest?.label ?? ""}
-            {time ? ` · ${time}` : ""}
-          </Text>
-        </View>
-        <Icon
-          name={expanded ? "chevron.down" : "chevron.right"}
-          color={palette.textSoft}
-          size={11}
-        />
+        )}
+        <Text
+          numberOfLines={1}
+          style={[text.footnote, styles.shrink, { color: palette.textMutedStrong }]}
+        >
+          {title}
+          {row.running && latest ? (
+            <Text style={{ color: palette.textSoft }}>{`  ${latest.label}`}</Text>
+          ) : null}
+        </Text>
+        {row.failed > 0 ? (
+          <View accessible={false} style={styles.failed}>
+            <View style={[styles.pip, { backgroundColor: palette.danger }]} />
+            <Text
+              style={[text.caption, { color: palette.dangerText }]}
+            >{`${row.failed} failed`}</Text>
+          </View>
+        ) : null}
+        {time ? (
+          <Text style={[text.caption, styles.tabular, { color: palette.textSoft }]}>{time}</Text>
+        ) : null}
       </PressableScale>
       {expanded ? (
-        <View style={[styles.toolList, { borderTopColor: palette.borderDefault }]}>
+        <View style={[styles.toolList, { borderLeftColor: palette.line }]}>
           {row.tools.map((tool, index) => (
             <ToolLine duration={row.durations[index]} key={tool.id} tool={tool} />
           ))}
@@ -261,12 +264,25 @@ function ToolLine({
 }) {
   const palette = usePalette();
   const patch = toolPatch(tool);
+  // The desktop's .timeline-tool row: label in --muted-strong, then the tool's name, quiet
+  // ("Ran npx tsc  Bash"); a running or failed call says so after the name.
+  const meta =
+    tool.status === "success"
+      ? humanToolName(tool.toolName)
+      : `${humanToolName(tool.toolName)} · ${tool.status === "running" ? "running" : "failed"}`;
   return (
     <View style={styles.toolLine}>
       <StatusGlyph status={tool.status} toolName={tool.toolName} />
       <View style={styles.toolTitles}>
-        <Text selectable style={[text.footnote, { color: palette.text }]}>
+        <Text
+          selectable
+          style={[
+            text.footnote,
+            { color: tool.status === "error" ? palette.dangerText : palette.textMutedStrong },
+          ]}
+        >
           {tool.label}
+          <Text style={[text.caption, { color: palette.textSoft }]}>{`  ${meta}`}</Text>
         </Text>
         {patch ? (
           <InlineDiff patch={patch} />
@@ -304,13 +320,14 @@ function StatusGlyph({
       </View>
     );
   }
+  // Like the desktop: a finished call needs no badge (a quiet tick), a failure gets a red mark.
   const [name, color, label] =
     status === "error"
-      ? (["xmark.circle.fill", palette.dangerText, "Failed"] as const)
-      : (["checkmark.circle.fill", palette.successText, "Done"] as const);
+      ? (["xmark.circle.fill", palette.danger, "Failed"] as const)
+      : (["checkmark", palette.textSoft, "Done"] as const);
   return (
     <View accessible accessibilityLabel={label} style={styles.glyph}>
-      <Icon name={name} color={color} size={14} />
+      <Icon name={name} color={color} size={status === "error" ? 13 : 11} weight="semibold" />
     </View>
   );
 }
@@ -323,9 +340,10 @@ export function selectionHaptic() {
 const styles = StyleSheet.create({
   assistant: { paddingVertical: spacing.xs },
   replyActions: { flexDirection: "row", marginLeft: -spacing.sm, marginTop: -spacing.xs },
-  titleLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", minWidth: 0 },
   shrink: { flexShrink: 1 },
-  semibold: { fontWeight: "600" },
+  tabular: { fontVariant: ["tabular-nums"] },
+  failed: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  pip: { width: 6, height: 6, borderRadius: radius.pill },
   divider: {
     flexDirection: "row",
     alignItems: "center",
@@ -334,13 +352,12 @@ const styles = StyleSheet.create({
   },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
   userColumn: { alignItems: "flex-end", gap: spacing.xs, paddingVertical: spacing.xs },
+  // .timeline-item__bubble: --surface-muted, --radius-xl, 12/16 padding, no border.
   userBubble: {
     maxWidth: "86%",
-    borderRadius: radius.lg,
-    borderBottomRightRadius: radius.sm2,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md2,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   images: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: spacing.xs },
   image: { width: 96, height: 96, borderRadius: radius.md },
@@ -353,24 +370,20 @@ const styles = StyleSheet.create({
   },
   italic: { fontStyle: "italic" },
   thinkingLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
-  toolCard: {
-    borderRadius: radius.float,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: "hidden",
-  },
+  // A 44 pt tap target around the desktop's 24 px line.
   toolHeader: {
     minHeight: hitSize.min,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    gap: spacing.sm2,
   },
   toolTitles: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  // .timeline-tool-group__calls: inset 20 px under the chevron, with the desktop's guide line.
   toolList: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    marginLeft: spacing.sm,
+    paddingLeft: spacing.md,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    paddingBottom: spacing.sm,
     gap: spacing.sm,
   },
   toolLine: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },

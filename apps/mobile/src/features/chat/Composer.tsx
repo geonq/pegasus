@@ -259,7 +259,7 @@ export function Composer({
   const modelLabel = model?.label ?? config.modelId ?? (modelsLoaded ? "Choose model" : "Model");
   const modelMark = config.provider ? (
     <ProviderIcon
-      color={palette.textMuted}
+      color={palette.textMutedStrong}
       modelId={config.modelId}
       providerId={config.provider}
       size={12}
@@ -394,15 +394,8 @@ export function Composer({
           <VoiceStatus voice={voice} />
         ) : null}
 
+        {/* The desktop's .composer__footer-row: model, effort, permission left; attach, mic, send right. */}
         <View style={styles.toolbar}>
-          <Pill
-            accessibilityLabel="Attach a photo"
-            disabled={!live || sending || editingQueued}
-            icon="plus"
-            round
-            sections={photoMenu}
-          />
-          <VoiceButton disabled={!live || sending || editingQueued} voice={voice} />
           <View style={styles.pills}>
             <Pill
               disabled={!live || (modelsLoaded && models.length === 0)}
@@ -435,6 +428,14 @@ export function Composer({
               />
             ) : null}
           </View>
+          <Pill
+            accessibilityLabel="Attach a photo"
+            disabled={!live || sending || editingQueued}
+            icon="plus"
+            round
+            sections={photoMenu}
+          />
+          <VoiceButton disabled={!live || sending || editingQueued} voice={voice} />
 
           {running && hasContent ? (
             <PressableScale
@@ -469,11 +470,11 @@ export function Composer({
               accessibilityLabel={running ? "Steer" : "Send"}
               busy={sending}
               disabled={!canSend}
-              fill={canSend ? palette.accent : palette.primaryDisabledFill}
+              fill={canSend ? palette.primaryFill : palette.primaryDisabledFill}
               onPress={() => submit(running ? "steer" : "followUp")}
             >
               <Icon
-                color={canSend ? palette.onAccent : palette.onPrimaryDisabled}
+                color={canSend ? palette.onPrimary : palette.onPrimaryDisabled}
                 name={running ? "arrow.turn.down.right" : "arrow.up"}
                 size={15}
                 weight="bold"
@@ -510,39 +511,26 @@ interface PillProps {
   readonly onPress?: () => void;
 }
 
-/** A toolbar control: an icon, its label and a chevron (or just the icon when round). */
+/**
+ * A toolbar control like the desktop's .model-selector__badge and .composer__attach: no fill or
+ * border at rest, --muted-strong ink, the composer's inner radius; pressing shows the overlay.
+ */
 function Pill({ icon, lead, label, round, disabled, sections, onPress, ...a11y }: PillProps) {
   const palette = usePalette();
   const face = round ? (
     <View style={[styles.round, { opacity: disabled ? 0.45 : 1 }]}>
-      <View
-        style={[
-          styles.roundFill,
-          { borderWidth: StyleSheet.hairlineWidth, borderColor: palette.borderHeavy },
-        ]}
-      >
-        <Icon name={icon} color={palette.textMuted} size={15} weight="semibold" />
-      </View>
+      <Icon name={icon} color={palette.textMutedStrong} size={16} weight="medium" />
     </View>
   ) : (
-    <View
-      style={[
-        styles.pill,
-        {
-          opacity: disabled ? 0.45 : 1,
-          backgroundColor: palette.overlaySubtle,
-          borderColor: palette.borderDefault,
-        },
-      ]}
-    >
-      {lead ?? <Icon name={icon} color={palette.textMuted} size={12} />}
+    <View style={[styles.pill, { opacity: disabled ? 0.45 : 1 }]}>
+      {lead ?? <Icon name={icon} color={palette.textMutedStrong} size={13} />}
       <Text
         maxFontSizeMultiplier={maxFontScale.chrome}
-        style={[text.footnote, styles.pillText, { color: palette.textMuted }]}
+        numberOfLines={1}
+        style={[text.footnote, styles.pillText, { color: palette.textMutedStrong }]}
       >
         {label}
       </Text>
-      <Icon name="chevron.down" color={palette.textSoft} size={8} weight="bold" />
     </View>
   );
   if (sections) {
@@ -551,7 +539,10 @@ function Pill({ icon, lead, label, round, disabled, sections, onPress, ...a11y }
         accessibilityLabel={a11y.accessibilityLabel ?? label ?? ""}
         disabled={disabled}
         hitSlop={4}
-        pressedStyle={styles.pressed}
+        pressedStyle={{
+          backgroundColor: palette.overlayActive,
+          borderRadius: radius.composerInner,
+        }}
         sections={sections}
         {...(a11y.accessibilityHint ? { accessibilityHint: a11y.accessibilityHint } : {})}
       >
@@ -716,9 +707,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  // .composer__surface: --radius-composer with the 12 px --composer-inset (8 + the field's 4).
   card: {
     borderRadius: radius.composer,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
     paddingHorizontal: spacing.xs,
     paddingBottom: spacing.xs,
   },
@@ -744,29 +736,26 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
   },
   // Wrap the model, effort and permission controls instead of hiding a partial label in a scroller.
-  toolbar: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  toolbar: { flexDirection: "row", alignItems: "center", gap: 0 },
   pills: {
     flex: 1,
     minWidth: 0,
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "flex-start",
-    gap: spacing.sm2,
-    paddingHorizontal: spacing.xxs,
-    paddingRight: spacing.sm,
+    alignItems: "center",
+    gap: spacing.xxs,
   },
-  pressed: { opacity: 0.7 },
+  // .model-selector__badge: 32 px tall, 10 px sides, 4 px gap, medium weight, -0.01em tracking.
   pill: {
-    minHeight: 30,
+    minHeight: hitSize.compact,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs + 1,
+    gap: spacing.xs,
     paddingHorizontal: spacing.md2,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.composerInner,
     maxWidth: "100%",
   },
-  pillText: { fontWeight: "500", flexShrink: 1 },
+  pillText: { fontWeight: "500", letterSpacing: -0.13, flexShrink: 1 },
   textAction: { minHeight: hitSize.min, justifyContent: "center", paddingHorizontal: spacing.sm },
   round: {
     width: hitSize.min,

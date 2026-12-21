@@ -27,7 +27,7 @@ export function SectionHeader({
           styles.headerText,
           {
             lineHeight: scaledLineHeight(text.footnote.lineHeight, fontScale),
-            color: palette.textMuted,
+            color: palette.textStrong,
           },
         ]}
       >
@@ -66,7 +66,7 @@ export function ListGroup({
         {rows.map((row, index) => (
           <Fragment key={row.key ?? index}>
             {index > 0 ? (
-              <View style={[styles.separator, { backgroundColor: palette.borderDefault }]} />
+              <View style={[styles.separator, { backgroundColor: palette.borderLight }]} />
             ) : null}
             {row}
           </Fragment>
@@ -128,7 +128,11 @@ export function ListRow({
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
   const labelColor =
-    tone === "danger" ? palette.danger : tone === "accent" ? palette.accentText : palette.text;
+    tone === "danger"
+      ? palette.dangerText
+      : tone === "accent"
+        ? palette.accentText
+        : palette.textStrong;
   const content = (
     <View style={[styles.row, disabled ? styles.disabled : null]}>
       {leading ? <View style={styles.leading}>{leading}</View> : null}
@@ -215,19 +219,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
   },
-  headerText: { fontWeight: "600", flexShrink: 1 },
-  groupWrap: { gap: spacing.sm2 },
-  // The desktop's floating card: --surface on the page, a hairline, 14 pt corners.
+  // .settings-section__title: --fg-strong, medium weight; the group sits 10 px under it.
+  headerText: { fontWeight: "500", flexShrink: 1 },
+  groupWrap: { gap: spacing.md2 },
+  // .settings-group: --surface, a --border-default hairline, --radius-2xl, --border-light rules.
   group: { borderRadius: radius.float, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: spacing.lg },
   footer: { paddingHorizontal: spacing.lg },
+  // .settings-row: at least 48 tall, 12/16 padding.
   row: {
-    minHeight: hitSize.min,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md2,
+    paddingVertical: spacing.md,
   },
   disabled: { opacity: 0.45 },
   leading: { width: 24, alignItems: "center", justifyContent: "center" },

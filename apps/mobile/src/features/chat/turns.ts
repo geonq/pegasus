@@ -356,6 +356,20 @@ export function toolCategory(toolName: string): Category {
   return CATEGORY_OF[toolName.toLowerCase()] ?? "other";
 }
 
+/**
+ * "get_issue" → "Get issue", the quiet tool name after a desktop tool row's label. A copy of
+ * apps/desktop/contracts/tool-labels.ts humanToolName (Metro cannot bundle files outside
+ * apps/mobile); turns.test.ts checks the two agree.
+ */
+export function humanToolName(toolName: string): string {
+  const words = toolName
+    .replace(/^mcp__.+?__/u, "")
+    .replace(/^project_/u, "")
+    .replace(/[_-]+/gu, " ")
+    .trim();
+  return words ? `${words[0]!.toUpperCase()}${words.slice(1)}` : toolName;
+}
+
 /** "Read 3 files, ran 2 commands and edited 1 file": categories in the order they were first used. */
 export function toolRunSentence(tools: readonly TranscriptTool[], live: boolean): string {
   const counts = new Map<Category, number>();

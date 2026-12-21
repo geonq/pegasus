@@ -70,8 +70,9 @@ export function FloatingStatus({
 }
 
 /**
- * Jump to latest, shown once the person has scrolled up. It floats on its own over the transcript
- * (the chat screen places it), so it never takes a row in the composer stack or moves the pills.
+ * The desktop's "New activity below" pill (.timeline-jump on the polish.css glass), shown once the
+ * person has scrolled up. It floats on its own over the transcript (the chat screen centres it), so
+ * it never takes a row in the composer stack or moves the pills.
  */
 export function JumpToLatest({
   unread = 0,
@@ -90,9 +91,15 @@ export function JumpToLatest({
           accessibilityRole="button"
           onPress={onJump}
           pressedStyle={{ backgroundColor: palette.overlayActive }}
-          style={[styles.jumpInner, unread > 0 ? styles.jumpWide : null]}
+          style={styles.jumpInner}
         >
-          <Icon name="arrow.down" color={palette.text} size={16} weight="semibold" />
+          <Icon name="arrow.down" color={palette.textStrong} size={12} weight="semibold" />
+          <Text
+            maxFontSizeMultiplier={maxFontScale.chrome}
+            style={[text.footnote, styles.semibold, { color: palette.textStrong }]}
+          >
+            New activity below
+          </Text>
           {unread > 0 ? (
             <Text
               maxFontSizeMultiplier={maxFontScale.chrome}
@@ -103,7 +110,7 @@ export function JumpToLatest({
                 { color: palette.accentText },
               ]}
             >
-              {unread} new
+              {unread}
             </Text>
           ) : null}
         </PressableScale>
@@ -128,16 +135,13 @@ const styles = StyleSheet.create({
   flexText: { flexShrink: 1 },
   semibold: { fontWeight: "600" },
   tabular: { fontVariant: ["tabular-nums"] },
-  // With a count the button grows to its label ("7 new"); a fixed width clipped it to "7 nev".
-  jumpWide: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-  },
   jump: { borderRadius: radius.pill },
+  // .timeline-jump: 10/16 padding, pill, label in --fg-strong semibold.
   jumpInner: {
-    minWidth: hitSize.min,
-    height: hitSize.min,
+    minHeight: hitSize.min,
+    flexDirection: "row",
+    gap: spacing.sm2,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",

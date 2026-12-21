@@ -296,7 +296,7 @@ export const ChatListRow = memo(function ChatListRow({
           style={({ pressed }) => [
             styles.row,
             corners,
-            { backgroundColor: pressed ? palette.surface : palette.surfaceElevated },
+            { backgroundColor: pressed ? palette.surfaceRaised : palette.surfaceElevated },
           ]}
         >
           <View style={styles.lead}>
@@ -397,9 +397,7 @@ export const ChatListRow = memo(function ChatListRow({
           </View>
         </Pressable>
       </SwipeRow>
-      {!last ? (
-        <View style={[styles.separator, { backgroundColor: palette.borderDefault }]} />
-      ) : null}
+      {!last ? <View style={[styles.separator, { backgroundColor: palette.borderLight }]} /> : null}
     </View>
   );
 
@@ -460,8 +458,9 @@ export function ShowMoreRow({
 const STATUS_COLUMN = 32;
 
 const styles = StyleSheet.create({
+  // The desktop's floating card gutter (--float-gap, 8).
   card: {
-    marginHorizontal: spacing.md,
+    marginHorizontal: spacing.gutter,
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderRightWidth: StyleSheet.hairlineWidth,
   },

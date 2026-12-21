@@ -49,11 +49,12 @@ export function TurnBar({
       ? palette.dangerText
       : row.verdict === "stopped"
         ? palette.warningText
-        : palette.textMuted;
+        : palette.textSoft;
+  // .timeline-turn-marker: a --line rule each side of a quiet --muted-soft label.
   const content = (
     <>
       <View style={styles.barRule}>
-        <View style={[styles.rule, { backgroundColor: palette.lineStrong }]} />
+        <View style={[styles.rule, { backgroundColor: palette.line }]} />
       </View>
       <View style={styles.barLabel}>
         {live ? (
@@ -66,7 +67,7 @@ export function TurnBar({
             weight="bold"
           />
         )}
-        <Text style={[text.footnote, styles.tabular, { color: tone }]}>
+        <Text style={[text.caption, styles.tabular, { color: tone }]}>
           {label}
           {folds && !row.expanded ? (
             <Text style={{ color: palette.textSoft }}>
@@ -84,7 +85,7 @@ export function TurnBar({
         ) : null}
       </View>
       <View style={styles.barRule}>
-        <View style={[styles.rule, { backgroundColor: palette.lineStrong }]} />
+        <View style={[styles.rule, { backgroundColor: palette.line }]} />
       </View>
     </>
   );
