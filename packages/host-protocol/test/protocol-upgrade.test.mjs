@@ -1,5 +1,3 @@
-// A host of the previous protocol (left running by an install) refuses every v3 call with
-// unsupported_protocol. The client must ask it, in its own protocol, to exit and start the new host.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync } from "node:fs";
 import { createServer } from "node:net";
@@ -19,7 +17,6 @@ function frame(value) {
   return Buffer.concat([header, body]);
 }
 
-/** Speaks protocol 2 like the released host: refuses other versions, accepts an idle shutdown. */
 function oldHost(endpoint, { busy }) {
   const seen = [];
   const server = createServer((socket) => {
