@@ -98,7 +98,6 @@ export class HostClient {
   private buffer: Buffer = Buffer.alloc(0);
   private bufferEnd = 0;
   private closedError: Error | undefined;
-  /** The `v` of the host's last frame; differs from HOST_PROTOCOL only for a host of another protocol. */
   private peerProtocol: number | undefined;
   hello: HelloResult | undefined;
 
@@ -168,11 +167,6 @@ export class HostClient {
     return client;
   }
 
-  /**
-   * `hello`, or undefined after a host of another protocol (an install left the old host running)
-   * agreed to exit, so the caller starts a new one. The old host is asked in its own protocol; the
-   * `shutdown` method and its params are the same in every version.
-   */
   private async helloOrReplaceOldProtocol(
     options: AttachOptions,
     log: (message: string) => void,
