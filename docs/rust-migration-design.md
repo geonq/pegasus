@@ -335,7 +335,10 @@ Briefs (each implementer loads `code`, `pegasus`, `rigor`; works in its own work
 - **P3-03** Port `contracts/state-patch.ts` + `remote-state-delta.ts` transcript delta to
   `pegasus-core/src/patch.rs`. Build a Node script that emits 10,000 seeded state pairs and the TS
   patch; the Rust test reads them and requires byte-equal canonical patches and
-  `apply(prev,patch)==next`.
+  `apply(prev,patch)==next`. Built: `scripts/state-patch-fuzz.mjs` generates the cases and
+  `crates/pegasus-core/tests/patch.rs` checks them. JSON drops keys set to `undefined`, so `==next`
+  is required only where the TS patch survives JSON; elsewhere Rust must equal the TS result.
+  Nothing calls the port yet; P3-12 will.
 - **P3-04** Bump `PROTOCOL` to 3 (`protocol.rs:12`); add `state.get`, `state.subscribe`,
   `state.command` (tagged enum keyed by today's `desktopIpc` names) and `HostEvent::StateUpdate`;
   regenerate `packages/host-protocol/src/generated.ts`; extend `crates/pegasus-host/tests/host.rs`.
