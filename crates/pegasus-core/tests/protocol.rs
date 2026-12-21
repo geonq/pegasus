@@ -22,8 +22,6 @@ fn ts_bindings_are_current() {
     assert!(have == want, "packages/host-protocol/src/generated.ts is stale: run `corepack pnpm protocol:emit`");
 }
 
-/// `state.command` kinds are exactly the `desktopIpc` keys Electron main handles,
-/// so the P3-13 relay can forward every handler by name.
 #[test]
 fn state_command_kinds_equal_the_ipc_handlers() {
     let path = repo_file("apps/desktop/electron/ipc/register-desktop-ipc.ts");

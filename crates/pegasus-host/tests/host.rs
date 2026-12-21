@@ -26,12 +26,10 @@ async fn lifecycle_handshake_errors_and_shutdown() {
     // Typed errors.
     assert_eq!(call(&mut c, 3, "nope", json!({})).await["error"]["code"], "unknown_method");
     assert_eq!(call(&mut c, 4, "status", json!({"x":1})).await["error"]["code"], "bad_params");
-    // A v2 client (before the state methods) is refused, and replaces the host as for a version change.
     send(&mut c, json!({"v":2,"id":5,"method":"status"})).await;
     assert_eq!(recv(&mut c).await["error"]["code"], "unsupported_protocol");
     assert_eq!(call(&mut c, 6, "index.list", json!({})).await["result"]["sessions"], json!([]));
 
-    // State methods: get and subscribe return the full state; commands are typed by kind.
     let st = call(&mut c, 20, "state.get", json!({"view":"desktop"})).await;
     assert_eq!(st["result"]["revision"], 0, "{st}");
     assert_eq!(st["result"]["workspaces"], json!([]));
