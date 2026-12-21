@@ -123,7 +123,7 @@ export function PairScreen() {
                   requestPermission().catch(() => undefined);
                 }
               }}
-              variant="accent"
+              variant="primary"
             />
             {permission && !permission.canAskAgain ? (
               <Text style={[text.footnote, styles.centerText, { color: palette.textMuted }]}>
@@ -173,7 +173,7 @@ export function PairScreen() {
           onPress={() => {
             tryPair(pasted).catch(() => undefined);
           }}
-          variant="accent"
+          variant="primary"
         />
       </View>
       {problem ? (
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   camera: {
     width: "100%",
     aspectRatio: 1.15,
-    borderRadius: radius.composer + 6,
+    borderRadius: radius.float,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
     alignItems: "center",
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   pasteRow: { flexDirection: "row", gap: spacing.sm, alignItems: "center" },
   input: {
     flex: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: spacing.md,
     minHeight: 44,

@@ -5,12 +5,13 @@ import { useColorScheme, type TextStyle, type ViewStyle } from "react-native";
  * Every color the app draws comes from these tokens. They are the Pegasus desktop app's "default"
  * theme (black and white with the owner's blue #0253C4), computed by the desktop's own
  * `deriveThemeTokens` (apps/desktop/contracts/theme.ts) from the seeds at its lines 67 and 71, so
- * phone and desktop share one look. The desktop CSS variable each key mirrors is in its comment.
- * Change a value here and the whole app follows.
+ * phone and desktop share one look, light and dark. The desktop CSS variable each key mirrors is in
+ * its comment; theme.test.ts fails when a mirrored value drifts from the desktop's.
  *
- * Dark departs from the desktop's neutral grays on the owner's request: Vercel-style obsidian (near
- * black with a faint blue cast), hairline borders and cool near-white text, with the blue as the only
- * accent. lineStrong stays light enough for 3:1 against every surface (UI edges).
+ * A few dark inks are lifted toward the ink (the desktop's own deepenForContrast rule) because the
+ * phone draws them as text on more surfaces than the desktop does: textMuted, accentText, danger,
+ * warning, dangerText and lineStrong (LIFTED in theme.test.ts). Change a value here and the whole
+ * app follows.
  */
 export interface Palette {
   /** --main: the chat column and every screen's background. */
@@ -52,6 +53,8 @@ export interface Palette {
   readonly lineStrong: string;
   /** --text-strong: titles and active labels. */
   readonly textStrong: string;
+  /** --muted-strong: tool rows and composer chips, between text and textMuted. */
+  readonly textMutedStrong: string;
   /** --muted-soft: hints and disabled text. */
   readonly textSoft: string;
   /** --button-primary-bg / -ink: the desktop's primary button is ink on paper, not blue. */
@@ -138,9 +141,10 @@ const light: Palette = {
   window: "#e9e9e9",
   sidebar: "#f0f0f0",
   surfaceElevated: "#fcfcfc",
-  surfaceFloat: "rgba(252, 252, 252, 0.72)",
+  surfaceFloat: "rgba(252, 252, 252, 0.86)",
   lineStrong: "#cccccc",
   textStrong: "#0a0a0a",
+  textMutedStrong: "#444444",
   textSoft: "#6c6c6c",
   primaryFill: "#0a0a0a",
   onPrimary: "#fafafa",
@@ -194,71 +198,73 @@ const light: Palette = {
 };
 
 const dark: Palette = {
-  background: "#06070a",
-  surface: "#0c0e13",
-  surfaceRaised: "#161a22",
-  line: "#1c212b",
-  text: "#d6dae2",
-  textMuted: "#a0a7b4",
+  background: "#161616",
+  surface: "#222222",
+  surfaceRaised: "#2a2a2a",
+  line: "#2f2f2f",
+  text: "#d8d8d8",
+  textMuted: "#a7a7a7",
   accent: "#1560c8",
-  accentText: "#80a6dc",
+  accentText: "#81a8de",
   onAccent: "#ffffff",
-  success: "#70b889",
-  danger: "#cd8d95",
-  warning: "#c49a62",
-  userBubble: "#11141b",
+  success: "#40c977",
+  danger: "#e88e9a",
+  warning: "#e09844",
+  userBubble: "#222222",
 
-  window: "#050609",
-  sidebar: "#050609",
-  surfaceElevated: "#11141b",
-  surfaceFloat: "rgba(17, 20, 27, 0.86)",
-  lineStrong: "#606879",
-  textStrong: "#f3f5f9",
-  textSoft: "#8a91a0",
-  primaryFill: "#f3f5f9",
-  onPrimary: "#06070a",
-  primaryDisabledFill: "#2a303c",
-  onPrimaryDisabled: "#c9ced8",
-  dangerText: "#cd8d95",
-  successText: "#70b889",
-  warningText: "#c49a62",
+  window: "#101010",
+  sidebar: "#121212",
+  surfaceElevated: "#1c1c1c",
+  surfaceFloat: "rgba(28, 28, 28, 0.86)",
+  lineStrong: "#747474",
+  textStrong: "#f5f5f5",
+  textMutedStrong: "#bbbbbb",
+  textSoft: "#979797",
+  primaryFill: "#f5f5f5",
+  onPrimary: "#161616",
+  primaryDisabledFill: "#454545",
+  onPrimaryDisabled: "#979797",
+  dangerText: "#e78d9a",
+  successText: "#7fd8a3",
+  warningText: "#e3a35a",
   accentTint: "rgba(21, 96, 200, 0.12)",
-  successTint: "rgba(112, 184, 137, 0.12)",
-  dangerTint: "rgba(205, 141, 149, 0.10)",
-  dangerTintBorder: "rgba(205, 141, 149, 0.24)",
-  warningTint: "rgba(196, 154, 98, 0.12)",
-  overlaySubtle: "rgba(240, 244, 252, 0.04)",
-  overlayHover: "rgba(240, 244, 252, 0.06)",
-  overlayActive: "rgba(240, 244, 252, 0.09)",
-  borderLight: "rgba(240, 244, 252, 0.05)",
-  borderDefault: "rgba(240, 244, 252, 0.08)",
-  borderHeavy: "rgba(240, 244, 252, 0.13)",
-  statusNeutral: "rgba(240, 244, 252, 0.34)",
+  successTint: "rgba(64, 201, 119, 0.14)",
+  dangerTint: "rgba(224, 84, 103, 0.10)",
+  dangerTintBorder: "rgba(224, 84, 103, 0.18)",
+  warningTint: "rgba(217, 119, 6, 0.14)",
+  overlaySubtle: "rgba(245, 245, 245, 0.04)",
+  overlayHover: "rgba(245, 245, 245, 0.06)",
+  overlayActive: "rgba(245, 245, 245, 0.09)",
+  borderLight: "rgba(245, 245, 245, 0.05)",
+  borderDefault: "rgba(245, 245, 245, 0.08)",
+  borderHeavy: "rgba(245, 245, 245, 0.13)",
+  statusNeutral: "rgba(245, 245, 245, 0.34)",
   scrim: "rgba(0, 0, 0, 0.5)",
-  codeInline: "rgba(240, 244, 252, 0.08)",
-  codeBlock: "#0d1016",
+  codeInline: "rgba(245, 245, 245, 0.08)",
+  // --code-block-bg is black at 25 % over the chat; this is that over --main, opaque.
+  codeBlock: "#111111",
   admonitions: {
-    note: { color: "#80a6dc", backgroundColor: "rgba(21, 96, 200, 0.12)" },
-    tip: { color: "#70b889", backgroundColor: "rgba(112, 184, 137, 0.12)" },
-    important: { color: "#80a6dc", backgroundColor: "rgba(21, 96, 200, 0.12)" },
-    warning: { color: "#c49a62", backgroundColor: "rgba(196, 154, 98, 0.12)" },
-    caution: { color: "#cd8d95", backgroundColor: "rgba(205, 141, 149, 0.10)" },
+    note: { color: "#81a8de", backgroundColor: "rgba(21, 96, 200, 0.12)" },
+    tip: { color: "#7fd8a3", backgroundColor: "rgba(64, 201, 119, 0.14)" },
+    important: { color: "#81a8de", backgroundColor: "rgba(21, 96, 200, 0.12)" },
+    warning: { color: "#e3a35a", backgroundColor: "rgba(217, 119, 6, 0.14)" },
+    caution: { color: "#e78d9a", backgroundColor: "rgba(224, 84, 103, 0.10)" },
   },
   codeSyntax: {
     keyword: "#d38a88",
-    operator: "#d6dae2",
-    punctuation: "#a0a7b4",
+    operator: "#d8d8d8",
+    punctuation: "#a7a7a7",
     string: "#8bb4d8",
     number: "#8bb4d8",
     constant: "#8bb4d8",
-    comment: "#a0a7b4",
+    comment: "#a7a7a7",
     function: "#b19bc9",
     type: "#cca276",
-    variable: "#d6dae2",
+    variable: "#d8d8d8",
     property: "#8bb4d8",
     tag: "#83b98d",
     attribute: "#8bb4d8",
-    embedded: "#d6dae2",
+    embedded: "#d8d8d8",
   },
   mediaBackground: "#000000",
   mediaForeground: "#ffffff",
@@ -309,6 +315,8 @@ export const radius = {
   lg2: 16,
   /** --radius-composer */
   composer: 18,
+  /** --radius-composer-inner: the composer's chips and icon buttons (18 minus its 12 inset). */
+  composerInner: 6,
   pill: 999,
 } as const;
 
@@ -441,9 +449,10 @@ export const material = {
     border: "rgba(10, 10, 10, 0.13)",
     highlight: "rgba(255, 255, 255, 0.7)",
   },
+  // The desktop's --float-rim is 8 %; a phone edge needs 3:1 against the glass (theme.test.ts).
   dark: {
-    border: "rgba(240, 244, 252, 0.4)",
-    highlight: "rgba(240, 244, 252, 0.1)",
+    border: "rgba(245, 245, 245, 0.4)",
+    highlight: "rgba(255, 255, 255, 0.1)",
   },
 } as const;
 

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { themeTokensFor } from "../../desktop/contracts/theme.ts";
 
 const sourceRoot = dirname(fileURLToPath(import.meta.url));
 const themeSource = readFileSync(join(sourceRoot, "theme.ts"), "utf8");
@@ -237,6 +238,64 @@ test("dark text, semantic inks and code syntax meet contrast minimums", () => {
     3,
     "dark glass border",
   );
+});
+
+// Phone palette key -> the desktop token it mirrors. One source: the desktop's derived default theme.
+const MIRRORS: Readonly<Record<string, `--${string}`>> = {
+  background: "--main",
+  surface: "--surface-muted",
+  line: "--line",
+  text: "--text",
+  textMuted: "--muted",
+  accent: "--accent",
+  accentText: "--link",
+  success: "--success",
+  danger: "--error",
+  warning: "--warning",
+  userBubble: "--surface-muted",
+  window: "--window",
+  sidebar: "--sidebar",
+  surfaceElevated: "--surface",
+  surfaceFloat: "--surface-float",
+  lineStrong: "--line-strong",
+  textStrong: "--text-strong",
+  textMutedStrong: "--muted-strong",
+  textSoft: "--muted-soft",
+  primaryFill: "--button-primary-bg",
+  onPrimary: "--button-primary-ink",
+  primaryDisabledFill: "--button-primary-disabled-bg",
+  onPrimaryDisabled: "--button-primary-disabled-ink",
+  dangerText: "--error-ink",
+  successText: "--success-ink",
+  warningText: "--warning-ink",
+  scrim: "--scrim",
+  codeInline: "--code-inline-bg",
+};
+
+// Dark inks the phone lifts toward the ink for contrast on more surfaces (theme.ts header).
+const LIFTED: Readonly<Record<string, ReadonlySet<string>>> = {
+  light: new Set(),
+  dark: new Set(["textMuted", "accentText", "danger", "warning", "dangerText", "lineStrong"]),
+};
+
+const canonical = (value: string) => {
+  const color = parseColor(value);
+  return `${color.r},${color.g},${color.b},${color.a}`;
+};
+
+test("palette mirrors the desktop's default theme in light and dark", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    const block = objectBlock(themeSource, `const ${scheme}: Palette =`);
+    const desktop = themeTokensFor("default", scheme);
+    for (const [key, token] of Object.entries(MIRRORS)) {
+      if (LIFTED[scheme]!.has(key)) continue;
+      assert.equal(
+        canonical(stringProperty(block, key)),
+        canonical(desktop[token]!),
+        `${scheme} ${key} should equal desktop ${token} ${desktop[token]}`,
+      );
+    }
+  }
 });
 
 test("mobile source uses shared theme tokens for colors and dark native controls", () => {

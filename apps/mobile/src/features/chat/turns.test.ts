@@ -15,7 +15,23 @@ import {
   toolPatch,
   toolRunSentence,
   turnLabel,
+  humanToolName,
 } from "./turns.ts";
+import { humanToolName as desktopHumanToolName } from "../../../../desktop/contracts/tool-labels.ts";
+
+test("tool names read like the desktop's tool rows", () => {
+  for (const name of [
+    "bash",
+    "read",
+    "mcp__github__get_issue",
+    "project_shell",
+    "web-search",
+    "",
+  ]) {
+    assert.equal(humanToolName(name), desktopHumanToolName(name), name);
+  }
+  assert.equal(humanToolName("bash"), "Bash");
+});
 
 const t = (s: number) => new Date(Date.UTC(2026, 10, 25, 10, 0, s)).toISOString();
 const user = (id: string, s: number): TranscriptItem =>

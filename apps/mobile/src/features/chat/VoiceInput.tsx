@@ -229,16 +229,10 @@ export function VoiceButton({ voice, disabled }: { voice: VoiceInput; disabled: 
       onPress={voice.toggle}
       style={[styles.round, { opacity: off ? 0.45 : 1 }]}
     >
-      <View
-        style={[
-          styles.roundFill,
-          recording
-            ? { backgroundColor: palette.danger }
-            : { borderWidth: StyleSheet.hairlineWidth, borderColor: palette.borderHeavy },
-        ]}
-      >
+      {/* Borderless like the desktop's composer icon buttons; red only while it records. */}
+      <View style={[styles.roundFill, recording ? { backgroundColor: palette.danger } : null]}>
         <Icon
-          color={recording ? palette.onAccent : palette.textMuted}
+          color={recording ? palette.onPrimary : palette.textMutedStrong}
           name={recording ? "checkmark" : "mic"}
           size={15}
           weight="semibold"

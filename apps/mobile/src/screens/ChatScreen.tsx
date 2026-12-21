@@ -810,7 +810,7 @@ const styles = StyleSheet.create({
   // Room on the right of every pill row for the arrow (44 pt plus a gap), shown or not.
   pills: { paddingRight: hitSize.min + spacing.sm },
   // Bottom right of the pill rows, just above the composer; with no pills it rises above it.
-  jump: { position: "absolute", right: spacing.gutter, bottom: spacing.xs },
+  jump: { position: "absolute", left: 0, right: 0, bottom: spacing.xs, alignItems: "center" },
   usageCard: { alignSelf: "center", borderRadius: radius.pill },
   limit: {
     alignSelf: "center",
