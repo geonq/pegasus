@@ -1,0 +1,369 @@
+{
+ "input": {
+  "name": "resp_history_transform",
+  "model": {
+   "baseUrl": "https://mock.openai.test/v1",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "gpt-5",
+   "provider": "openai",
+   "api": "openai-responses",
+   "reasoning": true
+  },
+  "context": {
+   "systemPrompt": "sys",
+   "tools": [
+    {
+     "name": "read",
+     "description": "Read a file",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "path"
+      ]
+     }
+    }
+   ],
+   "messages": [
+    {
+     "role": "user",
+     "content": "start",
+     "timestamp": 1
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "x",
+       "thinkingSignature": "foreign"
+      },
+      {
+       "type": "text",
+       "text": "from claude"
+      },
+      {
+       "type": "toolCall",
+       "id": "toolu_weird id/1",
+       "name": "read",
+       "arguments": {
+        "path": "p"
+       }
+      }
+     ],
+     "api": "anthropic-messages",
+     "provider": "anthropic",
+     "model": "claude-x",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 2
+    },
+    {
+     "role": "toolResult",
+     "toolCallId": "toolu_weird id/1",
+     "toolName": "read",
+     "content": [
+      {
+       "type": "text",
+       "text": "res"
+      }
+     ],
+     "isError": false,
+     "timestamp": 3
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "t",
+       "thinkingSignature": "{\"type\":\"reasoning\",\"id\":\"rs_1\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"earlier thought\"}],\"encrypted_content\":\"ENC==\"}"
+      },
+      {
+       "type": "text",
+       "text": "same model",
+       "textSignature": "legacy-id"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_9|fc_9",
+       "name": "read",
+       "arguments": {
+        "path": "q"
+       }
+      }
+     ],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 2
+    },
+    {
+     "role": "toolResult",
+     "toolCallId": "call_9|fc_9",
+     "toolName": "read",
+     "content": [
+      {
+       "type": "text",
+       "text": "see"
+      },
+      {
+       "type": "image",
+       "data": "iVBORw0KGgo=",
+       "mimeType": "image/png"
+      }
+     ],
+     "isError": false,
+     "timestamp": 3
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "partial"
+      }
+     ],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "error",
+     "timestamp": 2,
+     "errorMessage": "boom"
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "toolCall",
+       "id": "call_orphan|fc_o",
+       "name": "read",
+       "arguments": {}
+      }
+     ],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 2
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "see "
+      },
+      {
+       "type": "image",
+       "data": "iVBORw0KGgo=",
+       "mimeType": "image/png"
+      }
+     ],
+     "timestamp": 1
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "other model"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_8|fc_8",
+       "name": "read",
+       "arguments": {}
+      }
+     ],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5-mini",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 2
+    },
+    {
+     "role": "toolResult",
+     "toolCallId": "call_8|fc_8",
+     "toolName": "read",
+     "content": [],
+     "isError": false,
+     "timestamp": 3
+    }
+   ]
+  },
+  "options": {},
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"role\":\"assistant\",\"content\":[]}}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"hi there\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"hi there\",\"annotations\":[]}]}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"usage\":{\"input_tokens\":120,\"output_tokens\":30,\"total_tokens\":150,\"input_tokens_details\":{\"cached_tokens\":20},\"output_tokens_details\":{\"reasoning_tokens\":10}},\"output\":[]}}\n\n"
+   }
+  ],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "<api-key>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "request",
+    "path": "/v1/responses",
+    "method": "POST",
+    "headers": {
+     "authorization": "Bearer <api-key>",
+     "accept": "application/json",
+     "content-type": "application/json"
+    },
+    "bodyText": "{\"model\":\"gpt-5\",\"input\":[{\"role\":\"developer\",\"content\":\"sys\"},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"start\"}]},{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"from claude\",\"annotations\":[]}],\"status\":\"completed\",\"id\":\"msg_pi_1\"},{\"type\":\"function_call\",\"call_id\":\"toolu_weird_id_1\",\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"p\\\"}\"},{\"type\":\"function_call_output\",\"call_id\":\"toolu_weird_id_1\",\"output\":\"res\"},{\"type\":\"reasoning\",\"id\":\"rs_1\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"earlier thought\"}],\"encrypted_content\":\"ENC==\"},{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"same model\",\"annotations\":[]}],\"status\":\"completed\",\"id\":\"legacy-id\"},{\"type\":\"function_call\",\"id\":\"fc_9\",\"call_id\":\"call_9\",\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"q\\\"}\"},{\"type\":\"function_call_output\",\"call_id\":\"call_9\",\"output\":[{\"type\":\"input_text\",\"text\":\"see\"},{\"type\":\"input_image\",\"detail\":\"auto\",\"image_url\":\"data:image/png;base64,iVBORw0KGgo=\"}]},{\"type\":\"function_call\",\"id\":\"fc_o\",\"call_id\":\"call_orphan\",\"name\":\"read\",\"arguments\":\"{}\"},{\"type\":\"function_call_output\",\"call_id\":\"call_orphan\",\"output\":\"No result provided\"},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"see \"},{\"type\":\"input_image\",\"detail\":\"auto\",\"image_url\":\"data:image/png;base64,iVBORw0KGgo=\"}]},{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"other model\",\"annotations\":[]}],\"status\":\"completed\",\"id\":\"msg_pi_8\"},{\"type\":\"function_call\",\"call_id\":\"call_8\",\"name\":\"read\",\"arguments\":\"{}\"},{\"type\":\"function_call_output\",\"call_id\":\"call_8\",\"output\":\"(no tool output)\"}],\"stream\":true,\"store\":false,\"tools\":[{\"type\":\"function\",\"name\":\"read\",\"description\":\"Read a file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}],\"reasoning\":{\"effort\":\"none\"}}"
+   }
+  ],
+  "events": [
+   {
+    "type": "start"
+   },
+   {
+    "type": "text_start",
+    "contentIndex": 0
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 0,
+    "delta": "hi there"
+   },
+   {
+    "type": "text_end",
+    "contentIndex": 0,
+    "content": "hi there"
+   },
+   {
+    "type": "done",
+    "reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "hi there",
+       "textSignature": "{\"v\":1,\"id\":\"msg_1\"}"
+      }
+     ],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5",
+     "usage": {
+      "input": 100,
+      "output": 30,
+      "cacheRead": 20,
+      "cacheWrite": 0,
+      "reasoning": 10,
+      "totalTokens": 150,
+      "cost": {
+       "input": 0.00019999999999999998,
+       "output": 0.00023999999999999998,
+       "cacheRead": 0.000009999999999999999,
+       "cacheWrite": 0,
+       "total": 0.00045,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 0,
+     "responseId": "resp_1",
+     "rawStopReason": "completed"
+    }
+   }
+  ]
+ }
+}

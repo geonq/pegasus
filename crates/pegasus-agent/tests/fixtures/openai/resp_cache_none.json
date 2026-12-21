@@ -1,0 +1,124 @@
+{
+ "input": {
+  "name": "resp_cache_none",
+  "model": {
+   "baseUrl": "https://mock.openai.test/v1",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "gpt-5",
+   "provider": "openai",
+   "api": "openai-responses",
+   "reasoning": true
+  },
+  "context": {
+   "messages": [
+    {
+     "role": "user",
+     "content": "x",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {
+   "cacheRetention": "none",
+   "sessionId": "sess-2"
+  },
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"role\":\"assistant\",\"content\":[]}}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"hi there\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"hi there\",\"annotations\":[]}]}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"usage\":{\"input_tokens\":120,\"output_tokens\":30,\"total_tokens\":150,\"input_tokens_details\":{\"cached_tokens\":20},\"output_tokens_details\":{\"reasoning_tokens\":10}},\"output\":[]}}\n\n"
+   }
+  ],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "<api-key>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "request",
+    "path": "/v1/responses",
+    "method": "POST",
+    "headers": {
+     "authorization": "Bearer <api-key>",
+     "accept": "application/json",
+     "content-type": "application/json"
+    },
+    "bodyText": "{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"x\"}]}],\"stream\":true,\"store\":false,\"reasoning\":{\"effort\":\"none\"}}"
+   }
+  ],
+  "events": [
+   {
+    "type": "start"
+   },
+   {
+    "type": "text_start",
+    "contentIndex": 0
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 0,
+    "delta": "hi there"
+   },
+   {
+    "type": "text_end",
+    "contentIndex": 0,
+    "content": "hi there"
+   },
+   {
+    "type": "done",
+    "reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "hi there",
+       "textSignature": "{\"v\":1,\"id\":\"msg_1\"}"
+      }
+     ],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5",
+     "usage": {
+      "input": 100,
+      "output": 30,
+      "cacheRead": 20,
+      "cacheWrite": 0,
+      "reasoning": 10,
+      "totalTokens": 150,
+      "cost": {
+       "input": 0.00019999999999999998,
+       "output": 0.00023999999999999998,
+       "cacheRead": 0.000009999999999999999,
+       "cacheWrite": 0,
+       "total": 0.00045,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 0,
+     "responseId": "resp_1",
+     "rawStopReason": "completed"
+    }
+   }
+  ]
+ }
+}

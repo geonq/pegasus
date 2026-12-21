@@ -221,7 +221,7 @@ session/   writer.rs (JSONL v3, byte-compatible), tree.rs (SessionManager: appen
            migration), branch.rs (branch, fork, navigate), context.rs (entries to model context),
            compact.rs (compaction plan; the summary call belongs to loop.rs)
 loop.rs    turn loop: context build, stream, tool dispatch, steering/follow-up queue, abort
-providers/ anthropic.rs openai_responses.rs openai_codex.rs openai_completions.rs google.rs
+providers/ anthropic/ openai/ (responses, codex over SSE, completions) google.rs
            bedrock.rs azure.rs mistral.rs openrouter.rs  + auth.rs (auth.json, OAuth refresh)
            claude_pool.rs (5 slots, quota failover), budget.rs
 tools/     fs.rs (read/ls/edit/write, scoped), shell.rs (pwsh via pi-restricted.exe), web.rs,
