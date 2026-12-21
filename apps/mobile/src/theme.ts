@@ -5,13 +5,8 @@ import { useColorScheme, type TextStyle, type ViewStyle } from "react-native";
  * Every color the app draws comes from these tokens. They are the Pegasus desktop app's "default"
  * theme (black and white with the owner's blue #0253C4), computed by the desktop's own
  * `deriveThemeTokens` (apps/desktop/contracts/theme.ts) from the seeds at its lines 67 and 71, so
- * phone and desktop share one look, light and dark. The desktop CSS variable each key mirrors is in
- * its comment; theme.test.ts fails when a mirrored value drifts from the desktop's.
- *
- * A few dark inks are lifted toward the ink (the desktop's own deepenForContrast rule) because the
- * phone draws them as text on more surfaces than the desktop does: textMuted, accentText, danger,
- * warning, dangerText and lineStrong (LIFTED in theme.test.ts). Change a value here and the whole
- * app follows.
+ * phone and desktop share one look. The desktop CSS variable each key mirrors is in its comment.
+ * Change a value here and the whole app follows.
  */
 export interface Palette {
   /** --main: the chat column and every screen's background. */
@@ -53,7 +48,6 @@ export interface Palette {
   readonly lineStrong: string;
   /** --text-strong: titles and active labels. */
   readonly textStrong: string;
-  /** --muted-strong: tool rows and composer chips, between text and textMuted. */
   readonly textMutedStrong: string;
   /** --muted-soft: hints and disabled text. */
   readonly textSoft: string;
@@ -241,7 +235,6 @@ const dark: Palette = {
   statusNeutral: "rgba(245, 245, 245, 0.34)",
   scrim: "rgba(0, 0, 0, 0.5)",
   codeInline: "rgba(245, 245, 245, 0.08)",
-  // --code-block-bg is black at 25 % over the chat; this is that over --main, opaque.
   codeBlock: "#111111",
   admonitions: {
     note: { color: "#81a8de", backgroundColor: "rgba(21, 96, 200, 0.12)" },
@@ -315,7 +308,6 @@ export const radius = {
   lg2: 16,
   /** --radius-composer */
   composer: 18,
-  /** --radius-composer-inner: the composer's chips and icon buttons (18 minus its 12 inset). */
   composerInner: 6,
   pill: 999,
 } as const;
@@ -449,7 +441,6 @@ export const material = {
     border: "rgba(10, 10, 10, 0.13)",
     highlight: "rgba(255, 255, 255, 0.7)",
   },
-  // The desktop's --float-rim is 8 %; a phone edge needs 3:1 against the glass (theme.test.ts).
   dark: {
     border: "rgba(245, 245, 245, 0.4)",
     highlight: "rgba(255, 255, 255, 0.1)",

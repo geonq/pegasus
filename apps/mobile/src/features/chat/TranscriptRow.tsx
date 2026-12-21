@@ -192,8 +192,6 @@ function ToolRun({
   readonly onToggle: (id: string) => void;
 }) {
   const palette = usePalette();
-  // The desktop's quiet tool-group line (timeline-item.tsx TimelineToolGroupItem): a chevron and one
-  // sentence in --muted-strong, no card; open, it lists each call as the desktop's tool rows.
   const title = toolRunSentence(row.tools, row.running);
   const latest = row.tools[row.tools.length - 1];
   const time = row.durationMs === undefined ? null : formatDuration(row.durationMs);
@@ -264,8 +262,6 @@ function ToolLine({
 }) {
   const palette = usePalette();
   const patch = toolPatch(tool);
-  // The desktop's .timeline-tool row: label in --muted-strong, then the tool's name, quiet
-  // ("Ran npx tsc  Bash"); a running or failed call says so after the name.
   const meta =
     tool.status === "success"
       ? humanToolName(tool.toolName)
@@ -320,7 +316,6 @@ function StatusGlyph({
       </View>
     );
   }
-  // Like the desktop: a finished call needs no badge (a quiet tick), a failure gets a red mark.
   const [name, color, label] =
     status === "error"
       ? (["xmark.circle.fill", palette.danger, "Failed"] as const)
@@ -352,7 +347,6 @@ const styles = StyleSheet.create({
   },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
   userColumn: { alignItems: "flex-end", gap: spacing.xs, paddingVertical: spacing.xs },
-  // .timeline-item__bubble: --surface-muted, --radius-xl, 12/16 padding, no border.
   userBubble: {
     maxWidth: "86%",
     borderRadius: radius.md,
@@ -370,7 +364,6 @@ const styles = StyleSheet.create({
   },
   italic: { fontStyle: "italic" },
   thinkingLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
-  // A 44 pt tap target around the desktop's 24 px line.
   toolHeader: {
     minHeight: hitSize.min,
     flexDirection: "row",
@@ -378,7 +371,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm2,
   },
   toolTitles: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  // .timeline-tool-group__calls: inset 20 px under the chevron, with the desktop's guide line.
   toolList: {
     marginLeft: spacing.sm,
     paddingLeft: spacing.md,

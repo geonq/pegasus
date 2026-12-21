@@ -394,7 +394,6 @@ export function Composer({
           <VoiceStatus voice={voice} />
         ) : null}
 
-        {/* The desktop's .composer__footer-row: model, effort, permission left; attach, mic, send right. */}
         <View style={styles.toolbar}>
           <View style={styles.pills}>
             <Pill
@@ -511,10 +510,6 @@ interface PillProps {
   readonly onPress?: () => void;
 }
 
-/**
- * A toolbar control like the desktop's .model-selector__badge and .composer__attach: no fill or
- * border at rest, --muted-strong ink, the composer's inner radius; pressing shows the overlay.
- */
 function Pill({ icon, lead, label, round, disabled, sections, onPress, ...a11y }: PillProps) {
   const palette = usePalette();
   const face = round ? (
@@ -707,7 +702,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  // .composer__surface: --radius-composer with the 12 px --composer-inset (8 + the field's 4).
   card: {
     borderRadius: radius.composer,
     paddingTop: spacing.xs,
@@ -745,7 +739,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.xxs,
   },
-  // .model-selector__badge: 32 px tall, 10 px sides, 4 px gap, medium weight, -0.01em tracking.
   pill: {
     minHeight: hitSize.compact,
     flexDirection: "row",

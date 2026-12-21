@@ -219,14 +219,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
   },
-  // .settings-section__title: --fg-strong, medium weight; the group sits 10 px under it.
   headerText: { fontWeight: "500", flexShrink: 1 },
   groupWrap: { gap: spacing.md2 },
-  // .settings-group: --surface, a --border-default hairline, --radius-2xl, --border-light rules.
   group: { borderRadius: radius.float, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: spacing.lg },
   footer: { paddingHorizontal: spacing.lg },
-  // .settings-row: at least 48 tall, 12/16 padding.
   row: {
     minHeight: 48,
     flexDirection: "row",
