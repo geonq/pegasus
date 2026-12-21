@@ -1,0 +1,287 @@
+{
+ "input": {
+  "name": "comp_tool_use",
+  "model": {
+   "baseUrl": "https://mock.openai.test/v1",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "gpt-4.1-mini",
+   "provider": "openai",
+   "api": "openai-completions",
+   "reasoning": false
+  },
+  "context": {
+   "systemPrompt": "sys",
+   "tools": [
+    {
+     "name": "read",
+     "description": "Read a file",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "path"
+      ]
+     }
+    },
+    {
+     "name": "bash",
+     "description": "Run a command",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "command": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "command"
+      ]
+     }
+    }
+   ],
+   "messages": [
+    {
+     "role": "user",
+     "content": "read it",
+     "timestamp": 1
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "ok"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_1",
+       "name": "read",
+       "arguments": {
+        "path": "a.txt"
+       }
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "openai",
+     "model": "gpt-4.1-mini",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 2
+    },
+    {
+     "role": "toolResult",
+     "toolCallId": "call_1",
+     "toolName": "read",
+     "content": [
+      {
+       "type": "text",
+       "text": "line1"
+      },
+      {
+       "type": "image",
+       "data": "iVBORw0KGgo=",
+       "mimeType": "image/png"
+      }
+     ],
+     "isError": false,
+     "timestamp": 3
+    },
+    {
+     "role": "user",
+     "content": "now run ls",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {
+   "toolChoice": "auto"
+  },
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"running \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ls\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"bash\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"comm\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_3\",\"type\":\"function\",\"function\":{\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"b\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"and\\\":\\\"ls\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"model\":\"gpt-4.1-mini\",\"choices\":[],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":20,\"total_tokens\":120,\"prompt_tokens_details\":{\"cached_tokens\":30},\"completion_tokens_details\":{\"reasoning_tokens\":5}}}\n\ndata: [DONE]\n\n"
+   }
+  ],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "<api-key>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "request",
+    "path": "/v1/chat/completions",
+    "method": "POST",
+    "headers": {
+     "authorization": "Bearer <api-key>",
+     "accept": "application/json",
+     "content-type": "application/json"
+    },
+    "bodyText": "{\"model\":\"gpt-4.1-mini\",\"messages\":[{\"role\":\"system\",\"content\":\"sys\"},{\"role\":\"user\",\"content\":\"read it\"},{\"role\":\"assistant\",\"content\":\"ok\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"line1\",\"tool_call_id\":\"call_1\"},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Attached image(s) from tool result:\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,iVBORw0KGgo=\"}}]},{\"role\":\"user\",\"content\":\"now run ls\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"read\",\"description\":\"Read a file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}},{\"type\":\"function\",\"function\":{\"name\":\"bash\",\"description\":\"Run a command\",\"parameters\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}}}],\"tool_choice\":\"auto\"}"
+   }
+  ],
+  "events": [
+   {
+    "type": "start"
+   },
+   {
+    "type": "text_start",
+    "contentIndex": 0
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 0,
+    "delta": "running "
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 0,
+    "delta": "ls"
+   },
+   {
+    "type": "toolcall_start",
+    "contentIndex": 1
+   },
+   {
+    "type": "toolcall_delta",
+    "contentIndex": 1,
+    "delta": ""
+   },
+   {
+    "type": "toolcall_delta",
+    "contentIndex": 1,
+    "delta": "{\"comm"
+   },
+   {
+    "type": "toolcall_start",
+    "contentIndex": 2
+   },
+   {
+    "type": "toolcall_delta",
+    "contentIndex": 2,
+    "delta": "{\"path\":\"b\"}"
+   },
+   {
+    "type": "toolcall_delta",
+    "contentIndex": 1,
+    "delta": "and\":\"ls\"}"
+   },
+   {
+    "type": "text_end",
+    "contentIndex": 0,
+    "content": "running ls"
+   },
+   {
+    "type": "toolcall_end",
+    "contentIndex": 1,
+    "toolCall": {
+     "type": "toolCall",
+     "id": "call_2",
+     "name": "bash",
+     "arguments": {
+      "command": "ls"
+     }
+    }
+   },
+   {
+    "type": "toolcall_end",
+    "contentIndex": 2,
+    "toolCall": {
+     "type": "toolCall",
+     "id": "call_3",
+     "name": "read",
+     "arguments": {
+      "path": "b"
+     }
+    }
+   },
+   {
+    "type": "done",
+    "reason": "toolUse",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "running ls"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_2",
+       "name": "bash",
+       "arguments": {
+        "command": "ls"
+       }
+      },
+      {
+       "type": "toolCall",
+       "id": "call_3",
+       "name": "read",
+       "arguments": {
+        "path": "b"
+       }
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "openai",
+     "model": "gpt-4.1-mini",
+     "usage": {
+      "input": 70,
+      "output": 20,
+      "cacheRead": 30,
+      "cacheWrite": 0,
+      "reasoning": 5,
+      "totalTokens": 120,
+      "cost": {
+       "input": 0.00014,
+       "output": 0.00015999999999999999,
+       "cacheRead": 0.000014999999999999999,
+       "cacheWrite": 0,
+       "total": 0.00031499999999999996,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 0,
+     "responseId": "chatcmpl-1",
+     "rawStopReason": "tool_calls"
+    }
+   }
+  ]
+ }
+}

@@ -9,7 +9,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use tokio::sync::mpsc::UnboundedSender;
 
 pub use request::{Context, StreamOptions, build_headers, build_params, from_claude_code_name, is_oauth_token};
-pub use stream::{Accumulator, Event};
+pub use stream::{Accumulator, Event, new_output};
 
 use super::auth::AnthropicAuth;
 use super::retry::{ApiError, is_retryable, retry_delay_ms};

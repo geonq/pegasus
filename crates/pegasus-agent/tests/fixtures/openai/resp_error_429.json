@@ -1,0 +1,96 @@
+{
+ "input": {
+  "name": "resp_error_429",
+  "model": {
+   "baseUrl": "https://mock.openai.test/v1",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "gpt-5",
+   "provider": "openai",
+   "api": "openai-responses",
+   "reasoning": true
+  },
+  "context": {
+   "messages": [
+    {
+     "role": "user",
+     "content": "x",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {},
+  "responses": [
+   {
+    "status": 429,
+    "headers": {
+     "content-type": "application/json",
+     "retry-after": "1"
+    },
+    "body": "{\"error\":{\"message\":\"Rate limited\",\"type\":\"invalid_request_error\",\"code\":\"rate_limit_exceeded\"}}"
+   }
+  ],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "<api-key>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "request",
+    "path": "/v1/responses",
+    "method": "POST",
+    "headers": {
+     "authorization": "Bearer <api-key>",
+     "accept": "application/json",
+     "content-type": "application/json"
+    },
+    "bodyText": "{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"x\"}]}],\"stream\":true,\"store\":false,\"reasoning\":{\"effort\":\"none\"}}"
+   }
+  ],
+  "events": [
+   {
+    "type": "error",
+    "reason": "error",
+    "error": {
+     "role": "assistant",
+     "content": [],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "error",
+     "timestamp": 0,
+     "errorMessage": "OpenAI API error (429): {\"message\":\"Rate limited\",\"type\":\"invalid_request_error\",\"code\":\"rate_limit_exceeded\"}"
+    }
+   }
+  ]
+ }
+}
