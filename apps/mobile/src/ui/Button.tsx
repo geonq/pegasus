@@ -125,7 +125,6 @@ export function IconButton({
 }
 
 const styles = StyleSheet.create({
-  // .button: --radius-md (8); 44 pt tall on the phone.
   button: {
     minHeight: hitSize.min,
     paddingHorizontal: spacing.lg,

@@ -50,7 +50,6 @@ export function TurnBar({
       : row.verdict === "stopped"
         ? palette.warningText
         : palette.textSoft;
-  // .timeline-turn-marker: a --line rule each side of a quiet --muted-soft label.
   const content = (
     <>
       <View style={styles.barRule}>

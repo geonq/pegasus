@@ -458,7 +458,6 @@ export function ShowMoreRow({
 const STATUS_COLUMN = 32;
 
 const styles = StyleSheet.create({
-  // The desktop's floating card gutter (--float-gap, 8).
   card: {
     marginHorizontal: spacing.gutter,
     borderLeftWidth: StyleSheet.hairlineWidth,

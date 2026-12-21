@@ -229,7 +229,6 @@ export function VoiceButton({ voice, disabled }: { voice: VoiceInput; disabled: 
       onPress={voice.toggle}
       style={[styles.round, { opacity: off ? 0.45 : 1 }]}
     >
-      {/* Borderless like the desktop's composer icon buttons; red only while it records. */}
       <View style={[styles.roundFill, recording ? { backgroundColor: palette.danger } : null]}>
         <Icon
           color={recording ? palette.onPrimary : palette.textMutedStrong}

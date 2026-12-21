@@ -240,7 +240,6 @@ test("dark text, semantic inks and code syntax meet contrast minimums", () => {
   );
 });
 
-// Phone palette key -> the desktop token it mirrors. One source: the desktop's derived default theme.
 const MIRRORS: Readonly<Record<string, `--${string}`>> = {
   background: "--main",
   surface: "--surface-muted",
@@ -272,7 +271,6 @@ const MIRRORS: Readonly<Record<string, `--${string}`>> = {
   codeInline: "--code-inline-bg",
 };
 
-// Dark inks the phone lifts toward the ink for contrast on more surfaces (theme.ts header).
 const LIFTED: Readonly<Record<string, ReadonlySet<string>>> = {
   light: new Set(),
   dark: new Set(["textMuted", "accentText", "danger", "warning", "dangerText", "lineStrong"]),

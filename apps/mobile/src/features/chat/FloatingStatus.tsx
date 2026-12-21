@@ -70,9 +70,8 @@ export function FloatingStatus({
 }
 
 /**
- * The desktop's "New activity below" pill (.timeline-jump on the polish.css glass), shown once the
- * person has scrolled up. It floats on its own over the transcript (the chat screen centres it), so
- * it never takes a row in the composer stack or moves the pills.
+ * Jump to latest, shown once the person has scrolled up. It floats on its own over the transcript
+ * (the chat screen places it), so it never takes a row in the composer stack or moves the pills.
  */
 export function JumpToLatest({
   unread = 0,
@@ -136,7 +135,6 @@ const styles = StyleSheet.create({
   semibold: { fontWeight: "600" },
   tabular: { fontVariant: ["tabular-nums"] },
   jump: { borderRadius: radius.pill },
-  // .timeline-jump: 10/16 padding, pill, label in --fg-strong semibold.
   jumpInner: {
     minHeight: hitSize.min,
     flexDirection: "row",
