@@ -1,226 +1,219 @@
 {
- "input": {
-  "name": "oauth_claude_code_names",
-  "model": {
-   "id": "claude-sonnet-4-5",
-   "provider": "anthropic",
-   "api": "anthropic-messages",
-   "baseUrl": "https://mock.anthropic.test",
-   "reasoning": false,
-   "input": [
-    "text",
-    "image"
-   ],
-   "maxTokens": 1000,
-   "contextWindow": 200000,
-   "cost": {
-    "input": 3,
-    "output": 15,
-    "cacheRead": 0.3,
-    "cacheWrite": 3.75
-   }
-  },
-  "context": {
-   "systemPrompt": "agent prompt",
-   "tools": [
-    {
-     "name": "read",
-     "description": "Read a file",
-     "parameters": {
-      "type": "object",
-      "properties": {
-       "path": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "path"
-      ]
-     }
+  "input": {
+    "name": "oauth_claude_code_names",
+    "model": {
+      "id": "claude-sonnet-4-5",
+      "provider": "anthropic",
+      "api": "anthropic-messages",
+      "baseUrl": "https://mock.anthropic.test",
+      "reasoning": false,
+      "input": ["text", "image"],
+      "maxTokens": 1000,
+      "contextWindow": 200000,
+      "cost": {
+        "input": 3,
+        "output": 15,
+        "cacheRead": 0.3,
+        "cacheWrite": 3.75
+      }
     },
-    {
-     "name": "bash",
-     "description": "Run a command",
-     "parameters": {
-      "type": "object",
-      "properties": {
-       "command": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "command"
+    "context": {
+      "systemPrompt": "agent prompt",
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": ["path"]
+          }
+        },
+        {
+          "name": "bash",
+          "description": "Run a command",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              }
+            },
+            "required": ["command"],
+            "$defs": {
+              "x": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "custom_tool",
+          "description": "c",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
       ],
-      "$defs": {
-       "x": {
-        "type": "string"
-       }
-      }
-     }
+      "messages": [
+        {
+          "role": "user",
+          "content": "go",
+          "timestamp": 1
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "toolu_a",
+              "name": "read",
+              "arguments": {
+                "path": "x"
+              }
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-sonnet-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "toolUse",
+          "timestamp": 2
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "toolu_a",
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "data"
+            }
+          ],
+          "isError": false,
+          "timestamp": 3
+        },
+        {
+          "role": "user",
+          "content": "next",
+          "timestamp": 1
+        }
+      ]
     },
-    {
-     "name": "custom_tool",
-     "description": "c",
-     "parameters": {
-      "type": "object",
-      "properties": {}
-     }
-    }
-   ],
-   "messages": [
-    {
-     "role": "user",
-     "content": "go",
-     "timestamp": 1
-    },
-    {
-     "role": "assistant",
-     "content": [
+    "options": {},
+    "responses": [
       {
-       "type": "toolCall",
-       "id": "toolu_a",
-       "name": "read",
-       "arguments": {
-        "path": "x"
-       }
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":2}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_b\",\"name\":\"Bash\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"command\\\":\\\"pwd\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":20}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
       }
-     ],
-     "api": "anthropic-messages",
-     "provider": "anthropic",
-     "model": "claude-sonnet-4-5",
-     "usage": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
-      "cacheWrite": 0,
-      "totalTokens": 0,
-      "cost": {
-       "input": 0,
-       "output": 0,
-       "cacheRead": 0,
-       "cacheWrite": 0,
-       "total": 0
-      }
-     },
-     "stopReason": "toolUse",
-     "timestamp": 2
-    },
-    {
-     "role": "toolResult",
-     "toolCallId": "toolu_a",
-     "toolName": "read",
-     "content": [
-      {
-       "type": "text",
-       "text": "data"
-      }
-     ],
-     "isError": false,
-     "timestamp": 3
-    },
-    {
-     "role": "user",
-     "content": "next",
-     "timestamp": 1
-    }
-   ]
+    ],
+    "apiKeyPlaceholder": "<oauth-old>"
   },
-  "options": {},
-  "responses": [
-   {
-    "status": 200,
-    "headers": {
-     "content-type": "text/event-stream"
-    },
-    "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":2}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_b\",\"name\":\"Bash\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"command\\\":\\\"pwd\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":20}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
-   }
-  ],
-  "apiKeyPlaceholder": "<oauth-old>"
- },
- "expected": {
-  "requests": [
-   {
-    "kind": "messages",
-    "path": "/v1/messages?beta=true",
-    "method": "POST",
-    "headers": {
-     "authorization": "Bearer <oauth-old>",
-     "anthropic-beta": "claude-code-20250219,oauth-2025-04-20",
-     "anthropic-version": "2023-06-01",
-     "accept": "application/json",
-     "anthropic-dangerous-direct-browser-access": "true",
-     "content-type": "application/json",
-     "x-app": "cli",
-     "user-agent": "claude-cli/2.1.322"
-    },
-    "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":\"go\"},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_a\",\"name\":\"Read\",\"input\":{\"path\":\"x\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_a\",\"content\":\"data\",\"is_error\":false}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"next\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"You are Claude Code, Anthropic's official CLI for Claude.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"agent prompt\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"tools\":[{\"name\":\"Read\",\"description\":\"Read a file\",\"eager_input_streaming\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}},{\"name\":\"Bash\",\"description\":\"Run a command\",\"eager_input_streaming\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"$defs\":{\"x\":{\"type\":\"string\"}}}},{\"name\":\"custom_tool\",\"description\":\"c\",\"eager_input_streaming\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{},\"required\":[]},\"cache_control\":{\"type\":\"ephemeral\"}}]}"
-   }
-  ],
-  "events": [
-   {
-    "type": "start"
-   },
-   {
-    "type": "toolcall_start",
-    "contentIndex": 0
-   },
-   {
-    "type": "toolcall_delta",
-    "contentIndex": 0,
-    "delta": "{\"command\":\"pwd\"}"
-   },
-   {
-    "type": "toolcall_end",
-    "contentIndex": 0,
-    "toolCall": {
-     "type": "toolCall",
-     "id": "toolu_b",
-     "name": "bash",
-     "arguments": {
-      "command": "pwd"
-     }
-    }
-   },
-   {
-    "type": "done",
-    "reason": "toolUse",
-    "message": {
-     "role": "assistant",
-     "content": [
+  "expected": {
+    "requests": [
       {
-       "type": "toolCall",
-       "id": "toolu_b",
-       "name": "bash",
-       "arguments": {
-        "command": "pwd"
-       }
+        "kind": "messages",
+        "path": "/v1/messages?beta=true",
+        "method": "POST",
+        "headers": {
+          "authorization": "Bearer <oauth-old>",
+          "anthropic-beta": "claude-code-20250219,oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "accept": "application/json",
+          "anthropic-dangerous-direct-browser-access": "true",
+          "content-type": "application/json",
+          "x-app": "cli",
+          "user-agent": "claude-cli/2.1.322"
+        },
+        "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":\"go\"},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_a\",\"name\":\"Read\",\"input\":{\"path\":\"x\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_a\",\"content\":\"data\",\"is_error\":false}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"next\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"You are Claude Code, Anthropic's official CLI for Claude.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"agent prompt\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"tools\":[{\"name\":\"Read\",\"description\":\"Read a file\",\"eager_input_streaming\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}},{\"name\":\"Bash\",\"description\":\"Run a command\",\"eager_input_streaming\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"$defs\":{\"x\":{\"type\":\"string\"}}}},{\"name\":\"custom_tool\",\"description\":\"c\",\"eager_input_streaming\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{},\"required\":[]},\"cache_control\":{\"type\":\"ephemeral\"}}]}"
       }
-     ],
-     "api": "anthropic-messages",
-     "provider": "anthropic",
-     "model": "claude-sonnet-4-5",
-     "usage": {
-      "input": 12,
-      "output": 20,
-      "cacheRead": 4,
-      "cacheWrite": 2,
-      "totalTokens": 38,
-      "cost": {
-       "input": 0.000036,
-       "output": 0.00030000000000000003,
-       "cacheRead": 0.0000012,
-       "cacheWrite": 0.0000075,
-       "total": 0.00034470000000000003,
-       "totalFromProvider": false
+    ],
+    "events": [
+      {
+        "type": "start"
       },
-      "cacheWrite1h": 0
-     },
-     "stopReason": "toolUse",
-     "timestamp": 0,
-     "responseId": "msg_1",
-     "rawStopReason": "tool_use"
-    }
-   }
-  ]
- }
+      {
+        "type": "toolcall_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 0,
+        "delta": "{\"command\":\"pwd\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 0,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "toolu_b",
+          "name": "bash",
+          "arguments": {
+            "command": "pwd"
+          }
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "toolu_b",
+              "name": "bash",
+              "arguments": {
+                "command": "pwd"
+              }
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-sonnet-4-5",
+          "usage": {
+            "input": 12,
+            "output": 20,
+            "cacheRead": 4,
+            "cacheWrite": 2,
+            "totalTokens": 38,
+            "cost": {
+              "input": 0.000036,
+              "output": 0.00030000000000000003,
+              "cacheRead": 0.0000012,
+              "cacheWrite": 0.0000075,
+              "total": 0.00034470000000000003,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "toolUse",
+          "timestamp": 0,
+          "responseId": "msg_1",
+          "rawStopReason": "tool_use"
+        }
+      }
+    ]
+  }
 }

@@ -1,118 +1,115 @@
 {
- "input": {
-  "name": "oauth_refresh_fails",
-  "model": {
-   "id": "claude-sonnet-4-5",
-   "provider": "anthropic",
-   "api": "anthropic-messages",
-   "baseUrl": "https://mock.anthropic.test",
-   "reasoning": false,
-   "input": [
-    "text",
-    "image"
-   ],
-   "maxTokens": 1000,
-   "contextWindow": 200000,
-   "cost": {
-    "input": 3,
-    "output": 15,
-    "cacheRead": 0.3,
-    "cacheWrite": 3.75
-   }
-  },
-  "context": {
-   "messages": [
-    {
-     "role": "user",
-     "content": "x",
-     "timestamp": 1
-    }
-   ]
-  },
-  "auth": {
-   "type": "oauth",
-   "access": "sk-ant-oat01-FAKE-OLD",
-   "refresh": "FAKE-REFRESH-OLD",
-   "expires": "future"
-  },
-  "refresh": {
-   "status": 400,
-   "body": {
-    "error": "invalid_grant"
-   }
-  },
-  "responses": [
-   {
-    "status": 401,
-    "headers": {
-     "content-type": "application/json"
-    },
-    "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"OAuth token has expired\"}}"
-   }
-  ],
-  "options": {}
- },
- "expected": {
-  "requests": [
-   {
-    "kind": "messages",
-    "path": "/v1/messages?beta=true",
-    "method": "POST",
-    "headers": {
-     "authorization": "Bearer <oauth-old>",
-     "anthropic-beta": "claude-code-20250219,oauth-2025-04-20",
-     "anthropic-version": "2023-06-01",
-     "accept": "application/json",
-     "anthropic-dangerous-direct-browser-access": "true",
-     "content-type": "application/json",
-     "x-app": "cli",
-     "user-agent": "claude-cli/2.1.322"
-    },
-    "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"x\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"You are Claude Code, Anthropic's official CLI for Claude.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}"
-   },
-   {
-    "kind": "refresh",
-    "path": "/v1/oauth/token",
-    "method": "POST",
-    "bodyText": "{\"grant_type\":\"refresh_token\",\"client_id\":\"9d1c250a-e61b-44d9-88ed-5944d1962f5e\",\"refresh_token\":\"<refresh-old>\"}"
-   }
-  ],
-  "events": [
-   {
-    "type": "error",
-    "reason": "error",
-    "error": {
-     "role": "assistant",
-     "content": [],
-     "api": "anthropic-messages",
-     "provider": "anthropic",
-     "model": "claude-sonnet-4-5",
-     "usage": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
-      "cacheWrite": 0,
-      "totalTokens": 0,
+  "input": {
+    "name": "oauth_refresh_fails",
+    "model": {
+      "id": "claude-sonnet-4-5",
+      "provider": "anthropic",
+      "api": "anthropic-messages",
+      "baseUrl": "https://mock.anthropic.test",
+      "reasoning": false,
+      "input": ["text", "image"],
+      "maxTokens": 1000,
+      "contextWindow": 200000,
       "cost": {
-       "input": 0,
-       "output": 0,
-       "cacheRead": 0,
-       "cacheWrite": 0,
-       "total": 0
+        "input": 3,
+        "output": 15,
+        "cacheRead": 0.3,
+        "cacheWrite": 3.75
       }
-     },
-     "stopReason": "error",
-     "timestamp": 0,
-     "errorMessage": "401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"OAuth token has expired\"}}"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 1
+        }
+      ]
+    },
+    "auth": {
+      "type": "oauth",
+      "access": "sk-ant-oat01-FAKE-OLD",
+      "refresh": "FAKE-REFRESH-OLD",
+      "expires": "future"
+    },
+    "refresh": {
+      "status": 400,
+      "body": {
+        "error": "invalid_grant"
+      }
+    },
+    "responses": [
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"OAuth token has expired\"}}"
+      }
+    ],
+    "options": {}
+  },
+  "expected": {
+    "requests": [
+      {
+        "kind": "messages",
+        "path": "/v1/messages?beta=true",
+        "method": "POST",
+        "headers": {
+          "authorization": "Bearer <oauth-old>",
+          "anthropic-beta": "claude-code-20250219,oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "accept": "application/json",
+          "anthropic-dangerous-direct-browser-access": "true",
+          "content-type": "application/json",
+          "x-app": "cli",
+          "user-agent": "claude-cli/2.1.322"
+        },
+        "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"x\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"You are Claude Code, Anthropic's official CLI for Claude.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}"
+      },
+      {
+        "kind": "refresh",
+        "path": "/v1/oauth/token",
+        "method": "POST",
+        "bodyText": "{\"grant_type\":\"refresh_token\",\"client_id\":\"9d1c250a-e61b-44d9-88ed-5944d1962f5e\",\"refresh_token\":\"<refresh-old>\"}"
+      }
+    ],
+    "events": [
+      {
+        "type": "error",
+        "reason": "error",
+        "error": {
+          "role": "assistant",
+          "content": [],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-sonnet-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "timestamp": 0,
+          "errorMessage": "401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"OAuth token has expired\"}}"
+        }
+      }
+    ],
+    "authAfter": {
+      "type": "oauth",
+      "access": "<oauth-old>",
+      "refresh": "<refresh-old>",
+      "unchanged": true,
+      "refreshError": "Anthropic token refresh request failed. url=https://platform.claude.com/v1/oauth/token"
     }
-   }
-  ],
-  "authAfter": {
-   "type": "oauth",
-   "access": "<oauth-old>",
-   "refresh": "<refresh-old>",
-   "unchanged": true,
-   "refreshError": "Anthropic token refresh request failed. url=https://platform.claude.com/v1/oauth/token"
   }
- }
 }

@@ -1,223 +1,218 @@
 {
- "input": {
-  "name": "tool_args_repair",
-  "model": {
-   "id": "claude-sonnet-4-5",
-   "provider": "anthropic",
-   "api": "anthropic-messages",
-   "baseUrl": "https://mock.anthropic.test",
-   "reasoning": false,
-   "input": [
-    "text",
-    "image"
-   ],
-   "maxTokens": 1000,
-   "contextWindow": 200000,
-   "cost": {
-    "input": 3,
-    "output": 15,
-    "cacheRead": 0.3,
-    "cacheWrite": 3.75
-   }
-  },
-  "context": {
-   "tools": [
-    {
-     "name": "bash",
-     "description": "Run a command",
-     "parameters": {
-      "type": "object",
-      "properties": {
-       "command": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "command"
-      ],
-      "$defs": {
-       "x": {
-        "type": "string"
-       }
-      }
-     }
-    }
-   ],
-   "messages": [
-    {
-     "role": "user",
-     "content": "x",
-     "timestamp": 1
-    }
-   ]
-  },
-  "options": {},
-  "responses": [
-   {
-    "status": 200,
-    "headers": {
-     "content-type": "text/event-stream"
-    },
-    "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":2}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"bash\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"command\\\": \\\"echo \\\\d\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t2\",\"name\":\"bash\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"command\\\": \\\"unterminated\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t3\",\"name\":\"bash\",\"input\":{}}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":2}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":3,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t4\",\"name\":\"bash\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":3,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"[1,2]\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":3}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":20}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
-   }
-  ],
-  "apiKeyPlaceholder": "<api-key>"
- },
- "expected": {
-  "requests": [
-   {
-    "kind": "messages",
-    "path": "/v1/messages?beta=true",
-    "method": "POST",
-    "headers": {
-     "x-api-key": "<api-key>",
-     "anthropic-version": "2023-06-01",
-     "accept": "application/json",
-     "anthropic-dangerous-direct-browser-access": "true",
-     "content-type": "application/json"
-    },
-    "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"x\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true,\"tools\":[{\"name\":\"bash\",\"description\":\"Run a command\",\"eager_input_streaming\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"$defs\":{\"x\":{\"type\":\"string\"}}},\"cache_control\":{\"type\":\"ephemeral\"}}]}"
-   }
-  ],
-  "events": [
-   {
-    "type": "start"
-   },
-   {
-    "type": "toolcall_start",
-    "contentIndex": 0
-   },
-   {
-    "type": "toolcall_delta",
-    "contentIndex": 0,
-    "delta": "{\"command\": \"echo \\d\"}"
-   },
-   {
-    "type": "toolcall_end",
-    "contentIndex": 0,
-    "toolCall": {
-     "type": "toolCall",
-     "id": "t1",
-     "name": "bash",
-     "arguments": {
-      "command": "echo \\d"
-     }
-    }
-   },
-   {
-    "type": "toolcall_start",
-    "contentIndex": 1
-   },
-   {
-    "type": "toolcall_delta",
-    "contentIndex": 1,
-    "delta": "{\"command\": \"unterminated"
-   },
-   {
-    "type": "toolcall_end",
-    "contentIndex": 1,
-    "toolCall": {
-     "type": "toolCall",
-     "id": "t2",
-     "name": "bash",
-     "arguments": {},
-     "argumentsError": "Unterminated string in JSON at position 25 (line 1 column 26)\n\nReceived arguments:\n{\"command\": \"unterminated"
-    }
-   },
-   {
-    "type": "toolcall_start",
-    "contentIndex": 2
-   },
-   {
-    "type": "toolcall_end",
-    "contentIndex": 2,
-    "toolCall": {
-     "type": "toolCall",
-     "id": "t3",
-     "name": "bash",
-     "arguments": {}
-    }
-   },
-   {
-    "type": "toolcall_start",
-    "contentIndex": 3
-   },
-   {
-    "type": "toolcall_delta",
-    "contentIndex": 3,
-    "delta": "[1,2]"
-   },
-   {
-    "type": "toolcall_end",
-    "contentIndex": 3,
-    "toolCall": {
-     "type": "toolCall",
-     "id": "t4",
-     "name": "bash",
-     "arguments": {},
-     "argumentsError": "Tool arguments must be a JSON object\n\nReceived arguments:\n[1,2]"
-    }
-   },
-   {
-    "type": "done",
-    "reason": "toolUse",
-    "message": {
-     "role": "assistant",
-     "content": [
-      {
-       "type": "toolCall",
-       "id": "t1",
-       "name": "bash",
-       "arguments": {
-        "command": "echo \\d"
-       }
-      },
-      {
-       "type": "toolCall",
-       "id": "t2",
-       "name": "bash",
-       "arguments": {},
-       "argumentsError": "Unterminated string in JSON at position 25 (line 1 column 26)\n\nReceived arguments:\n{\"command\": \"unterminated"
-      },
-      {
-       "type": "toolCall",
-       "id": "t3",
-       "name": "bash",
-       "arguments": {}
-      },
-      {
-       "type": "toolCall",
-       "id": "t4",
-       "name": "bash",
-       "arguments": {},
-       "argumentsError": "Tool arguments must be a JSON object\n\nReceived arguments:\n[1,2]"
-      }
-     ],
-     "api": "anthropic-messages",
-     "provider": "anthropic",
-     "model": "claude-sonnet-4-5",
-     "usage": {
-      "input": 12,
-      "output": 20,
-      "cacheRead": 4,
-      "cacheWrite": 2,
-      "totalTokens": 38,
+  "input": {
+    "name": "tool_args_repair",
+    "model": {
+      "id": "claude-sonnet-4-5",
+      "provider": "anthropic",
+      "api": "anthropic-messages",
+      "baseUrl": "https://mock.anthropic.test",
+      "reasoning": false,
+      "input": ["text", "image"],
+      "maxTokens": 1000,
+      "contextWindow": 200000,
       "cost": {
-       "input": 0.000036,
-       "output": 0.00030000000000000003,
-       "cacheRead": 0.0000012,
-       "cacheWrite": 0.0000075,
-       "total": 0.00034470000000000003,
-       "totalFromProvider": false
+        "input": 3,
+        "output": 15,
+        "cacheRead": 0.3,
+        "cacheWrite": 3.75
+      }
+    },
+    "context": {
+      "tools": [
+        {
+          "name": "bash",
+          "description": "Run a command",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              }
+            },
+            "required": ["command"],
+            "$defs": {
+              "x": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 1
+        }
+      ]
+    },
+    "options": {},
+    "responses": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":2}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"bash\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"command\\\": \\\"echo \\\\d\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t2\",\"name\":\"bash\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"command\\\": \\\"unterminated\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t3\",\"name\":\"bash\",\"input\":{}}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":2}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":3,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t4\",\"name\":\"bash\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":3,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"[1,2]\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":3}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":20}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      }
+    ],
+    "apiKeyPlaceholder": "<api-key>"
+  },
+  "expected": {
+    "requests": [
+      {
+        "kind": "messages",
+        "path": "/v1/messages?beta=true",
+        "method": "POST",
+        "headers": {
+          "x-api-key": "<api-key>",
+          "anthropic-version": "2023-06-01",
+          "accept": "application/json",
+          "anthropic-dangerous-direct-browser-access": "true",
+          "content-type": "application/json"
+        },
+        "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"x\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true,\"tools\":[{\"name\":\"bash\",\"description\":\"Run a command\",\"eager_input_streaming\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"$defs\":{\"x\":{\"type\":\"string\"}}},\"cache_control\":{\"type\":\"ephemeral\"}}]}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start"
       },
-      "cacheWrite1h": 0
-     },
-     "stopReason": "toolUse",
-     "timestamp": 0,
-     "responseId": "msg_1",
-     "rawStopReason": "tool_use"
-    }
-   }
-  ]
- }
+      {
+        "type": "toolcall_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 0,
+        "delta": "{\"command\": \"echo \\d\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 0,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "t1",
+          "name": "bash",
+          "arguments": {
+            "command": "echo \\d"
+          }
+        }
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "{\"command\": \"unterminated"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 1,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "t2",
+          "name": "bash",
+          "arguments": {},
+          "argumentsError": "Unterminated string in JSON at position 25 (line 1 column 26)\n\nReceived arguments:\n{\"command\": \"unterminated"
+        }
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 2
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 2,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "t3",
+          "name": "bash",
+          "arguments": {}
+        }
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 3
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 3,
+        "delta": "[1,2]"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 3,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "t4",
+          "name": "bash",
+          "arguments": {},
+          "argumentsError": "Tool arguments must be a JSON object\n\nReceived arguments:\n[1,2]"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "t1",
+              "name": "bash",
+              "arguments": {
+                "command": "echo \\d"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "t2",
+              "name": "bash",
+              "arguments": {},
+              "argumentsError": "Unterminated string in JSON at position 25 (line 1 column 26)\n\nReceived arguments:\n{\"command\": \"unterminated"
+            },
+            {
+              "type": "toolCall",
+              "id": "t3",
+              "name": "bash",
+              "arguments": {}
+            },
+            {
+              "type": "toolCall",
+              "id": "t4",
+              "name": "bash",
+              "arguments": {},
+              "argumentsError": "Tool arguments must be a JSON object\n\nReceived arguments:\n[1,2]"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-sonnet-4-5",
+          "usage": {
+            "input": 12,
+            "output": 20,
+            "cacheRead": 4,
+            "cacheWrite": 2,
+            "totalTokens": 38,
+            "cost": {
+              "input": 0.000036,
+              "output": 0.00030000000000000003,
+              "cacheRead": 0.0000012,
+              "cacheWrite": 0.0000075,
+              "total": 0.00034470000000000003,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "toolUse",
+          "timestamp": 0,
+          "responseId": "msg_1",
+          "rawStopReason": "tool_use"
+        }
+      }
+    ]
+  }
 }
