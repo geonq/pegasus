@@ -2006,7 +2006,6 @@
   scroll-padding-bottom: var(--composer-overlap, 0px);
 }
 
-
 .mention-menu {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
