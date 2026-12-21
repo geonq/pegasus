@@ -71,3 +71,6 @@ target/
 /packages/host-protocol/src/state/generated.ts
 # ui-state files as the app writes them; tests/state.rs compares their bytes.
 /crates/pegasus-core/tests/fixtures/
+
+# Recorded from the TS reference and replayed byte for byte by crates/pegasus-agent tests.
+/crates/pegasus-agent/tests/fixtures/
