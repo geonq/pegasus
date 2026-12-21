@@ -3,15 +3,11 @@
 //! Rust host and the TS clients cannot drift apart.
 //!
 //! Envelope (u32 big-endian length, then UTF-8 JSON):
-//! request  `{"v":3,"id":N,"method":"..","params":{..}}`
-//! response `{"v":3,"id":N,"result":..}` or `{"v":3,"id":N,"error":{"code":"..","message":".."}}`
-//! event    `{"v":3,"event":"..","data":..}` (host -> client, no id)
 use crate::state::DesktopAppState;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use ts_rs::TS;
 
-/// v3 added the app state methods (`state.*`) and the `stateUpdate` event.
 pub const PROTOCOL: u32 = 3;
 /// Largest request frame. Remote replies and published states carry up to the remote API's 24 MB
 /// response cap; the pipe/socket only accepts local connections of the same user.
@@ -35,7 +31,6 @@ pub enum ErrorCode {
     SpawnFailed,
     ShuttingDown,
     Internal,
-    /// A known `state.command` kind this host does not run (yet, or ever: window commands stay in Electron).
     UnsupportedCommand,
 }
 
@@ -476,7 +471,6 @@ pub struct AtlasBuildResult {
     pub reused: u32,
     pub scan_ms: u32,
 }
-/// Which state `state.get` returns. Only the desktop app state exists so far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum StateView {
@@ -489,11 +483,8 @@ pub struct StateGetParams {
     pub view: StateView,
 }
 
-/// Generates `StateCommandKind` and its `ALL` list from the variant names.
 macro_rules! state_command_kinds {
     ($($kind:ident),* $(,)?) => {
-        /// One kind per `ipcMain` handler in apps/desktop/electron/ipc/register-desktop-ipc.ts, named
-        /// like its `desktopIpc` key, so the Electron relay is a table (tests/protocol.rs pins the set).
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
         #[serde(rename_all = "camelCase")]
         pub enum StateCommandKind { $($kind),* }
@@ -531,8 +522,6 @@ state_command_kinds! {
     GetFileDiff, StageFile,
 }
 
-/// `{kind, args}`: `args` are the IPC handler's positional arguments, untyped until the owning
-/// module is ported (P3-07..P3-11), which replaces them with typed fields per kind.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 pub struct StateCommandParams {
@@ -542,7 +531,6 @@ pub struct StateCommandParams {
     pub args: Vec<serde_json::Value>,
 }
 
-/// Whatever the IPC handler of that kind returns today.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(type = "unknown")]
 pub struct StateCommandResult(pub serde_json::Value);
@@ -566,9 +554,6 @@ pub enum HostEvent {
         #[ts(type = "unknown[]")]
         args: serde_json::Value,
     },
-    /// The app state moved to revision `rev`: a patch on the previous revision, or the full state
-    /// (first update, or a client that cannot apply the patch). Only `state.subscribe`d connections
-    /// receive it. Arc: the broadcast clones the event once per connection.
     StateUpdate {
         rev: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]

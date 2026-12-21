@@ -200,6 +200,14 @@ index: string, files: number,
  */
 reused: number, scanMs: number, };
 
+export type GitWorktreesParams = { paths: Array<string>, };
+
+export type GitWorktree = { path: string, headSha?: string, branch?: string, prunable: boolean, };
+
+export type GitCheckout = { path: string, canonicalPath: string, commonDir?: string, worktrees: Array<GitWorktree>, error?: string, };
+
+export type GitWorktreesResult = { checkouts: Array<GitCheckout>, };
+
 export type StateView = "desktop";
 
 export type StateGetParams = { view: StateView, };
@@ -337,6 +345,7 @@ export interface HostMethods {
   "usage.scan": { params: Empty; result: UsageScan };
   "files.describe": { params: FilesDescribeParams; result: FilesDescribeResult };
   "atlas.build": { params: AtlasBuildParams; result: AtlasBuildResult };
+  "git.worktrees": { params: GitWorktreesParams; result: GitWorktreesResult };
   "state.get": { params: StateGetParams; result: DesktopAppState };
   "state.subscribe": { params: Empty; result: DesktopAppState };
   "state.command": { params: StateCommandParams; result: StateCommandResult };

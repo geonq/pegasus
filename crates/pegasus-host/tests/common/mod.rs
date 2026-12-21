@@ -1,5 +1,4 @@
 #![allow(dead_code)]
-//! The wire harness: spawn the real binary on a private endpoint and talk the framed protocol to it.
 use serde_json::{json, Value};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -10,7 +9,6 @@ pub fn endpoint(tag: &str) -> String {
     if cfg!(windows) { format!(r"\\.\pipe\pegasus-host-test-{id}") } else { std::env::temp_dir().join(format!("ph-{id}.sock")).to_string_lossy().into() }
 }
 
-/// Kills the host if a test fails midway, so no orphan keeps the test's pipes open.
 pub struct Proc(pub Child);
 impl Drop for Proc {
     fn drop(&mut self) {

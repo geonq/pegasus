@@ -29,7 +29,6 @@ pub struct Conn {
     pub remote_provider: std::sync::atomic::AtomicBool,
     pub name: Mutex<String>,
     pub subs: Mutex<HashSet<String>>,
-    /// Called `state.subscribe` (receives `stateUpdate`).
     pub state_sub: std::sync::atomic::AtomicBool,
 }
 
@@ -73,7 +72,6 @@ pub struct Host {
     pub events: broadcast::Sender<HostEvent>,
     /// `true` once a shutdown is accepted; main exits on it.
     pub exiting: watch::Sender<bool>,
-    /// The app state `state.get` serves. Stays the empty state until the StateOwner (P3-05) owns it.
     pub state: watch::Sender<Arc<DesktopAppState>>,
     /// The supervisor task owns the Node runtime worker and restarts it after a crash.
     _runtime_worker: Option<tokio::task::JoinHandle<()>>,
@@ -418,7 +416,7 @@ impl Host {
             }
             "state.subscribe" => {
                 let _: Empty = parse(params)?;
-                // Subscribe before reading, so an update between the two is delivered, not lost.
+                // why: subscribe before reading, so an update between the two is delivered, not lost.
                 conn.state_sub.store(true, Ordering::SeqCst);
                 to_body(&*self.state.borrow().clone())
             }
@@ -467,7 +465,6 @@ fn review_call(method: &str, params: Params) -> Reply {
     }
 }
 
-/// `{"v":3,"id":N,"result":<body>}` without re-parsing the (possibly large) result body.
 fn envelope(id: u64, reply: Reply) -> Vec<u8> {
     match reply {
         Ok(body) => {
