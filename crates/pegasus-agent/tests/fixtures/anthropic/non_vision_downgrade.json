@@ -1,174 +1,172 @@
 {
- "input": {
-  "name": "non_vision_downgrade",
-  "model": {
-   "id": "claude-sonnet-4-5",
-   "provider": "anthropic",
-   "api": "anthropic-messages",
-   "baseUrl": "https://mock.anthropic.test",
-   "reasoning": false,
-   "input": [
-    "text"
-   ],
-   "maxTokens": 1000,
-   "contextWindow": 200000,
-   "cost": {
-    "input": 3,
-    "output": 15,
-    "cacheRead": 0.3,
-    "cacheWrite": 3.75
-   }
-  },
-  "context": {
-   "messages": [
-    {
-     "role": "user",
-     "content": [
-      {
-       "type": "image",
-       "data": "iVBORw0KGgo=",
-       "mimeType": "image/png"
-      },
-      {
-       "type": "image",
-       "data": "iVBORw0KGgo=",
-       "mimeType": "image/png"
-      },
-      {
-       "type": "text",
-       "text": "what"
-      }
-     ],
-     "timestamp": 1
-    },
-    {
-     "role": "assistant",
-     "content": [
-      {
-       "type": "toolCall",
-       "id": "t",
-       "name": "read",
-       "arguments": {}
-      }
-     ],
-     "api": "anthropic-messages",
-     "provider": "anthropic",
-     "model": "claude-sonnet-4-5",
-     "usage": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
-      "cacheWrite": 0,
-      "totalTokens": 0,
+  "input": {
+    "name": "non_vision_downgrade",
+    "model": {
+      "id": "claude-sonnet-4-5",
+      "provider": "anthropic",
+      "api": "anthropic-messages",
+      "baseUrl": "https://mock.anthropic.test",
+      "reasoning": false,
+      "input": ["text"],
+      "maxTokens": 1000,
+      "contextWindow": 200000,
       "cost": {
-       "input": 0,
-       "output": 0,
-       "cacheRead": 0,
-       "cacheWrite": 0,
-       "total": 0
+        "input": 3,
+        "output": 15,
+        "cacheRead": 0.3,
+        "cacheWrite": 3.75
       }
-     },
-     "stopReason": "toolUse",
-     "timestamp": 2
     },
-    {
-     "role": "toolResult",
-     "toolCallId": "t",
-     "toolName": "read",
-     "content": [
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "image",
+              "data": "iVBORw0KGgo=",
+              "mimeType": "image/png"
+            },
+            {
+              "type": "image",
+              "data": "iVBORw0KGgo=",
+              "mimeType": "image/png"
+            },
+            {
+              "type": "text",
+              "text": "what"
+            }
+          ],
+          "timestamp": 1
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "t",
+              "name": "read",
+              "arguments": {}
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-sonnet-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "toolUse",
+          "timestamp": 2
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "t",
+          "toolName": "read",
+          "content": [
+            {
+              "type": "image",
+              "data": "iVBORw0KGgo=",
+              "mimeType": "image/png"
+            }
+          ],
+          "isError": false,
+          "timestamp": 3
+        }
+      ]
+    },
+    "options": {},
+    "responses": [
       {
-       "type": "image",
-       "data": "iVBORw0KGgo=",
-       "mimeType": "image/png"
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":2}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"hi there\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":20}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
       }
-     ],
-     "isError": false,
-     "timestamp": 3
-    }
-   ]
+    ],
+    "apiKeyPlaceholder": "<api-key>"
   },
-  "options": {},
-  "responses": [
-   {
-    "status": 200,
-    "headers": {
-     "content-type": "text/event-stream"
-    },
-    "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":2}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"hi there\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":20}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
-   }
-  ],
-  "apiKeyPlaceholder": "<api-key>"
- },
- "expected": {
-  "requests": [
-   {
-    "kind": "messages",
-    "path": "/v1/messages?beta=true",
-    "method": "POST",
-    "headers": {
-     "x-api-key": "<api-key>",
-     "anthropic-version": "2023-06-01",
-     "accept": "application/json",
-     "anthropic-dangerous-direct-browser-access": "true",
-     "content-type": "application/json"
-    },
-    "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"(image omitted: model does not support images)\"},{\"type\":\"text\",\"text\":\"what\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"t\",\"name\":\"read\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t\",\"content\":\"(tool image omitted: model does not support images)\",\"is_error\":false,\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true}"
-   }
-  ],
-  "events": [
-   {
-    "type": "start"
-   },
-   {
-    "type": "text_start",
-    "contentIndex": 0
-   },
-   {
-    "type": "text_delta",
-    "contentIndex": 0,
-    "delta": "hi there"
-   },
-   {
-    "type": "text_end",
-    "contentIndex": 0,
-    "content": "hi there"
-   },
-   {
-    "type": "done",
-    "reason": "stop",
-    "message": {
-     "role": "assistant",
-     "content": [
+  "expected": {
+    "requests": [
       {
-       "type": "text",
-       "text": "hi there"
+        "kind": "messages",
+        "path": "/v1/messages?beta=true",
+        "method": "POST",
+        "headers": {
+          "x-api-key": "<api-key>",
+          "anthropic-version": "2023-06-01",
+          "accept": "application/json",
+          "anthropic-dangerous-direct-browser-access": "true",
+          "content-type": "application/json"
+        },
+        "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"(image omitted: model does not support images)\"},{\"type\":\"text\",\"text\":\"what\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"t\",\"name\":\"read\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t\",\"content\":\"(tool image omitted: model does not support images)\",\"is_error\":false,\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true}"
       }
-     ],
-     "api": "anthropic-messages",
-     "provider": "anthropic",
-     "model": "claude-sonnet-4-5",
-     "usage": {
-      "input": 12,
-      "output": 20,
-      "cacheRead": 4,
-      "cacheWrite": 2,
-      "totalTokens": 38,
-      "cost": {
-       "input": 0.000036,
-       "output": 0.00030000000000000003,
-       "cacheRead": 0.0000012,
-       "cacheWrite": 0.0000075,
-       "total": 0.00034470000000000003,
-       "totalFromProvider": false
+    ],
+    "events": [
+      {
+        "type": "start"
       },
-      "cacheWrite1h": 0
-     },
-     "stopReason": "stop",
-     "timestamp": 0,
-     "responseId": "msg_1",
-     "rawStopReason": "end_turn"
-    }
-   }
-  ]
- }
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "hi there"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "hi there"
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "hi there"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-sonnet-4-5",
+          "usage": {
+            "input": 12,
+            "output": 20,
+            "cacheRead": 4,
+            "cacheWrite": 2,
+            "totalTokens": 38,
+            "cost": {
+              "input": 0.000036,
+              "output": 0.00030000000000000003,
+              "cacheRead": 0.0000012,
+              "cacheWrite": 0.0000075,
+              "total": 0.00034470000000000003,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_1",
+          "rawStopReason": "end_turn"
+        }
+      }
+    ]
+  }
 }

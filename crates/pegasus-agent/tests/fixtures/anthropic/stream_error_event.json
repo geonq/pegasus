@@ -1,116 +1,113 @@
 {
- "input": {
-  "name": "stream_error_event",
-  "model": {
-   "id": "claude-sonnet-4-5",
-   "provider": "anthropic",
-   "api": "anthropic-messages",
-   "baseUrl": "https://mock.anthropic.test",
-   "reasoning": false,
-   "input": [
-    "text",
-    "image"
-   ],
-   "maxTokens": 1000,
-   "contextWindow": 200000,
-   "cost": {
-    "input": 3,
-    "output": 15,
-    "cacheRead": 0.3,
-    "cacheWrite": 3.75
-   }
-  },
-  "context": {
-   "messages": [
-    {
-     "role": "user",
-     "content": "x",
-     "timestamp": 1
-    }
-   ]
-  },
-  "options": {},
-  "responses": [
-   {
-    "status": 200,
-    "headers": {
-     "content-type": "text/event-stream"
-    },
-    "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":2}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"par\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n"
-   }
-  ],
-  "apiKeyPlaceholder": "<api-key>"
- },
- "expected": {
-  "requests": [
-   {
-    "kind": "messages",
-    "path": "/v1/messages?beta=true",
-    "method": "POST",
-    "headers": {
-     "x-api-key": "<api-key>",
-     "anthropic-version": "2023-06-01",
-     "accept": "application/json",
-     "anthropic-dangerous-direct-browser-access": "true",
-     "content-type": "application/json"
-    },
-    "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"x\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true}"
-   }
-  ],
-  "events": [
-   {
-    "type": "start"
-   },
-   {
-    "type": "text_start",
-    "contentIndex": 0
-   },
-   {
-    "type": "text_delta",
-    "contentIndex": 0,
-    "delta": "par"
-   },
-   {
-    "type": "text_end",
-    "contentIndex": 0,
-    "content": "par"
-   },
-   {
-    "type": "error",
-    "reason": "error",
-    "error": {
-     "role": "assistant",
-     "content": [
-      {
-       "type": "text",
-       "text": "par"
-      }
-     ],
-     "api": "anthropic-messages",
-     "provider": "anthropic",
-     "model": "claude-sonnet-4-5",
-     "usage": {
-      "input": 12,
-      "output": 1,
-      "cacheRead": 4,
-      "cacheWrite": 2,
-      "totalTokens": 19,
+  "input": {
+    "name": "stream_error_event",
+    "model": {
+      "id": "claude-sonnet-4-5",
+      "provider": "anthropic",
+      "api": "anthropic-messages",
+      "baseUrl": "https://mock.anthropic.test",
+      "reasoning": false,
+      "input": ["text", "image"],
+      "maxTokens": 1000,
+      "contextWindow": 200000,
       "cost": {
-       "input": 0.000036,
-       "output": 0.000015,
-       "cacheRead": 0.0000012,
-       "cacheWrite": 0.0000075,
-       "total": 0.0000597,
-       "totalFromProvider": false
+        "input": 3,
+        "output": 15,
+        "cacheRead": 0.3,
+        "cacheWrite": 3.75
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 1
+        }
+      ]
+    },
+    "options": {},
+    "responses": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":2}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"par\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n"
+      }
+    ],
+    "apiKeyPlaceholder": "<api-key>"
+  },
+  "expected": {
+    "requests": [
+      {
+        "kind": "messages",
+        "path": "/v1/messages?beta=true",
+        "method": "POST",
+        "headers": {
+          "x-api-key": "<api-key>",
+          "anthropic-version": "2023-06-01",
+          "accept": "application/json",
+          "anthropic-dangerous-direct-browser-access": "true",
+          "content-type": "application/json"
+        },
+        "bodyText": "{\"model\":\"claude-sonnet-4-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"x\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":1000,\"stream\":true}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start"
       },
-      "cacheWrite1h": 0
-     },
-     "stopReason": "error",
-     "timestamp": 0,
-     "responseId": "msg_1",
-     "errorMessage": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}"
-    }
-   }
-  ]
- }
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "par"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "par"
+      },
+      {
+        "type": "error",
+        "reason": "error",
+        "error": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "par"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-sonnet-4-5",
+          "usage": {
+            "input": 12,
+            "output": 1,
+            "cacheRead": 4,
+            "cacheWrite": 2,
+            "totalTokens": 19,
+            "cost": {
+              "input": 0.000036,
+              "output": 0.000015,
+              "cacheRead": 0.0000012,
+              "cacheWrite": 0.0000075,
+              "total": 0.0000597,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "error",
+          "timestamp": 0,
+          "responseId": "msg_1",
+          "errorMessage": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}"
+        }
+      }
+    ]
+  }
 }
