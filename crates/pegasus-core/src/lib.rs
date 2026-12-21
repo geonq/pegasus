@@ -2,6 +2,7 @@
 //! session files, shared by the pegasus-host binary and later a native UI.
 pub mod atomic;
 pub mod index;
+pub mod patch;
 pub mod protocol;
 pub mod review_types;
 pub mod rpc;
