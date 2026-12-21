@@ -2,8 +2,7 @@
 mod common;
 use common::*;
 use serde_json::{json, Value};
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::{process::{Command, Stdio}, time::{Duration, Instant}};
 
 
 #[tokio::test(flavor = "multi_thread")]
