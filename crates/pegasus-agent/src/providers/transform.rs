@@ -83,7 +83,7 @@ pub struct TargetModel<'a> {
     pub vision: bool,
 }
 
-pub fn transform_messages(messages: &[Value], model: &TargetModel, normalize_id: &dyn Fn(&str) -> String) -> Vec<Value> {
+pub fn transform_messages(messages: &[Value], model: &TargetModel, normalize_id: &dyn Fn(&str, &Value) -> String) -> Vec<Value> {
     let mut normalized: Vec<Value> = messages
         .iter()
         .map(|m| {
@@ -138,7 +138,7 @@ pub fn transform_messages(messages: &[Value], model: &TargetModel, normalize_id:
                                     call.remove("thoughtSignature");
                                 }
                                 if let Some(id) = str_at(&call, "id") {
-                                    let new = normalize_id(id);
+                                    let new = normalize_id(id, &msg);
                                     if new != id {
                                         id_map.insert(id.to_owned(), new.clone());
                                         call.set("id", s(new));
@@ -225,7 +225,7 @@ mod tests {
             msg(r#"{"role":"assistant","content":[],"stopReason":"error","provider":"p","api":"x","model":"m"}"#),
         ];
         let model = TargetModel { provider: "p", api: "x", id: "m", vision: true };
-        let out = transform_messages(&history, &model, &|id| id.to_owned());
+        let out = transform_messages(&history, &model, &|id, _| id.to_owned());
         let roles: Vec<_> = out.iter().map(|m| str_at(m, "role").unwrap()).collect();
         assert_eq!(roles, ["user", "assistant", "toolResult", "user"]);
         assert_eq!(str_at(&out[2], "toolCallId"), Some("t1"));

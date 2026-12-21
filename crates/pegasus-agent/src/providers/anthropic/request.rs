@@ -389,7 +389,7 @@ pub fn build_params(model: &Value, ctx: &Context, is_oauth: bool, opts: &StreamO
         id: str_at(model, "id").unwrap_or(""),
         vision: model.get("input").and_then(Value::as_array).is_some_and(|a| a.iter().any(|v| v.as_str() == Some("image"))),
     };
-    let transformed = transform_messages(&ctx.messages, &target, &|id| normalize_tool_call_id(id));
+    let transformed = transform_messages(&ctx.messages, &target, &|id, _| normalize_tool_call_id(id));
     let messages = convert_messages(&transformed, is_oauth, cc.as_ref());
     let thinking_disabled = model.get("reasoning").is_some_and(Value::truthy)
         && opts.thinking_enabled == Some(false)

@@ -1,0 +1,285 @@
+{
+ "input": {
+  "name": "resp_tool_use",
+  "model": {
+   "baseUrl": "https://mock.openai.test/v1",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "gpt-5",
+   "provider": "openai",
+   "api": "openai-responses",
+   "reasoning": true
+  },
+  "context": {
+   "systemPrompt": "sys",
+   "tools": [
+    {
+     "name": "read",
+     "description": "Read a file",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "path"
+      ]
+     }
+    },
+    {
+     "name": "bash",
+     "description": "Run a command",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "command": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "command"
+      ]
+     }
+    }
+   ],
+   "messages": [
+    {
+     "role": "user",
+     "content": "read it",
+     "timestamp": 1
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "ok",
+       "textSignature": "{\"v\":1,\"id\":\"msg_prev\",\"phase\":\"commentary\"}"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_1|fc_1",
+       "name": "read",
+       "arguments": {
+        "path": "a.txt"
+       }
+      }
+     ],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 2
+    },
+    {
+     "role": "toolResult",
+     "toolCallId": "call_1|fc_1",
+     "toolName": "read",
+     "content": [
+      {
+       "type": "text",
+       "text": "line1"
+      },
+      {
+       "type": "text",
+       "text": "line2"
+      }
+     ],
+     "isError": false,
+     "timestamp": 3
+    },
+    {
+     "role": "user",
+     "content": "now run ls",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {
+   "toolChoice": "auto",
+   "reasoningEffort": "high",
+   "reasoningSummary": "detailed"
+  },
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"reasoning\",\"id\":\"rs_2\",\"summary\":[]}}\n\nevent: response.reasoning_summary_text.delta\ndata: {\"type\":\"response.reasoning_summary_text.delta\",\"output_index\":0,\"delta\":\"thinking \"}\n\nevent: response.reasoning_summary_text.delta\ndata: {\"type\":\"response.reasoning_summary_text.delta\",\"output_index\":0,\"delta\":\"hard\"}\n\nevent: response.reasoning_summary_part.done\ndata: {\"type\":\"response.reasoning_summary_part.done\",\"output_index\":0}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"reasoning\",\"id\":\"rs_2\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"thinking hard\"}],\"encrypted_content\":\"ENC2\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":1,\"item\":{\"type\":\"message\",\"id\":\"msg_2\",\"role\":\"assistant\",\"content\":[],\"phase\":\"commentary\"}}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"output_index\":1,\"delta\":\"running \"}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"output_index\":1,\"delta\":\"ls\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":{\"type\":\"message\",\"id\":\"msg_2\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"running ls\",\"annotations\":[]}],\"phase\":\"commentary\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":2,\"item\":{\"type\":\"function_call\",\"id\":\"fc_2\",\"call_id\":\"call_2\",\"name\":\"bash\",\"arguments\":\"\"}}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":2,\"delta\":\"{\\\"comm\"}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":2,\"delta\":\"and\\\":\\\"ls -la\\\"}\"}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"output_index\":2,\"arguments\":\"{\\\"command\\\":\\\"ls -la\\\"}\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":2,\"item\":{\"type\":\"function_call\",\"id\":\"fc_2\",\"call_id\":\"call_2\",\"name\":\"bash\",\"arguments\":\"{\\\"command\\\":\\\"ls -la\\\"}\"}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"usage\":{\"input_tokens\":120,\"output_tokens\":30,\"total_tokens\":150,\"input_tokens_details\":{\"cached_tokens\":20},\"output_tokens_details\":{\"reasoning_tokens\":10}},\"output\":[{\"type\":\"reasoning\",\"id\":\"rs_2\",\"encrypted_content\":\"ENC2\"}]}}\n\n"
+   }
+  ],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "<api-key>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "request",
+    "path": "/v1/responses",
+    "method": "POST",
+    "headers": {
+     "authorization": "Bearer <api-key>",
+     "accept": "application/json",
+     "content-type": "application/json"
+    },
+    "bodyText": "{\"model\":\"gpt-5\",\"input\":[{\"role\":\"developer\",\"content\":\"sys\"},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"read it\"}]},{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"ok\",\"annotations\":[]}],\"status\":\"completed\",\"id\":\"msg_prev\",\"phase\":\"commentary\"},{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"call_1\",\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"}\"},{\"type\":\"function_call_output\",\"call_id\":\"call_1\",\"output\":\"line1\\nline2\"},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"now run ls\"}]}],\"stream\":true,\"store\":false,\"tools\":[{\"type\":\"function\",\"name\":\"read\",\"description\":\"Read a file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}},{\"type\":\"function\",\"name\":\"bash\",\"description\":\"Run a command\",\"parameters\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}}],\"tool_choice\":\"auto\",\"reasoning\":{\"effort\":\"high\",\"summary\":\"detailed\"},\"include\":[\"reasoning.encrypted_content\"]}"
+   }
+  ],
+  "events": [
+   {
+    "type": "start"
+   },
+   {
+    "type": "thinking_start",
+    "contentIndex": 0
+   },
+   {
+    "type": "thinking_delta",
+    "contentIndex": 0,
+    "delta": "thinking "
+   },
+   {
+    "type": "thinking_delta",
+    "contentIndex": 0,
+    "delta": "hard"
+   },
+   {
+    "type": "thinking_delta",
+    "contentIndex": 0,
+    "delta": "\n\n"
+   },
+   {
+    "type": "thinking_end",
+    "contentIndex": 0,
+    "content": "thinking hard"
+   },
+   {
+    "type": "text_start",
+    "contentIndex": 1
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 1,
+    "delta": "running "
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 1,
+    "delta": "ls"
+   },
+   {
+    "type": "text_end",
+    "contentIndex": 1,
+    "content": "running ls"
+   },
+   {
+    "type": "toolcall_start",
+    "contentIndex": 2
+   },
+   {
+    "type": "toolcall_delta",
+    "contentIndex": 2,
+    "delta": "{\"comm"
+   },
+   {
+    "type": "toolcall_delta",
+    "contentIndex": 2,
+    "delta": "and\":\"ls -la\"}"
+   },
+   {
+    "type": "toolcall_end",
+    "contentIndex": 2,
+    "toolCall": {
+     "type": "toolCall",
+     "id": "call_2|fc_2",
+     "name": "bash",
+     "arguments": {
+      "command": "ls -la"
+     }
+    }
+   },
+   {
+    "type": "done",
+    "reason": "toolUse",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "thinking hard",
+       "thinkingSignature": "{\"type\":\"reasoning\",\"id\":\"rs_2\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"thinking hard\"}],\"encrypted_content\":\"ENC2\"}"
+      },
+      {
+       "type": "text",
+       "text": "running ls",
+       "textSignature": "{\"v\":1,\"id\":\"msg_2\",\"phase\":\"commentary\"}"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_2|fc_2",
+       "name": "bash",
+       "arguments": {
+        "command": "ls -la"
+       }
+      }
+     ],
+     "api": "openai-responses",
+     "provider": "openai",
+     "model": "gpt-5",
+     "usage": {
+      "input": 100,
+      "output": 30,
+      "cacheRead": 20,
+      "cacheWrite": 0,
+      "reasoning": 10,
+      "totalTokens": 150,
+      "cost": {
+       "input": 0.00019999999999999998,
+       "output": 0.00023999999999999998,
+       "cacheRead": 0.000009999999999999999,
+       "cacheWrite": 0,
+       "total": 0.00045,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 0,
+     "responseId": "resp_1",
+     "rawStopReason": "completed"
+    }
+   }
+  ]
+ }
+}

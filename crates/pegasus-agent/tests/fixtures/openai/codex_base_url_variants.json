@@ -1,0 +1,130 @@
+{
+ "input": {
+  "name": "codex_base_url_variants",
+  "model": {
+   "baseUrl": "https://mock.codex.test/backend-api/codex",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "gpt-5-codex",
+   "provider": "openai-codex",
+   "api": "openai-codex-responses",
+   "reasoning": true
+  },
+  "context": {
+   "messages": [
+    {
+     "role": "user",
+     "content": "x",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {
+   "headers": {
+    "x-extra": "1"
+   }
+  },
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"role\":\"assistant\",\"content\":[]}}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"x\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"x\",\"annotations\":[]}]}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"usage\":{\"input_tokens\":120,\"output_tokens\":30,\"total_tokens\":150,\"input_tokens_details\":{\"cached_tokens\":20},\"output_tokens_details\":{\"reasoning_tokens\":10}},\"output\":[]}}\n\n"
+   }
+  ],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "<jwt>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "request",
+    "path": "/backend-api/codex/responses",
+    "method": "POST",
+    "headers": {
+     "authorization": "Bearer <jwt>",
+     "accept": "text/event-stream",
+     "content-type": "application/json",
+     "content-encoding": "zstd",
+     "openai-beta": "responses=experimental",
+     "chatgpt-account-id": "acct_fake_1",
+     "originator": "pi",
+     "x-extra": "1"
+    },
+    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"instructions\":\"You are a helpful assistant.\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"x\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"reasoning\":{\"effort\":\"none\"}}"
+   }
+  ],
+  "events": [
+   {
+    "type": "start"
+   },
+   {
+    "type": "text_start",
+    "contentIndex": 0
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 0,
+    "delta": "x"
+   },
+   {
+    "type": "text_end",
+    "contentIndex": 0,
+    "content": "x"
+   },
+   {
+    "type": "done",
+    "reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "x",
+       "textSignature": "{\"v\":1,\"id\":\"msg_1\"}"
+      }
+     ],
+     "api": "openai-codex-responses",
+     "provider": "openai-codex",
+     "model": "gpt-5-codex",
+     "usage": {
+      "input": 100,
+      "output": 30,
+      "cacheRead": 20,
+      "cacheWrite": 0,
+      "reasoning": 10,
+      "totalTokens": 150,
+      "cost": {
+       "input": 0.00019999999999999998,
+       "output": 0.00023999999999999998,
+       "cacheRead": 0.000009999999999999999,
+       "cacheWrite": 0,
+       "total": 0.00045,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 0,
+     "responseId": "resp_1",
+     "rawStopReason": "completed"
+    }
+   }
+  ]
+ }
+}

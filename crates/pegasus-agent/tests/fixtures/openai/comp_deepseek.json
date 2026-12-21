@@ -1,0 +1,162 @@
+{
+ "input": {
+  "name": "comp_deepseek",
+  "model": {
+   "baseUrl": "https://api.deepseek.com",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "deepseek-reasoner",
+   "provider": "deepseek",
+   "api": "openai-completions",
+   "reasoning": true
+  },
+  "context": {
+   "messages": [
+    {
+     "role": "user",
+     "content": "x",
+     "timestamp": 1
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "prior",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "deepseek",
+     "model": "deepseek-reasoner",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 2
+    },
+    {
+     "role": "user",
+     "content": "again",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {
+   "reasoningEffort": "medium",
+   "maxTokens": 100
+  },
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi there\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"model\":\"gpt-4.1-mini\",\"choices\":[],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":20,\"total_tokens\":120,\"prompt_tokens_details\":{\"cached_tokens\":30},\"completion_tokens_details\":{\"reasoning_tokens\":5}}}\n\ndata: [DONE]\n\n"
+   }
+  ],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "<api-key>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "request",
+    "path": "/chat/completions",
+    "method": "POST",
+    "headers": {
+     "authorization": "Bearer <api-key>",
+     "accept": "application/json",
+     "content-type": "application/json"
+    },
+    "bodyText": "{\"model\":\"deepseek-reasoner\",\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"a\",\"reasoning_content\":\"prior\"},{\"role\":\"user\",\"content\":\"again\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":100,\"thinking\":{\"type\":\"enabled\"},\"reasoning_effort\":\"medium\"}"
+   }
+  ],
+  "events": [
+   {
+    "type": "start"
+   },
+   {
+    "type": "text_start",
+    "contentIndex": 0
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 0,
+    "delta": "hi there"
+   },
+   {
+    "type": "text_end",
+    "contentIndex": 0,
+    "content": "hi there"
+   },
+   {
+    "type": "done",
+    "reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "hi there"
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "deepseek",
+     "model": "deepseek-reasoner",
+     "usage": {
+      "input": 70,
+      "output": 20,
+      "cacheRead": 30,
+      "cacheWrite": 0,
+      "reasoning": 5,
+      "totalTokens": 120,
+      "cost": {
+       "input": 0.00014,
+       "output": 0.00015999999999999999,
+       "cacheRead": 0.000014999999999999999,
+       "cacheWrite": 0,
+       "total": 0.00031499999999999996,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 0,
+     "responseId": "chatcmpl-1",
+     "responseModel": "gpt-4.1-mini",
+     "rawStopReason": "stop"
+    }
+   }
+  ]
+ }
+}

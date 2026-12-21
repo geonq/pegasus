@@ -122,31 +122,9 @@ impl Accumulator {
     }
 
     fn calculate_cost(&mut self) {
-        let input_tokens = self.usage("input") + self.usage("cacheRead") + self.usage("cacheWrite");
-        let mut rates = self.cost_rates.clone();
-        let mut matched = -1.0;
-        if let Some(tiers) = self.cost_rates.get("tiers").and_then(Value::as_array) {
-            for tier in tiers {
-                let above = tier.get("inputTokensAbove").and_then(Value::as_f64).unwrap_or(f64::NAN);
-                if input_tokens > above && above > matched {
-                    rates = tier.clone();
-                    matched = above;
-                }
-            }
-        }
-        let rate = |k: &str| rates.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
-        let long_write = self.output.get("usage").and_then(|u| u.get("cacheWrite1h")).and_then(Value::as_f64).unwrap_or(0.0);
-        let short_write = self.usage("cacheWrite") - long_write;
-        let input = (rate("input") / 1_000_000.0) * self.usage("input");
-        let output = (rate("output") / 1_000_000.0) * self.usage("output");
-        let cache_read = (rate("cacheRead") / 1_000_000.0) * self.usage("cacheRead");
-        let cache_write = (rate("cacheWrite") * short_write + rate("input") * 2.0 * long_write) / 1_000_000.0;
-        let total = input + output + cache_read + cache_write;
-        if let Some(cost) = self.output.get_mut("usage").and_then(|u| u.get_mut("cost")) {
-            for (k, v) in [("input", input), ("output", output), ("cacheRead", cache_read), ("cacheWrite", cache_write), ("total", total)] {
-                cost.set(k, num(v));
-            }
-            cost.set("totalFromProvider", Value::Bool(false));
+        let rates = self.cost_rates.clone();
+        if let Some(usage) = self.output.get_mut("usage") {
+            crate::providers::calculate_cost(&rates, usage);
         }
     }
 

@@ -1,0 +1,75 @@
+{
+ "input": {
+  "name": "codex_bad_token",
+  "model": {
+   "baseUrl": "https://mock.codex.test/backend-api",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "gpt-5-codex",
+   "provider": "openai-codex",
+   "api": "openai-codex-responses",
+   "reasoning": true
+  },
+  "context": {
+   "messages": [
+    {
+     "role": "user",
+     "content": "x",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {},
+  "responses": [],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "not-a-jwt"
+ },
+ "expected": {
+  "requests": [],
+  "events": [
+   {
+    "type": "error",
+    "reason": "error",
+    "error": {
+     "role": "assistant",
+     "content": [],
+     "api": "openai-codex-responses",
+     "provider": "openai-codex",
+     "model": "gpt-5-codex",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "error",
+     "timestamp": 0,
+     "errorMessage": "Failed to extract accountId from token"
+    }
+   }
+  ]
+ }
+}

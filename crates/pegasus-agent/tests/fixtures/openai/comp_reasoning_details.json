@@ -1,0 +1,170 @@
+{
+ "input": {
+  "name": "comp_reasoning_details",
+  "model": {
+   "baseUrl": "https://mock.openai.test/v1",
+   "input": [
+    "text",
+    "image"
+   ],
+   "maxTokens": 4000,
+   "contextWindow": 200000,
+   "cost": {
+    "input": 2,
+    "output": 8,
+    "cacheRead": 0.5,
+    "cacheWrite": 0
+   },
+   "id": "gpt-4.1-mini",
+   "provider": "openai",
+   "api": "openai-completions",
+   "reasoning": false
+  },
+  "context": {
+   "messages": [
+    {
+     "role": "user",
+     "content": "x",
+     "timestamp": 1
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "d",
+       "thinkingSignature": "[{\"type\":\"reasoning.text\",\"text\":\"rt\",\"signature\":\"s\"}]"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "openai",
+     "model": "gpt-4.1-mini",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 2
+    },
+    {
+     "role": "user",
+     "content": "y",
+     "timestamp": 1
+    }
+   ]
+  },
+  "options": {},
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "content-type": "text/event-stream"
+    },
+    "body": "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"a\"},{\"type\":\"reasoning.text\",\"text\":\"b\"},{\"type\":\"bogus\"}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"x\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4.1-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+   }
+  ],
+  "secrets": {
+   "<api-key>": "sk-FAKE-OPENAI-KEY",
+   "<jwt>": "eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF9mYWtlXzEifX0.FAKESIG",
+   "<chatgpt-token>": "FAKE-CHATGPT-ACCESS-TOKEN",
+   "<header-token>": "FAKE-HEADER-TOKEN"
+  },
+  "apiKeyPlaceholder": "<api-key>"
+ },
+ "expected": {
+  "requests": [
+   {
+    "kind": "request",
+    "path": "/v1/chat/completions",
+    "method": "POST",
+    "headers": {
+     "authorization": "Bearer <api-key>",
+     "accept": "application/json",
+     "content-type": "application/json"
+    },
+    "bodyText": "{\"model\":\"gpt-4.1-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"a\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"rt\",\"signature\":\"s\"}]},{\"role\":\"user\",\"content\":\"y\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false}"
+   }
+  ],
+  "events": [
+   {
+    "type": "start"
+   },
+   {
+    "type": "thinking_start",
+    "contentIndex": 0
+   },
+   {
+    "type": "text_start",
+    "contentIndex": 1
+   },
+   {
+    "type": "text_delta",
+    "contentIndex": 1,
+    "delta": "x"
+   },
+   {
+    "type": "thinking_end",
+    "contentIndex": 0,
+    "content": ""
+   },
+   {
+    "type": "text_end",
+    "contentIndex": 1,
+    "content": "x"
+   },
+   {
+    "type": "done",
+    "reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "",
+       "thinkingSignature": "[{\"type\":\"reasoning.text\",\"text\":\"ab\"}]"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "openai",
+     "model": "gpt-4.1-mini",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 0,
+     "responseId": "chatcmpl-1",
+     "rawStopReason": "stop"
+    }
+   }
+  ]
+ }
+}
