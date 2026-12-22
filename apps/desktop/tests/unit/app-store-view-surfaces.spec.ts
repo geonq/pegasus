@@ -256,10 +256,13 @@ test("a snooze must be in the future and wakes a background thread back as unrea
       (await store.setSessionSnoozed(s2, new Date(Date.now() - 1000).toISOString())).lastError,
     ).toBe("Snooze until a time in the future.");
 
-    const until = new Date(Date.now() + 300).toISOString();
+    const until = new Date(Date.now() + 60_000).toISOString();
     const snoozed = await store.setSessionSnoozed(s2, until);
     expect(session(snoozed, s2)?.snoozedUntil).toBe(until);
     expect(snoozed.snoozedUntilBySession[sessionKey(s2)]).toBe(until);
+
+    // why: a short snooze can already be over when this call returns, so only the wake is checked.
+    await store.setSessionSnoozed(s2, new Date(Date.now() + 300).toISOString());
 
     await expect
       .poll(async () => session(await store.getState(), s2)?.snoozedUntil, { timeout: 5000 })
