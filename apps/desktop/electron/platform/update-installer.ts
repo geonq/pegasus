@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { execFile, spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -11,6 +12,11 @@ import type { UpdateStatus } from "../../contracts/updates";
 import { checkForUpdate, type UpdateCheckResult } from "./update-checker";
 
 const execFileAsync = promisify(execFile);
+const { rm } = (
+  createRequire(__filename)(
+    process.versions.electron ? "original-fs" : "node:fs",
+  ) as typeof import("node:fs")
+).promises;
 const CHECKSUMS_ASSET = "SHA256SUMS.txt";
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const INITIAL_DELAY_MS = 15_000;
@@ -214,7 +220,9 @@ export async function pruneUpdateDownloads(
       .filter((entry) => entry.isDirectory() && entry.name !== currentVersion)
       .map((entry) =>
         rm(path.join(directory, entry.name), { recursive: true, force: true }).catch(
-          () => undefined,
+          (error: unknown) => {
+            console.error("[updates] could not delete an old download", entry.name, error);
+          },
         ),
       ),
   );
