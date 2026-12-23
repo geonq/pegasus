@@ -268,6 +268,36 @@ test("draft changes inside the debounce window make one write, 250 ms after the 
   }
 });
 
+test("steady chat progress saves every 10 s, and a user change still saves after 250 ms", async () => {
+  const { UiStatePersistence } = await jiti.import<
+    typeof import("../../electron/persistence/ui-state-persistence")
+  >("../../electron/persistence/ui-state-persistence.ts");
+  const persistence = new UiStatePersistence({} as never, { userDataDir: tmpdir() });
+  let writes = 0;
+  persistence.persistUiState = async () => {
+    writes += 1;
+  };
+  persistence.persistenceReadiness = "ready";
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    for (let second = 0; second < 30; second += 1) {
+      persistence.schedulePersistProgress();
+      mock.timers.tick(1000);
+    }
+    expect(writes).toBe(3);
+
+    persistence.schedulePersistProgress();
+    persistence.schedulePersistUiState();
+    persistence.schedulePersistProgress();
+    mock.timers.tick(250);
+    expect(writes).toBe(4);
+    mock.timers.tick(20_000);
+    expect(writes).toBe(4);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test("an unreadable ui-state.json stops startup, reports it and is never overwritten", async () => {
   const corrupt = "{ not json";
   const ctx = await createStore({ uiState: corrupt });

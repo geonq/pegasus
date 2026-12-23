@@ -58,6 +58,8 @@ export interface UiStatePersistenceHost {
   persistScheduledTasks(): Promise<void>;
 }
 
+const PROGRESS_SAVE_MS = 10_000;
+
 /** ui-state.json and saved attachments: what the app restores after a restart, and when it writes. */
 export class UiStatePersistence {
   private readonly uiStateFilePath: string;
@@ -329,7 +331,11 @@ export class UiStatePersistence {
     await this.persistUiState();
   }
 
-  schedulePersistUiState(): void {
+  schedulePersistProgress(): void {
+    if (!this.persistUiStateTimer) this.schedulePersistUiState(PROGRESS_SAVE_MS);
+  }
+
+  schedulePersistUiState(delayMs = 250): void {
     if (this.persistenceReadiness !== "ready") {
       return;
     }
@@ -342,7 +348,7 @@ export class UiStatePersistence {
       void this.persistUiState().catch((error: unknown) => {
         console.error("[app-store] persistUiState failed", error);
       });
-    }, 250);
+    }, delayMs);
   }
 
   blockPersistence(): void {
