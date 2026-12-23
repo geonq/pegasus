@@ -14,21 +14,21 @@ import {
   scheduledOriginsByMessageId,
 } from "../../contracts/scheduled-tasks";
 
-import { switchActiveView, updateSnapshot, useDesktopAppState } from "./desktop-app-state";
-
+import {
+  switchActiveView,
+  switchSession,
+  updateSnapshot,
+  useDesktopAppState,
+} from "./desktop-app-state";
 import { DesktopStartupSurface, toStartupSurfaceState } from "./desktop-recovery";
-
 import { buildFileWorkbenchContexts } from "./file-workbench-contexts";
-
 import { canTogglePrimarySidebar } from "./app-shell-utils";
-
 import { useDesktopCommands } from "./use-desktop-commands";
 
 import { RunningLabel } from "../features/conversation/hooks/use-running-label";
 import { chatPromptHistory } from "../features/conversation/prompt-history";
 import { countRender } from "../lib/render-count";
 import { useTypeToFocusComposer } from "../features/conversation/hooks/use-type-to-focus-composer";
-
 import { useTimelineViewport } from "../features/conversation/hooks/use-timeline-viewport";
 
 import { buildDisplayTimelineItems, subagentTitles } from "../features/conversation/timeline-turns";
@@ -1357,7 +1357,7 @@ export default function App() {
     if (target.workspaceId === selectedWorkspace?.id && target.sessionId === selectedSession?.id)
       focusComposer();
 
-    void updateSnapshot(setSnapshot, () => api.selectSession(target)).catch((error: unknown) => {
+    void switchSession(setSnapshot, api, target).catch((error: unknown) => {
       console.error("[renderer] selectSession failed", error);
     });
   };

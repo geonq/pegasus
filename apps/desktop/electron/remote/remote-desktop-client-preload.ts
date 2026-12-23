@@ -1,4 +1,6 @@
 import type { SessionTranscriptDelta } from "./remote-state-delta";
+import { RemoteViewState, type ChatTarget } from "./remote-view-state";
+import type { DesktopStateUpdate } from "../../contracts/state-patch";
 import type { PiDesktopApi } from "../../contracts/ipc";
 import {
   acceptComposerAttachments,
@@ -194,23 +196,160 @@ export function createRemoteDesktopClientApi(
     workspaceId: state.selectedWorkspaceId,
     sessionId: state.selectedSessionId,
   });
-  let lastState: DesktopAppState | null = null;
   let localPreferences: RemoteDesktopClientPreferences | undefined;
   const preferencesReady = getLocalPreferences().then((preferences) => {
     localPreferences = preferences;
     return preferences;
   });
-  const overlayDraft = (state: DesktopAppState): DesktopAppState => ({
+  let draftEdits = 0;
+  const overlay = (state: DesktopAppState): DesktopAppState => ({
     ...state,
+    ...localPreferences,
     composerDraft: localDrafts.get(draftKey(selectedTarget(state))) ?? "",
     composerDraftSyncSource: "state",
+    composerDraftSyncNonce: (state.composerDraftSyncNonce ?? 0) + draftEdits,
     composerAttachments: localAttachments.get(draftKey(selectedTarget(state))) ?? [],
     editingQueuedMessageId: undefined,
   });
+  const view = new RemoteViewState(overlay);
+  const stateListeners = new Set<(update: DesktopStateUpdate) => void>();
+  const transcriptListeners = new Set<(record: SelectedTranscriptRecord | null) => void>();
+  const deltaListeners = new Set<(delta: SessionTranscriptDelta) => void>();
+  let deliveredChat: string | undefined;
+
+  const getState = async (): Promise<DesktopAppState> => {
+    const [state] = await Promise.all([invokeRemote("getState", []), preferencesReady]);
+    view.takeStream(state as DesktopAppState);
+    return view.shownStream()!;
+  };
+  const shownState = async (): Promise<DesktopAppState> => view.shown() ?? (await getState());
+  const publishState = (update: DesktopStateUpdate | null) => {
+    if (update) for (const listener of stateListeners) listener(update);
+  };
+  const publishTranscript = (record: SelectedTranscriptRecord | null) => {
+    deliveredChat = record ? draftKey(record) : undefined;
+    for (const listener of transcriptListeners) listener(record);
+  };
+  const receive = (event: RemoteDesktopEvent) => {
+    if (event.type === "stateChanged") {
+      view.takeStream(event.state);
+      publishState(view.shownStream());
+    } else if (event.type === "statePatch") {
+      const patch = view.takePatch(event.patch);
+      if (patch === "gap") {
+        void getState()
+          .then(publishState)
+          .catch((error: unknown) => console.error("[remote-client] state pull failed", error));
+      } else if (patch !== "old") publishState(patch);
+    } else if (event.type === "selectedTranscriptChanged") {
+      if (view.accepts(event.transcript)) publishTranscript(event.transcript);
+    } else if (event.type === "sessionTranscriptDelta") {
+      if (view.accepts(event.delta)) for (const listener of deltaListeners) listener(event.delta);
+    }
+  };
+  subscribeRemote((event) => {
+    const needsPreferences = event.type === "stateChanged" || event.type === "statePatch";
+    if (localPreferences || !needsPreferences) receive(event);
+    else void preferencesReady.then(() => receive(event)).catch(() => undefined);
+  });
+
+  // why: the host sends to the chat it has open, so a message must not overtake a chat switch.
+  let hostQueue: Promise<unknown> = Promise.resolve();
+  const inOrder = <T>(action: () => Promise<T>): Promise<T> => {
+    const result = hostQueue.then(action);
+    hostQueue = result.catch(() => undefined);
+    return result;
+  };
+  const invokeState = async (
+    method: RemoteDesktopMethod,
+    args: readonly unknown[],
+  ): Promise<DesktopAppState> => {
+    const [state] = await Promise.all([invokeRemote(method, args), preferencesReady]);
+    return state as DesktopAppState;
+  };
+  const runState = async (
+    method: RemoteDesktopMethod,
+    args: readonly unknown[],
+  ): Promise<DesktopAppState> => view.takeReply(await invokeState(method, args));
+  const inShownChat = <T>(action: () => Promise<T>): Promise<T> => {
+    const shown = view.shown();
+    const chat = shown ? selectedTarget(shown) : undefined;
+    return inOrder(async () => {
+      const host = view.hostTarget();
+      if (chat?.sessionId && host && draftKey(host) !== draftKey(chat)) {
+        const state = await runState("selectSession", [chat]);
+        const opened = view.hostTarget() ?? selectedTarget(state);
+        if (draftKey(opened) !== draftKey(chat))
+          throw new Error("The Windows host could not open this chat. Try again.");
+      }
+      return action();
+    });
+  };
+
+  const showHostChat = () => {
+    publishState(view.shownStream());
+    void invokeRemote("getSelectedTranscript", [])
+      .then((record) => {
+        const transcript = record as SelectedTranscriptRecord | null;
+        if (view.accepts(transcript)) publishTranscript(transcript);
+      })
+      .catch((error: unknown) => console.error("[remote-client] transcript pull failed", error));
+  };
+  const openChatNow = (target: ChatTarget): Partial<DesktopAppState> | undefined => {
+    const state = view.shown();
+    const known = state?.workspaces
+      .find((workspace) => workspace.id === target.workspaceId)
+      ?.sessions.some((session) => session.id === target.sessionId);
+    if (!state || !known) return undefined;
+    const changed = draftKey(selectedTarget(state)) !== draftKey(target);
+    if (!changed && state.activeView === "threads") return undefined;
+    view.open(target);
+    if (changed) {
+      deliveredChat = undefined;
+      void invokeRemote("getTranscript", [target])
+        .then((record) => {
+          const now = view.shown();
+          if (!record || !now || deliveredChat === draftKey(target)) return;
+          if (draftKey(selectedTarget(now)) === draftKey(target))
+            publishTranscript(record as SelectedTranscriptRecord);
+        })
+        .catch((error: unknown) => console.error("[remote-client] chat preview failed", error));
+    }
+    return view.chatValues();
+  };
+  const selectSession = (target: ChatTarget): Promise<DesktopAppState> => {
+    const selection = view.pendingFor(target);
+    return inOrder(async () => {
+      if (selection && !view.isPending(selection)) return shownState();
+      let reply: DesktopAppState;
+      try {
+        reply = await invokeState("selectSession", [target]);
+      } catch (error) {
+        if (selection && view.isPending(selection)) {
+          view.release();
+          showHostChat();
+        }
+        throw error;
+      }
+      const moved = !selection || view.confirm(selection, reply);
+      const shown = view.takeReply(reply);
+      if (!moved) showHostChat();
+      return shown;
+    });
+  };
+  const getSelectedTranscript = async (): Promise<SelectedTranscriptRecord | null> => {
+    const shown = view.shown();
+    const chat = shown ? selectedTarget(shown) : undefined;
+    const record = await (chat && view.pendingFor(chat)
+      ? invokeRemote("getTranscript", [chat])
+      : invokeRemote("getSelectedTranscript", []));
+    return record as SelectedTranscriptRecord | null;
+  };
+
   const addLocalAttachments = async (
     incoming: readonly ComposerAttachment[],
   ): Promise<DesktopAppState> => {
-    const state = lastState ?? (await getState());
+    const state = await shownState();
     const key = draftKey(selectedTarget(state));
     const existing = localAttachments.get(key) ?? [];
     const result = incoming.every((attachment) => attachment.kind === "image")
@@ -218,62 +357,39 @@ export function createRemoteDesktopClientApi(
       : { ok: false as const, error: new Error("Only images can be sent to the Windows host.") };
     if (!result.ok) return { ...state, lastError: result.error.message };
     if (incoming.length > 0) localAttachments.set(key, [...existing, ...result.attachments]);
-    lastState = overlayDraft(state);
-    return lastState;
+    return shownState();
   };
   const overlayLocalPreferences = async (state: DesktopAppState) => {
-    const preferences = localPreferences ?? (await preferencesReady);
-    return overlayDraft({ ...state, ...preferences });
-  };
-  const getState = async (): Promise<DesktopAppState> => {
-    const [state] = await Promise.all([invokeRemote("getState", []), preferencesReady]);
-    lastState = await overlayLocalPreferences(state as DesktopAppState);
-    return lastState;
-  };
-  const runState = async (
-    method: RemoteDesktopMethod,
-    args: readonly unknown[],
-  ): Promise<DesktopAppState> => {
-    const [state] = await Promise.all([invokeRemote(method, args), preferencesReady]);
-    lastState = await overlayLocalPreferences(state as DesktopAppState);
-    return lastState;
+    await preferencesReady;
+    return view.takeReply(state);
   };
   const updatePreferences = async (
     patch: RemoteDesktopClientPreferencesPatch,
   ): Promise<DesktopAppState> => {
     localPreferences = await setLocalPreferences(patch);
-    if (!lastState) return getState();
-    lastState = overlayDraft({ ...lastState, ...localPreferences });
-    return lastState;
+    return shownState();
   };
   const remoteApi = new Proxy(localApi as PiDesktopApi & { [key: string]: unknown }, {
     get(target, property, receiver) {
       if (property === "backend") return "windows";
       if (property === "onStateChanged") {
-        return (listener: (state: DesktopAppState) => void) =>
-          subscribeRemote((event) => {
-            if (event.type === "stateChanged") {
-              void overlayLocalPreferences(event.state)
-                .then((state) => {
-                  lastState = state;
-                  listener(state);
-                })
-                .catch(() => undefined);
-            }
-          });
+        return (listener: (update: DesktopStateUpdate) => void) => {
+          stateListeners.add(listener);
+          return () => stateListeners.delete(listener);
+        };
       }
       if (property === "onSelectedTranscriptChanged") {
-        return (listener: (record: SelectedTranscriptRecord | null) => void) =>
-          subscribeRemote((event) => {
-            if (event.type === "selectedTranscriptChanged") listener(event.transcript);
-          });
+        return (listener: (record: SelectedTranscriptRecord | null) => void) => {
+          transcriptListeners.add(listener);
+          return () => transcriptListeners.delete(listener);
+        };
       }
       // The renderer owns delta ordering and snapshot recovery, just as for local sessions.
       if (property === "onSessionTranscriptDelta") {
-        return (listener: (delta: SessionTranscriptDelta) => void) =>
-          subscribeRemote((event) => {
-            if (event.type === "sessionTranscriptDelta") listener(event.delta);
-          });
+        return (listener: (delta: SessionTranscriptDelta) => void) => {
+          deltaListeners.add(listener);
+          return () => deltaListeners.delete(listener);
+        };
       }
       if (PASS_THROUGH_METHODS.has(property)) {
         return (...args: unknown[]) => {
@@ -295,7 +411,7 @@ export function createRemoteDesktopClientApi(
           case "getState":
             return getState;
           case "getSelectedTranscript":
-            return () => invokeRemote("getSelectedTranscript", []);
+            return getSelectedTranscript;
           case "getSignIns":
             return () => invokeRemote("getSignIns", []);
           case "getAccountStates":
@@ -308,19 +424,22 @@ export function createRemoteDesktopClientApi(
           case "getUsageReport":
             return () => invokeRemote("getUsageReport", []);
           case "selectWorkspace":
-            return (workspaceId: string) => runState("selectWorkspace", [workspaceId]);
+            return (workspaceId: string) =>
+              inOrder(() => runState("selectWorkspace", [workspaceId]));
           case "selectSession":
-            return (target: unknown) => runState("selectSession", [target]);
+            return selectSession;
           case "createSession":
-            return (input: unknown) => runState("createSession", [input]);
+            return (input: unknown) => inOrder(() => runState("createSession", [input]));
           case "startThread":
-            return (input: unknown) => runState("startThread", [input]);
+            return (input: unknown) => inOrder(() => runState("startThread", [input]));
           case "archiveSession":
           case "unarchiveSession":
             return (target: unknown) => runState(property, [target]);
           case "cancelCurrentRun":
             return (target?: unknown) =>
-              runState("cancelCurrentRun", target === undefined ? [] : [target]);
+              target === undefined
+                ? inShownChat(() => runState("cancelCurrentRun", []))
+                : runState("cancelCurrentRun", [target]);
           case "setSessionModel":
             return (...args: unknown[]) => runState("setSessionModel", args);
           case "setDefaultModel":
@@ -350,14 +469,14 @@ export function createRemoteDesktopClientApi(
                 options === undefined ? [workspaceId] : [workspaceId, options],
               );
           case "setActiveView":
-            return (view: AppView) => runState("setActiveView", [view]);
+            return (activeView: AppView) => inOrder(() => runState("setActiveView", [activeView]));
           case "listWorkspaceFiles":
             return (...args: unknown[]) => invokeRemote("listWorkspaceFiles", args);
           case "readWorkspaceFile":
             return (...args: unknown[]) => invokeRemote("readWorkspaceFile", args);
           case "removeQueuedComposerMessage":
           case "steerQueuedComposerMessage":
-            return (messageId: string) => runState(property, [messageId]);
+            return (messageId: string) => inShownChat(() => runState(property, [messageId]));
         }
       }
       // The Mac records here and the PC's Whisper transcribes; audio goes only to the paired PC.
@@ -366,19 +485,24 @@ export function createRemoteDesktopClientApi(
       }
       if (property === "submitComposer") {
         return async (text: string, options?: { readonly deliverAs?: "steer" | "followUp" }) => {
-          const key = lastState ? draftKey(selectedTarget(lastState)) : undefined;
+          const shown = view.shown();
+          const key = shown ? draftKey(selectedTarget(shown)) : undefined;
           const attachments = key ? (localAttachments.get(key) ?? []) : [];
+          const sessionId = shown?.selectedSessionId;
           const sendOptions = {
+            ...(sessionId ? { sessionId } : {}),
             ...(options?.deliverAs === "steer" ? { deliverAs: "steer" as const } : {}),
             ...(attachments.length > 0 ? { attachments } : {}),
           };
-          await invokeRemote(
-            "sendText",
-            Object.keys(sendOptions).length > 0 ? [text, sendOptions] : [text],
+          await inShownChat(() =>
+            invokeRemote(
+              "sendText",
+              Object.keys(sendOptions).length > 0 ? [text, sendOptions] : [text],
+            ),
           );
-          if (lastState) setLocalDraft(selectedTarget(lastState), "");
+          if (shown) setLocalDraft(selectedTarget(shown), "");
           if (key) localAttachments.delete(key);
-          return getState();
+          return shownState();
         };
       }
       if (property === "addComposerAttachments") {
@@ -389,33 +513,27 @@ export function createRemoteDesktopClientApi(
       }
       if (property === "removeComposerAttachment") {
         return async (attachmentId: string) => {
-          const state = lastState ?? (await getState());
+          const state = await shownState();
           const key = draftKey(selectedTarget(state));
           const next = (localAttachments.get(key) ?? []).filter(
             (attachment) => attachment.id !== attachmentId,
           );
           if (next.length > 0) localAttachments.set(key, next);
           else localAttachments.delete(key);
-          lastState = overlayDraft(state);
-          return lastState;
+          return shownState();
         };
       }
       // This client keeps its draft locally, so editing a queued message brings its text back to
       // the composer and takes it out of the queue; sending it again queues or sends it as usual.
       if (property === "editQueuedComposerMessage") {
         return async (messageId: string) => {
-          const queued = lastState?.queuedComposerMessages.find(
-            (message) => message.id === messageId,
-          );
-          if (!queued) return getState();
-          await invokeRemote("removeQueuedComposerMessage", [messageId]);
-          if (lastState) setLocalDraft(selectedTarget(lastState), queued.text);
-          const state = await getState();
-          lastState = overlayDraft({
-            ...state,
-            composerDraftSyncNonce: state.composerDraftSyncNonce + 1,
-          });
-          return lastState;
+          const shown = view.shown();
+          const queued = shown?.queuedComposerMessages.find((message) => message.id === messageId);
+          if (!shown || !queued) return shownState();
+          await inShownChat(() => runState("removeQueuedComposerMessage", [messageId]));
+          setLocalDraft(selectedTarget(shown), queued.text);
+          draftEdits += 1;
+          return shownState();
         };
       }
       // Tool tabs are this window's layout, so this client keeps them itself, like drafts. Without
@@ -430,7 +548,7 @@ export function createRemoteDesktopClientApi(
         };
       }
       if (property === "cancelQueuedComposerEdit") {
-        return async () => (lastState ? lastState : getState());
+        return shownState;
       }
       if (property === "setEnableTransparency") {
         return (enabled: boolean) => updatePreferences({ enableTransparency: enabled });
@@ -448,14 +566,11 @@ export function createRemoteDesktopClientApi(
           draft: string,
           target?: { readonly workspaceId: string; readonly sessionId: string },
         ) => {
-          const owner = target ?? (lastState ? selectedTarget(lastState) : undefined);
+          const shown = view.shown();
+          const owner = target ?? (shown ? selectedTarget(shown) : undefined);
           if (owner) setLocalDraft(owner, draft);
-          if (!lastState) return getState();
-          lastState = overlayDraft({
-            ...lastState,
-            composerDraftSyncNonce: lastState.composerDraftSyncNonce + 1,
-          });
-          return lastState;
+          if (shown) draftEdits += 1;
+          return shownState();
         };
       }
       if (property === "persistComposerDraft") {
@@ -487,7 +602,7 @@ export function createRemoteDesktopClientApi(
     windows: createRemoteWorkspaceFolderAdapter("windows", invokeRemote, overlayLocalPreferences),
     mac: createRemoteWorkspaceFolderAdapter("mac", invokeRemote, overlayLocalPreferences),
   };
-  return { ...remoteApi, backend: "windows", workspaceFolders };
+  return { ...remoteApi, backend: "windows", workspaceFolders, openChatNow };
 }
 
 function createRemoteWorkspaceFolderAdapter(

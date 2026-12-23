@@ -103,7 +103,6 @@ import { NotificationManager } from "./platform/notification-manager";
 import { PhoneNotifier } from "./remote/phone-notifier";
 import { createRemoteNotificationStore } from "./platform/remote-notification-source";
 import { NotificationPermissionService } from "./platform/notification-permission";
-import { openReleasesPage } from "./platform/update-checker";
 import { AppUpdater } from "./platform/update-installer";
 import {
   consumeResume,
@@ -139,6 +138,7 @@ import {
   type RemoteDesktopMacFoldersConfig,
 } from "./remote/remote-desktop-config";
 import { RemoteDesktopHttpClient } from "./remote/remote-desktop-http-client";
+import { RemoteDesktopMirror } from "./remote/remote-desktop-mirror";
 import {
   startRemoteDesktopHttpHost,
   type RemoteDesktopHttpHost,
@@ -258,6 +258,7 @@ let automationIngress: NativeAutomationIngress | undefined;
 let extensionViewOwner: DesktopExtensionViewOwner | undefined;
 let windowOwner: WindowOwner;
 let remoteDesktopClient: RemoteDesktopHttpClient | undefined;
+let remoteDesktopMirror: RemoteDesktopMirror | undefined;
 let whisperService: WhisperService | undefined;
 let remoteDesktopHost: RemoteDesktopHttpHost | undefined;
 let remoteDesktopHostConfig: RemoteDesktopHostFileConfig | undefined;
@@ -1229,14 +1230,11 @@ async function runManualUpdateCheck(): Promise<void> {
         detail: status.canInstall
           ? `You have ${status.currentVersion}. Pegasus restarts to finish the update.`
           : `You have ${status.currentVersion}.`,
-        buttons: [status.canInstall ? "Update now" : "Download", "Later"],
+        buttons: status.canInstall ? ["Update now", "Later"] : ["OK"],
         defaultId: 0,
-        cancelId: 1,
+        cancelId: status.canInstall ? 1 : 0,
       });
-      if (choice.response === 0) {
-        if (status.canInstall) await appUpdater?.install();
-        else if (status.releaseUrl) await openReleasesPage(status.releaseUrl);
-      }
+      if (choice.response === 0 && status.canInstall) await appUpdater?.install();
       return;
     }
 
@@ -1438,6 +1436,7 @@ app
       remoteDesktopClientPreferences =
         await loadRemoteDesktopClientPreferences(configuredUserDataDir);
       remoteDesktopClient = new RemoteDesktopHttpClient(config);
+      remoteDesktopMirror = new RemoteDesktopMirror(remoteDesktopClient);
     }
     traceStartup("electron ready");
     watchMainThreadStalls(path.join(configuredUserDataDir, "logs"));
@@ -1790,16 +1789,8 @@ app
     remoteNotifications = remoteDesktopClient
       ? createRemoteNotificationStore({
           selectSession: async (target) => {
-            const state = (await remoteDesktopClient!.invoke("selectSession", [
-              target,
-            ])) as DesktopAppState;
-            const shown = { ...state, ...remoteDesktopClientPreferences };
-            for (const window of windowOwner.allWindows()) {
-              if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
-                window.webContents.send(remoteClientIpc.stateChanged, shown);
-              }
-            }
-            return shown;
+            const state = await remoteDesktopMirror!.invoke("selectSession", [target]);
+            return { ...(state as DesktopAppState), ...remoteDesktopClientPreferences };
           },
         })
       : undefined;
@@ -2020,7 +2011,7 @@ app
         remoteClientIpc.invoke,
         remoteClientInvocationFromIpc,
         async ({ method, args }) => {
-          const result = await remoteDesktopClient!.invoke(method, args);
+          const result = await remoteDesktopMirror!.invoke(method, args);
           return isDesktopAppState(result)
             ? { ...result, ...remoteDesktopClientPreferences }
             : result;
@@ -2058,9 +2049,10 @@ app
             console.error("[updater] Host version refresh failed", error);
           });
       });
-      remoteDesktopClient.subscribe((event: RemoteDesktopEvent) => {
-        if (event.type === "stateChanged") {
-          remoteNotifications?.publish({ ...event.state, ...remoteDesktopClientPreferences });
+      remoteDesktopMirror!.subscribe((event: RemoteDesktopEvent) => {
+        if (event.type === "stateChanged" || event.type === "statePatch") {
+          const state = remoteDesktopMirror!.currentState();
+          if (state) remoteNotifications?.publish({ ...state, ...remoteDesktopClientPreferences });
         }
         for (const window of windowOwner.allWindows()) {
           if (window.isDestroyed() || window.webContents.isDestroyed()) continue;
@@ -2309,6 +2301,7 @@ app.on("before-quit", (event) => {
   terminalService?.dispose();
   terminalService = undefined;
   whisperService?.stop();
+  remoteDesktopMirror?.close();
   remoteDesktopClient?.close();
   if (quitFlush === "done" || !store) {
     return;

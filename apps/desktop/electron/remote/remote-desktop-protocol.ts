@@ -80,7 +80,6 @@ export const REMOTE_DESKTOP_EVENTS = [
 
 export type RemoteDesktopEvent =
   | { readonly type: "stateChanged"; readonly state: DesktopAppState }
-  /** Phones only: what changed since the state this device last got (the broker's diff). */
   | { readonly type: "statePatch"; readonly patch: DesktopStatePatch }
   | { readonly type: "sessionTranscriptDelta"; readonly delta: SessionTranscriptDelta }
   | {
@@ -161,6 +160,17 @@ export function isRemoteDesktopEvent(value: unknown): value is RemoteDesktopEven
       typeof value.state.revision === "number" &&
       Number.isSafeInteger(value.state.revision) &&
       value.state.revision >= 0
+    );
+  }
+  if (value.type === "statePatch") {
+    const patch = value.patch;
+    return (
+      isRecord(patch) &&
+      patch.version === 1 &&
+      Number.isSafeInteger(patch.baseRevision) &&
+      Number.isSafeInteger(patch.revision) &&
+      isRecord(patch.set) &&
+      isRecord(patch.maps)
     );
   }
   if (value.type === "sessionTranscriptDelta") {

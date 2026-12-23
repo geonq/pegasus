@@ -9,7 +9,7 @@ import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import { app, net } from "electron";
 import type { UpdateStatus } from "../../contracts/updates";
-import { checkForUpdate, type UpdateCheckResult } from "./update-checker";
+import { CHECKSUMS_ASSET, checkForUpdate, type UpdateCheckResult } from "./update-checker";
 
 const execFileAsync = promisify(execFile);
 const { rm } = (
@@ -17,7 +17,6 @@ const { rm } = (
     process.versions.electron ? "original-fs" : "node:fs",
   ) as typeof import("node:fs")
 ).promises;
-const CHECKSUMS_ASSET = "SHA256SUMS.txt";
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const INITIAL_DELAY_MS = 15_000;
 
@@ -91,7 +90,7 @@ export class AppUpdater {
       return this.status;
     }
     const [result, hostVersion] = await Promise.all([
-      checkForUpdate(),
+      checkForUpdate(installerAssetName),
       this.options.getHostVersion?.().catch(() => undefined),
     ]);
     const base = {
@@ -103,17 +102,11 @@ export class AppUpdater {
       this.publish({ ...base, phase: "idle", message: result.message });
     } else if (result.status === "update-available") {
       this.latest = result;
-      const asset = installerAssetName(result.latestVersion);
-      const installable =
-        this.options.canInstall &&
-        Boolean(asset && result.assets.some((entry) => entry.name === asset)) &&
-        result.assets.some((entry) => entry.name === CHECKSUMS_ASSET);
       this.publish({
         ...base,
         phase: "available",
         latestVersion: result.latestVersion,
-        releaseUrl: result.releaseUrl,
-        canInstall: installable,
+        canInstall: this.options.canInstall,
       });
     } else {
       this.latest = undefined;

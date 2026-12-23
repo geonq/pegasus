@@ -1,12 +1,10 @@
-import { app, net, shell } from "electron";
+import { app, net } from "electron";
 
-// /releases/latest skips drafts and prereleases, so stable installs are only
+const RELEASES_URL = "https://api.github.com/repos/geonq/pegasus/releases?per_page=30";
 
-// told about stable releases.
+const DOWNLOADS_URL = "https://github.com/geonq/pegasus/releases/download/";
 
-const RELEASES_URL = "https://api.github.com/repos/geonq/pegasus/releases/latest";
-
-const RELEASES_PAGE = "https://github.com/geonq/pegasus/releases";
+export const CHECKSUMS_ASSET = "SHA256SUMS.txt";
 
 const FETCH_TIMEOUT_MS = 10_000; // give up on a hung request
 
@@ -18,8 +16,6 @@ export type UpdateCheckResult =
       currentVersion: string;
 
       latestVersion: string;
-
-      releaseUrl: string;
 
       /** Downloadable files of that release (installers, SHA256SUMS.txt). */
       assets: readonly ReleaseAsset[];
@@ -35,7 +31,9 @@ export interface ReleaseAsset {
 export type GitHubRelease = {
   tag_name?: string;
 
-  html_url?: string;
+  draft?: boolean;
+
+  prerelease?: boolean;
 
   assets?: readonly { name?: unknown; browser_download_url?: unknown; size?: unknown }[];
 };
@@ -44,7 +42,7 @@ export type GitHubRelease = {
 export function releaseAssets(release: GitHubRelease): readonly ReleaseAsset[] {
   return (release.assets ?? []).flatMap((asset) => {
     if (typeof asset.name !== "string" || typeof asset.browser_download_url !== "string") return [];
-    if (!asset.browser_download_url.startsWith(`${RELEASES_PAGE}/download/`)) return [];
+    if (!asset.browser_download_url.startsWith(DOWNLOADS_URL)) return [];
     return [
       {
         name: asset.name,
@@ -55,8 +53,22 @@ export function releaseAssets(release: GitHubRelease): readonly ReleaseAsset[] {
   });
 }
 
-export function openReleasesPage(releaseUrl = RELEASES_PAGE): Promise<void> {
-  return shell.openExternal(releaseUrl);
+export function newestInstallable(
+  releases: readonly GitHubRelease[],
+  assetName: (version: string) => string | undefined,
+): { readonly version: string; readonly assets: readonly ReleaseAsset[] } | undefined {
+  return releases
+    .flatMap((release) => {
+      if (release.draft || release.prerelease || !release.tag_name) return [];
+      const version = release.tag_name.replace(/^v/, "");
+      const assets = releaseAssets(release);
+      const names = new Set(assets.map((asset) => asset.name));
+      const installer = assetName(version);
+      return installer && names.has(installer) && names.has(CHECKSUMS_ASSET)
+        ? [{ version, assets }]
+        : [];
+    })
+    .sort((a, b) => compareSemver(b.version, a.version))[0];
 }
 
 /**
@@ -69,7 +81,9 @@ export function openReleasesPage(releaseUrl = RELEASES_PAGE): Promise<void> {
 
  */
 
-export async function checkForUpdate(): Promise<UpdateCheckResult> {
+export async function checkForUpdate(
+  assetName: (version: string) => string | undefined,
+): Promise<UpdateCheckResult> {
   const controller = new AbortController();
 
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -95,10 +109,6 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     clearTimeout(timeout);
   }
 
-  if (res.status === 404) {
-    return { status: "error", message: "No stable Pegasus release has been published yet." };
-  }
-
   if (!res.ok) {
     return {
       status: "error",
@@ -107,31 +117,29 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     };
   }
 
-  let release: GitHubRelease;
+  let releases: unknown;
 
   try {
-    release = (await res.json()) as GitHubRelease;
+    releases = await res.json();
   } catch {
     return { status: "error", message: "GitHub Releases returned an unreadable response." };
   }
 
-  if (!release?.tag_name) {
-    return {
-      status: "error",
-
-      message: "GitHub Releases did not return any published versions.",
-    };
+  if (!Array.isArray(releases)) {
+    return { status: "error", message: "GitHub Releases returned an unreadable response." };
   }
 
-  const latest = release.tag_name.replace(/^v/, "");
+  const newest = newestInstallable(releases as GitHubRelease[], assetName);
 
   const current = app.getVersion();
+
+  const latest = newest?.version ?? current;
 
   // Only an actually newer published version counts as an update — a proper
 
   // semver compare avoids misfiring on prereleases or newer-local dev builds.
 
-  if (compareSemver(latest, current) > 0) {
+  if (newest && compareSemver(latest, current) > 0) {
     return {
       status: "update-available",
 
@@ -139,9 +147,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
 
       latestVersion: latest,
 
-      releaseUrl: releaseUrlFor(release),
-
-      assets: releaseAssets(release),
+      assets: newest.assets,
     };
   }
 
@@ -152,42 +158,6 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
 
     latestVersion: latest,
   };
-}
-
-export function releaseUrlFor(release: GitHubRelease): string {
-  const tag = release.tag_name;
-
-  if (!tag) {
-    return RELEASES_PAGE;
-  }
-
-  const canonicalUrl = `${RELEASES_PAGE}/tag/${encodeURIComponent(tag)}`;
-
-  if (!release.html_url) {
-    return canonicalUrl;
-  }
-
-  try {
-    const candidate = new URL(release.html_url);
-
-    const canonical = new URL(canonicalUrl);
-
-    if (
-      candidate.protocol === canonical.protocol &&
-      candidate.host === canonical.host &&
-      candidate.pathname === canonical.pathname &&
-      candidate.username === "" &&
-      candidate.password === "" &&
-      candidate.search === "" &&
-      candidate.hash === ""
-    ) {
-      return candidate.toString();
-    }
-  } catch {
-    // Fall through to the repository's canonical URL for this exact tag.
-  }
-
-  return canonicalUrl;
 }
 
 /**

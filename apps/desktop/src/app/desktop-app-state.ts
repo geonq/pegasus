@@ -11,6 +11,7 @@ import type {
   DesktopAppState,
   SelectedTranscriptRecord,
   SessionTranscriptDelta,
+  WorkspaceSessionTarget,
 } from "../../contracts/desktop-state";
 import type { PiDesktopApi } from "../../contracts/ipc";
 import { DesktopStateReplica } from "../../contracts/state-replica";
@@ -608,6 +609,19 @@ export function switchActiveView(
       if (pendingActiveView?.id === id) pendingActiveView = undefined;
     }),
   );
+}
+
+export function switchSession(
+  setSnapshot: Dispatch<SetStateAction<DesktopAppState | null>>,
+  api: Pick<PiDesktopApi, "openChatNow" | "selectSession">,
+  target: WorkspaceSessionTarget,
+) {
+  const shown = api.openChatNow?.(target);
+  if (shown) {
+    pendingActiveView = undefined;
+    setSnapshot((current) => (current ? { ...current, ...shown } : current));
+  }
+  return updateSnapshot(setSnapshot, () => api.selectSession(target));
 }
 
 export function updateSnapshot(

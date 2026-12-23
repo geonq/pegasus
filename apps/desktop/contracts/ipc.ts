@@ -67,7 +67,7 @@ import type {
   CreateScheduledTaskInput,
   UpdateScheduledTaskInput,
 } from "./desktop-state";
-import type { WorkspaceFolderAdapters } from "./workspace-folders";
+import type { RemoteClientApi } from "./remote-client";
 import type { SessionPermission } from "./session-permission";
 import type { UpdateStatus } from "./updates";
 import type { VoiceInputApi } from "./voice";
@@ -782,13 +782,9 @@ export function isCloseFocusedSurfaceShortcut(input: {
   return input.key.toLowerCase() === "w" || input.code === "KeyW";
 }
 
-export interface PiDesktopApi extends VoiceInputApi, WindowChromeApi {
+export interface PiDesktopApi extends VoiceInputApi, WindowChromeApi, RemoteClientApi {
   platform: NodeJS.Platform;
   versions: NodeJS.ProcessVersions;
-  /** Present when the visible app window is a client of a remote Windows backend. */
-  readonly backend?: "windows";
-  /** Remote project creation and device-aware folder browsing, when configured. */
-  readonly workspaceFolders?: WorkspaceFolderAdapters;
   ping(): Promise<string>;
   getState(): Promise<DesktopAppState>;
   getTaskWorkbenchTemplate(target: SessionRef): Promise<TaskWorkbenchTemplate | null>;
