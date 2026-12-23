@@ -88,7 +88,10 @@ test("remote client keeps Mac presentation and draft local while actions target 
   });
   expect((await api.getState()).composerDraft).toBe("Mac-only draft");
   await api.submitComposer("Send this to Windows");
-  expect(invocations).toContainEqual({ method: "sendText", args: ["Send this to Windows"] });
+  expect(invocations).toContainEqual({
+    method: "sendText",
+    args: ["Send this to Windows", { sessionId: "thread" }],
+  });
   expect((await api.getState()).composerDraft).toBe("");
 
   // Drafts belong to their chat: the draft flushed for the chat being left (even text that was
@@ -502,7 +505,7 @@ test("remote client keeps image attachments per chat and sends them with the mes
   const sent = await api.submitComposer("");
   expect(sent.composerAttachments).toEqual([]);
   const send = invocations.find((entry) => entry.method === "sendText");
-  expect(send?.args).toEqual(["", { attachments: [image] }]);
+  expect(send?.args).toEqual(["", { sessionId: "thread", attachments: [image] }]);
   expect(() =>
     validateRemoteDesktopInvocation("sendText", send?.args ?? [], new Set(["workspace"])),
   ).not.toThrow();

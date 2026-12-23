@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { compareSemver, releaseUrlFor } from "../../electron/platform/update-checker";
+import { compareSemver, newestInstallable } from "../../electron/platform/update-checker";
 
 /**
  * Unit coverage for the version comparison that gates update notifications.
@@ -34,23 +34,32 @@ test("compareSemver returns equal for unparseable input so no update is claimed"
   expect(compareSemver("0.80.3", "also-weird")).toBe(0);
 });
 
-test("releaseUrlFor keeps the selected repository release URL", () => {
-  expect(
-    releaseUrlFor({
-      tag_name: "v0.1.0-beta.34",
-      html_url: "https://github.com/geonq/pegasus/releases/tag/v0.1.0-beta.34",
-    }),
-  ).toBe("https://github.com/geonq/pegasus/releases/tag/v0.1.0-beta.34");
+const release = (version: string, files: readonly string[], extra = {}) => ({
+  tag_name: `v${version}`,
+  assets: files.map((name) => ({
+    name,
+    size: 1,
+    browser_download_url: `https://github.com/geonq/pegasus/releases/download/v${version}/${name}`,
+  })),
+  ...extra,
+});
+const macZip = (version: string) => `Pegasus-${version}-arm64-mac.zip`;
+
+test("an update is only offered when this platform's installer and checksums are attached", () => {
+  const releases = [
+    release("1.1.9", ["Pegasus-1.1.9-x64-setup.exe", "SHA256SUMS.txt"]),
+    release("1.1.8", [macZip("1.1.8")]),
+    release("1.1.6", [macZip("1.1.6"), "SHA256SUMS.txt"]),
+    release("1.1.7", [macZip("1.1.7"), "SHA256SUMS.txt"]),
+  ];
+  expect(newestInstallable(releases, macZip)?.version).toBe("1.1.7");
+  expect(newestInstallable(releases, () => undefined)).toBeUndefined();
 });
 
-test("releaseUrlFor falls back to the exact tag instead of the generic latest route", () => {
-  expect(releaseUrlFor({ tag_name: "v0.1.0-beta.34" })).toBe(
-    "https://github.com/geonq/pegasus/releases/tag/v0.1.0-beta.34",
-  );
+test("drafts and prereleases are never offered", () => {
+  const files = [macZip("2.0.0"), "SHA256SUMS.txt"];
+  expect(newestInstallable([release("2.0.0", files, { draft: true })], macZip)).toBeUndefined();
   expect(
-    releaseUrlFor({
-      tag_name: "v0.1.0-beta.34",
-      html_url: "https://example.com/releases/tag/v0.1.0-beta.34",
-    }),
-  ).toBe("https://github.com/geonq/pegasus/releases/tag/v0.1.0-beta.34");
+    newestInstallable([release("2.0.0", files, { prerelease: true })], macZip),
+  ).toBeUndefined();
 });

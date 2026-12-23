@@ -115,12 +115,7 @@ export class RemoteDesktopBroker {
   private readonly reviewIds = new Set<string>();
   private previousTranscript: SelectedTranscriptRecord | null = null;
   private transcriptSequence = 0;
-  /**
-   * A phone that asked for them (useStatePatches) gets one whole state per stream and then patches:
-   * a ~600 KB state every 500 ms during a run was over 1 MB/s on Tailscale, all parsed in the
-   * phone's JS thread. Older phone builds and other devices keep receiving whole states.
-   */
-  private readonly statePatcher: RemoteStatePatcher | null;
+  private readonly statePatcher = new RemoteStatePatcher();
   private statePatches = false;
   private readonly readyPromise: Promise<void>;
   private resolveReady!: () => void;
@@ -139,7 +134,6 @@ export class RemoteDesktopBroker {
 
   private constructor(private readonly options: RemoteDesktopBrokerOptions) {
     this.workspaceIds = new Set(options.workspaceIds);
-    this.statePatcher = options.clientId.startsWith("phone-") ? new RemoteStatePatcher() : null;
     this.workspaceStateProjector = new RemoteWorkspaceStateProjector(
       this.workspaceIds,
       options.futureWorkspaceRootPaths ?? new Map(),
@@ -304,7 +298,6 @@ export class RemoteDesktopBroker {
       return this.options.transcribeAudio(invocation.args[0]);
     }
     if (invocation.method === "useStatePatches") {
-      if (!this.statePatcher) throw new TypeError("Remote method is not allowed.");
       this.statePatches = true;
       return { statePatches: true };
     }
@@ -508,9 +501,8 @@ export class RemoteDesktopBroker {
         : projectRemoteResult(pending.method, raw, this.workspaceIds);
       assertRemoteJsonSize(result, MAX_BRIDGE_BYTES, "Remote broker result");
       if (pending.method === "getReview") this.rememberReview(result);
-      // A stream baseline and a phone's pull both come from getState: later patches build on it.
       if (pending.method === "getState" && isDesktopAppState(result)) {
-        this.statePatcher?.based(result);
+        this.statePatcher.based(result);
       }
       pending.resolve(result);
     } catch (error) {
@@ -572,10 +564,6 @@ export class RemoteDesktopBroker {
   }
 
   private publishState(state: DesktopAppState): void {
-    if (!this.statePatcher) {
-      this.publishEvent({ type: "stateChanged", state });
-      return;
-    }
     const next = this.statePatcher.next(state, this.statePatches);
     if (!next) return;
     this.publishEvent(

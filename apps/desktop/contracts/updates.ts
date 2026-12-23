@@ -5,7 +5,6 @@ export interface UpdateStatus {
   readonly phase: UpdatePhase;
   readonly currentVersion: string;
   readonly latestVersion?: string;
-  readonly releaseUrl?: string;
   /** The Windows host's version, when this app is the Mac remote client. */
   readonly hostVersion?: string;
   /** This build can download and install the release itself (packaged, supported platform). */

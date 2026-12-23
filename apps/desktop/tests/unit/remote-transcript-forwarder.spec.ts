@@ -135,5 +135,8 @@ test("Mac exposes remote deltas to the renderer, including gaps for snapshot rec
   expect(received.map((value) => value.sequence)).toEqual([1, 7]);
   offFull();
   offDelta();
-  expect(listeners.size).toBe(0);
+  emit({ type: "selectedTranscriptChanged", transcript: null });
+  emit({ type: "sessionTranscriptDelta", delta });
+  expect(shown).not.toBeNull();
+  expect(received).toHaveLength(2);
 });

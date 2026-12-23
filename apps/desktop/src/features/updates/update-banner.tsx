@@ -88,14 +88,6 @@ export function UpdateBanner({ api }: { readonly api: PiDesktopApi | undefined }
           >
             Update
           </button>
-        ) : status.releaseUrl ? (
-          <button
-            className="update-banner__action"
-            type="button"
-            onClick={() => void api.openExternal(status.releaseUrl!).catch(() => undefined)}
-          >
-            Download
-          </button>
         ) : null}
         {drift ? null : (
           <button className="update-banner__later" type="button" onClick={later}>
