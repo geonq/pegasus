@@ -13,7 +13,6 @@ import {
 const nativeWindowCount = (harness: DesktopHarness) =>
   harness.electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
 
-/** The pages that show the app as a pane; the window's own page is blank once it is split. */
 async function panes(harness: DesktopHarness): Promise<Page[]> {
   const pages = harness.electronApp.windows();
   const marks = await Promise.all(
@@ -76,7 +75,6 @@ test("New window opens panes inside the window, and each pane closes on its own"
     await waitForWorkspaceByPath(firstWindow, workspacePath);
     await createNamedThread(firstWindow, "Older chat");
     await createNamedThread(firstWindow, "Current chat");
-    // One pane only: no close-pane button.
     await expect(firstWindow.getByRole("button", { name: "Close pane" })).toBeHidden();
 
     await firstWindow.keyboard.press(desktopShortcut("K"));
@@ -89,7 +87,6 @@ test("New window opens panes inside the window, and each pane closes on its own"
       await expect(pane.getByRole("button", { name: "Close pane" })).toBeVisible();
     await capture("two-panes");
 
-    // The first pane keeps the sidebar; its entries add more panes to the same window.
     const main = two.find((pane) => pane !== firstWindow)!;
     let sidebarPane = main;
     for (const pane of two)
@@ -112,7 +109,6 @@ test("New window opens panes inside the window, and each pane closes on its own"
       "Older chat",
     ]);
     await capture("four-panes");
-    // Only the pane in the top right corner carries the window's own buttons.
     if (process.platform === "win32") {
       const captions = await Promise.all(
         four.map((pane) => pane.getByRole("button", { name: "Minimize" }).isVisible()),
@@ -125,9 +121,7 @@ test("New window opens panes inside the window, and each pane closes on its own"
         await pane.getByRole("button", { name: "Close pane" }).click();
     const three = await expectPanes(harness, ["Current chat", "Current chat", "Current chat"]);
 
-    // Ctrl/Cmd+W closes the pane it is pressed in.
     const target = three.find((pane) => pane !== sidebarPane)!;
-    // Playwright's own key presses skip before-input-event, where main handles this shortcut.
     await target.evaluate(() => Object.assign(globalThis, { closeThisPane: true }));
     await harness.electronApp.evaluate(
       async ({ webContents }, modifier) => {
@@ -148,7 +142,6 @@ test("New window opens panes inside the window, and each pane closes on its own"
     await harness.close();
   }
 
-  // New panes start without a sidebar; that must not become the saved choice.
   const relaunched = await launchDesktop(userDataDir, { testMode: "background" });
   try {
     const window = await relaunched.firstWindow();

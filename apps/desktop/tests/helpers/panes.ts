@@ -1,11 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { getDesktopState, type DesktopHarness } from "./electron-app";
 
-/**
- * Presses New window in an unsplit window. The window's own page goes blank at the first split, so
- * use the returned pages from then on: the pane that took over its chat, then the new pane. The
- * window is widened and the new pane's sidebar opened, so both panes show the full layout.
- */
 export async function splitViaNewWindow(harness: DesktopHarness): Promise<[Page, Page]> {
   const existing = new Set(harness.electronApp.windows());
   await harness.electronApp.evaluate(

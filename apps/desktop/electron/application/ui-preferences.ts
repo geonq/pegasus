@@ -13,7 +13,6 @@ export interface UiPreferencesHost {
   state(): DesktopAppState;
   setState(next: DesktopAppState): void;
   initialize(): Promise<void>;
-  /** Pass the sidebar only when the owner toggles it; otherwise the saved choice stays. */
   persistUiState(sidebarCollapsed?: boolean): Promise<void>;
   emit(): DesktopAppState;
 }

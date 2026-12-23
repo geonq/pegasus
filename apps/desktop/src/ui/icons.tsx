@@ -729,28 +729,6 @@ export function NewWindowIcon() {
   );
 }
 
-export function ClosePaneIcon() {
-  return (
-    <Icon>
-      <rect
-        x="3.2"
-        y="3.6"
-        width="13.6"
-        height="12.8"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.35"
-      />
-      <path
-        d="M8.1 8.1l3.8 3.8M11.9 8.1l-3.8 3.8"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.35"
-      />
-    </Icon>
-  );
-}
-
 export function MinusIcon() {
   return (
     <Icon>

@@ -1100,7 +1100,6 @@
     left: 0;
     width: min(var(--sidebar-width), 84vw);
     z-index: 40;
-    /* Opaque even with window glass: the chat sits right under it. */
     background: var(--sidebar);
     border-right: 1px solid var(--line-strong);
     box-shadow: var(--shadow-xl);

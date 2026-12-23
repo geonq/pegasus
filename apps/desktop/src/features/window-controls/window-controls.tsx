@@ -2,12 +2,33 @@ import { useEffect, useState } from "react";
 import type { WorkspaceSessionTarget } from "../../../contracts/desktop-state";
 import type { PiDesktopApi } from "../../../contracts/ipc";
 import {
-  ClosePaneIcon,
   WindowCloseIcon,
   WindowMaximizeIcon,
   WindowMinimizeIcon,
   WindowRestoreIcon,
 } from "../../ui/icons";
+
+function ClosePaneIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 20 20">
+      <rect
+        x="3.2"
+        y="3.6"
+        width="13.6"
+        height="12.8"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.35"
+      />
+      <path
+        d="M8.1 8.1l3.8 3.8M11.9 8.1l-3.8 3.8"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.35"
+      />
+    </svg>
+  );
+}
 
 export function openNewWindow(api: PiDesktopApi, target?: WorkspaceSessionTarget): void {
   api.openNewWindow(target).catch((error: unknown) => {

@@ -62,7 +62,7 @@ export interface UiStatePersistenceHost {
 export class UiStatePersistence {
   private readonly uiStateFilePath: string;
   private persistUiStateTimer: NodeJS.Timeout | undefined;
-  /** The owner's last choice; the live state follows the focused pane, and new panes start collapsed. */
+  // why: the live state follows the focused pane, and new panes start collapsed.
   private savedSidebarCollapsed: boolean | undefined;
   persistenceReadiness: "pending" | "ready" | "blocked" = "pending";
   private startupRefresh: Promise<void> = Promise.resolve();

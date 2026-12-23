@@ -142,7 +142,7 @@ export class SplitWindows {
   runIn(page: WebContents, command: PaneCommand): boolean {
     const window = BrowserWindow.fromWebContents(page);
     if (!window) return false;
-    // The pane the key was pressed in, which focus tracking can lag behind.
+    // why: focus tracking can lag behind the pane the key was pressed in.
     const surface = this.host.surfacesIn(window).find((entry) => entry.webContents === page);
     return Boolean(surface && this.run(window, command, surface));
   }
@@ -335,7 +335,6 @@ export class SplitWindows {
     return rect.y === 0 && rect.x + rect.width === this.area(window).width;
   }
 
-  /** Tells each pane whether it has the keyboard and whether it holds the window's own buttons. */
   private markPanes(window: BrowserWindow): void {
     if (window.isDestroyed()) return;
     const panes = this.panesOf(window);
