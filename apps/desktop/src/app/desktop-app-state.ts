@@ -15,6 +15,7 @@ import type {
 } from "../../contracts/desktop-state";
 import type { PiDesktopApi } from "../../contracts/ipc";
 import { DesktopStateReplica } from "../../contracts/state-replica";
+import { TranscriptFollower } from "./transcript-follower";
 
 export type HydrationOperation = "state" | "selected-transcript";
 
@@ -284,6 +285,8 @@ export function reduceDesktopHydration(
         ...current,
         nextAttemptId: current.nextAttemptId + 1,
         transcriptInFlightId: event.attemptId,
+        // why: only a push that arrives during this pull is newer than its result.
+        receivedPushedTranscript: false,
       };
     case "transcript-pull-succeeded":
       if (current.transcriptInFlightId !== event.attemptId) {
@@ -308,7 +311,7 @@ export function reduceDesktopHydration(
       if (current.transcriptInFlightId !== event.attemptId) {
         return current;
       }
-      if (current.receivedPushedTranscript) {
+      if (current.receivedPushedTranscript || current.transcriptRecord) {
         return {
           ...current,
           transcriptInFlightId: null,
@@ -446,12 +449,13 @@ export function useDesktopAppState(): DesktopAppSession {
   );
 
   const pullTranscript = useCallback(
-    (api: PiDesktopApi) => {
+    (api: PiDesktopApi): Promise<boolean> => {
       const attemptId = modelRef.current.nextAttemptId;
       apply({ type: "transcript-pull-started", attemptId });
-      void api.getSelectedTranscript().then(
+      return api.getSelectedTranscript().then(
         (record) => {
           apply({ type: "transcript-pull-succeeded", attemptId, record });
+          return true;
         },
         (error: unknown) => {
           console.error(
@@ -460,6 +464,7 @@ export function useDesktopAppState(): DesktopAppSession {
             error,
           );
           apply({ type: "transcript-pull-failed", attemptId });
+          return false;
         },
       );
     },
@@ -491,27 +496,26 @@ export function useDesktopAppState(): DesktopAppSession {
         apply({ type: "state-pushed", state: replica.state });
       }
     });
-    // Deltas patch the last full record main sent; a full record restarts the sequence at 0.
-    // A missed delta (or one that does not fit) pulls the whole transcript instead of guessing.
-    let transcriptSequence = 0;
+    const follower = new TranscriptFollower({
+      apply: (delta) => {
+        if (!applyTranscriptDelta(modelRef.current.transcriptRecord, delta)) return false;
+        apply({ type: "transcript-delta-pushed", delta });
+        return true;
+      },
+      pull: () => (active ? pullTranscript(api) : Promise.resolve(false)),
+    });
     const unsubscribeDelta = api.onSessionTranscriptDelta((delta) => {
-      if (!active) return;
-      const fits =
-        delta.sequence === transcriptSequence + 1 &&
-        applyTranscriptDelta(modelRef.current.transcriptRecord, delta) !== null;
-      transcriptSequence = delta.sequence;
-      if (fits) apply({ type: "transcript-delta-pushed", delta });
-      else pullTranscript(api);
+      if (active) follower.receive(delta);
     });
     const unsubscribeTranscript = api.onSelectedTranscriptChanged((record) => {
       if (active) {
-        transcriptSequence = 0;
+        follower.restarted();
         apply({ type: "transcript-pushed", record });
       }
     });
 
     pullState(api);
-    pullTranscript(api);
+    void pullTranscript(api);
 
     return () => {
       active = false;
@@ -548,7 +552,7 @@ export function useDesktopAppState(): DesktopAppSession {
       pullState(api);
     }
     if (targets.includes("selected-transcript")) {
-      pullTranscript(api);
+      void pullTranscript(api);
     }
   }, [apply, pullState, pullTranscript]);
 

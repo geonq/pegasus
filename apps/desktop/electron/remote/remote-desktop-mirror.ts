@@ -52,8 +52,7 @@ export class RemoteDesktopMirror {
     transport.onReady(() => {
       this.fresh = true;
       this.freshTranscript = true;
-      // why: a PC on an older version refuses this and keeps sending whole states.
-      transport.invoke("useStatePatches", []).catch(() => undefined);
+      this.askForPatches();
     });
     transport.subscribe((event) => this.receive(event));
   }
@@ -85,9 +84,15 @@ export class RemoteDesktopMirror {
       return kept ? kept.record : this.fetchTranscript(target);
     }
     const result = await this.transport.invoke(method, args);
+    if (method === "getState") this.askForPatches();
     if (isState(result)) return this.rebased(result);
     const nested = (result as { readonly state?: unknown } | null)?.state;
     return isState(nested) ? { ...(result as object), state: this.rebased(nested) } : result;
+  }
+
+  private askForPatches(): void {
+    // why: a PC on an older version refuses this and keeps sending whole states.
+    this.transport.invoke("useStatePatches", []).catch(() => undefined);
   }
 
   private async waitForBaseline(): Promise<void> {
@@ -165,6 +170,7 @@ export class RemoteDesktopMirror {
     this.statePull = [first];
     try {
       let next = this.rebased((await this.transport.invoke("getState", [])) as DesktopAppState);
+      this.askForPatches();
       const held = this.state?.revision ?? 0;
       for (const patch of this.statePull)
         if (patch.baseRevision === next.revision) next = applyDesktopStatePatch(next, patch);

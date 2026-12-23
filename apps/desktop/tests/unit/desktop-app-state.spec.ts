@@ -325,3 +325,21 @@ test("a session switch keeps a transcript that already matches the new selection
     transcript: { kind: "ready", record },
   });
 });
+
+test("a recovery pull replaces a transcript that was pushed before it started", () => {
+  const pushed: SelectedTranscriptRecord = { workspaceId: "ws", sessionId: "s", transcript: [] };
+  const pulled: SelectedTranscriptRecord = { ...pushed, transcript: [] };
+  const start = reduceAll([
+    { type: "transcript-pushed", record: pushed },
+    { type: "transcript-pull-started", attemptId: 1 },
+  ]);
+  const recovered = reduceDesktopHydration(start, {
+    type: "transcript-pull-succeeded",
+    attemptId: 1,
+    record: pulled,
+  });
+  expect(recovered.transcriptRecord).toBe(pulled);
+  const failed = reduceDesktopHydration(start, { type: "transcript-pull-failed", attemptId: 1 });
+  expect(failed.transcriptRecord).toBe(pushed);
+  expect(failed.transcriptFailed).toBe(false);
+});

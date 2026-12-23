@@ -202,6 +202,13 @@ export function createRemoteDesktopClientApi(
     return preferences;
   });
   let draftEdits = 0;
+  let sendFailure:
+    { readonly chat: string; readonly title: string; readonly message: string } | undefined;
+  const sendFailureText = (chat: string) =>
+    sendFailure &&
+    (sendFailure.chat === chat
+      ? sendFailure.message
+      : `Sending your message in "${sendFailure.title}" failed; its text is back in that chat. ${sendFailure.message}`);
   const overlay = (state: DesktopAppState): DesktopAppState => ({
     ...state,
     ...localPreferences,
@@ -210,6 +217,7 @@ export function createRemoteDesktopClientApi(
     composerDraftSyncNonce: (state.composerDraftSyncNonce ?? 0) + draftEdits,
     composerAttachments: localAttachments.get(draftKey(selectedTarget(state))) ?? [],
     editingQueuedMessageId: undefined,
+    lastError: sendFailureText(draftKey(selectedTarget(state))) ?? state.lastError,
   });
   const view = new RemoteViewState(overlay);
   const stateListeners = new Set<(update: DesktopStateUpdate) => void>();
@@ -305,6 +313,7 @@ export function createRemoteDesktopClientApi(
     if (!changed && state.activeView === "threads") return undefined;
     view.open(target);
     if (changed) {
+      if (sendFailure?.chat === draftKey(selectedTarget(state))) sendFailure = undefined;
       deliveredChat = undefined;
       void invokeRemote("getTranscript", [target])
         .then((record) => {
@@ -494,12 +503,28 @@ export function createRemoteDesktopClientApi(
             ...(options?.deliverAs === "steer" ? { deliverAs: "steer" as const } : {}),
             ...(attachments.length > 0 ? { attachments } : {}),
           };
-          await inShownChat(() =>
-            invokeRemote(
-              "sendText",
-              Object.keys(sendOptions).length > 0 ? [text, sendOptions] : [text],
-            ),
-          );
+          sendFailure = undefined;
+          try {
+            await inShownChat(() =>
+              invokeRemote(
+                "sendText",
+                Object.keys(sendOptions).length > 0 ? [text, sendOptions] : [text],
+              ),
+            );
+          } catch (error) {
+            const now = view.shown();
+            if (!shown || !key || !now) throw error;
+            const openChat = draftKey(selectedTarget(now));
+            const title = shown.workspaces
+              .flatMap((workspace) => workspace.sessions)
+              .find((session) => session.id === sessionId)?.title;
+            const message = error instanceof Error ? error.message : String(error);
+            sendFailure = { chat: key, title: title ?? "another chat", message };
+            // The composer still open on this chat puts the text back itself.
+            if (openChat !== key)
+              localDrafts.set(key, [text, localDrafts.get(key)].filter(Boolean).join("\n\n"));
+            throw new Error(sendFailureText(openChat));
+          }
           if (shown) setLocalDraft(selectedTarget(shown), "");
           if (key) localAttachments.delete(key);
           return shownState();

@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { fetchAtlas, type AtlasMap } from "../api/atlas";
 import type { RootStackParamList } from "../navigation";
-import { usePegasus } from "../state/PegasusProvider";
+import { usePegasus, usePegasusStore } from "../state/PegasusProvider";
 import { spacing, text, usePalette } from "../theme";
 import { BarButton, Skeleton, TopBar } from "../ui";
 
@@ -16,6 +16,7 @@ import { BarButton, Skeleton, TopBar } from "../ui";
 export function AtlasScreen({ route }: NativeStackScreenProps<RootStackParamList, "Atlas">) {
   const palette = usePalette();
   const pairing = usePegasus((view) => view.pairing);
+  const store = usePegasusStore();
   const navigation = useNavigation();
   const [map, setMap] = useState<AtlasMap | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,9 +29,10 @@ export function AtlasScreen({ route }: NativeStackScreenProps<RootStackParamList
       .catch((reason: unknown) => {
         if (!abort.signal.aborted)
           setError(reason instanceof Error ? reason.message : String(reason));
-      });
+      })
+      .finally(() => store.askForPatches());
     return () => abort.abort();
-  }, [pairing, route.params.workspaceId]);
+  }, [pairing, route.params.workspaceId, store]);
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>

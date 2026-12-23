@@ -126,6 +126,8 @@ export function createStore(deps: StoreDeps) {
         l.call<unknown>("getState")
           .then((state) => {
             if (isState(state)) feed({ kind: "pulledState", state });
+            // The PC sends whole states again after a getState until asked.
+            l.call("useStatePatches").catch(() => undefined);
           })
           .catch(() => undefined)
           .finally(() => {
@@ -251,6 +253,11 @@ export function createStore(deps: StoreDeps) {
       if (status.state !== "live") session?.link.reconnect();
       const state = await link().call<unknown>("getState");
       if (isState(state)) feedCurrent({ kind: "pulledState", state });
+      store.askForPatches();
+    },
+    /** The PC sends whole states again after any getState, also one it relays for the project map. */
+    askForPatches: () => {
+      session?.link.call("useStatePatches").catch(() => undefined);
     },
     /** Opens the chat in this phone's own view on the PC; the transcript then streams in. */
     openChat: async (target: ChatTarget) => {
