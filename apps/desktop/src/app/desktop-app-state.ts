@@ -515,7 +515,7 @@ export function useDesktopAppState(): DesktopAppSession {
     });
 
     pullState(api);
-    void pullTranscript(api);
+    pullTranscript(api).catch((error: unknown) => console.error("[transcript] pull failed", error));
 
     return () => {
       active = false;
@@ -552,7 +552,9 @@ export function useDesktopAppState(): DesktopAppSession {
       pullState(api);
     }
     if (targets.includes("selected-transcript")) {
-      void pullTranscript(api);
+      pullTranscript(api).catch((error: unknown) =>
+        console.error("[transcript] pull failed", error),
+      );
     }
   }, [apply, pullState, pullTranscript]);
 
