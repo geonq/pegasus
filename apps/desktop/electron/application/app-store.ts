@@ -2230,7 +2230,7 @@ export class DesktopAppStore {
       ) {
         await this.persistence.persistUiState();
       } else if (event.type !== "hostUiRequest") {
-        this.persistence.schedulePersistUiState();
+        this.persistence.schedulePersistProgress();
       }
     } catch (error) {
       console.error(`[app-store] failed to apply session event ${event.type} for ${key}`, error);
