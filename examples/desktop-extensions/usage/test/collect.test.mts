@@ -41,10 +41,9 @@ await test("reads every seeded session and matches pi's per-session usage totals
     assert.equal(thread.replies, expected.replies);
     assert.equal(thread.lastActiveAt, expected.lastActiveAt);
     const counts = sumDays(thread.days, null);
-    assert.deepEqual(
-      { ...counts, cost: Math.round(counts.cost * 1e6) },
-      { ...expected.totals, cost: Math.round(expected.totals.cost * 1e6) },
-    );
+    const costDifference = Math.abs(counts.cost - expected.totals.cost);
+    assert.ok(costDifference < 1e-9, `${expected.title}: cost differs by ${costDifference}`);
+    assert.deepEqual({ ...counts, cost: 0 }, { ...expected.totals, cost: 0 });
 
     // Cross-check against pi's own session stats accounting.
     const manager = SessionManager.open(expected.path);
