@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { WorkspaceSessionTarget } from "../../../contracts/desktop-state";
 import type { PiDesktopApi } from "../../../contracts/ipc";
 import {
+  ClosePaneIcon,
   WindowCloseIcon,
   WindowMaximizeIcon,
   WindowMinimizeIcon,
@@ -30,7 +31,13 @@ export function WindowControls({ api }: { readonly api: PiDesktopApi }) {
     };
   }, [api]);
 
-  const buttons = [
+  const closePane = {
+    id: "close-pane",
+    label: "Close pane",
+    icon: <ClosePaneIcon />,
+    run: api.closePane,
+  };
+  const caption = [
     { id: "minimize", label: "Minimize", icon: <WindowMinimizeIcon />, run: api.minimizeWindow },
     {
       id: "maximize",
@@ -40,11 +47,15 @@ export function WindowControls({ api }: { readonly api: PiDesktopApi }) {
     },
     { id: "close", label: "Close", icon: <WindowCloseIcon />, run: api.closeWindow },
   ];
+  const buttons = api.platform === "win32" ? [closePane, ...caption] : [closePane];
 
   return (
     <div className="window-controls" data-testid="window-controls">
       {buttons.map((button) => (
-        <span className="shortcut-tooltip-wrap window-controls__wrap" key={button.id}>
+        <span
+          className={`shortcut-tooltip-wrap window-controls__wrap window-controls__wrap--${button === closePane ? "pane" : "caption"}`}
+          key={button.id}
+        >
           <button
             aria-label={button.label}
             className={`window-controls__button window-controls__button--${button.id}`}

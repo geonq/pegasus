@@ -116,6 +116,7 @@ const LOCAL_METHODS = new Set<PropertyKey>([
   "minimizeWindow",
   "closeWindow",
   "openNewWindow",
+  "closePane",
   "isWindowMaximized",
   "onWindowMaximizedChanged",
   "openExternal",

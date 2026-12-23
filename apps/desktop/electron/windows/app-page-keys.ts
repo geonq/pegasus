@@ -74,17 +74,17 @@ export function handleAppPageKeys(contents: WebContents, host: AppPageKeyHost): 
       code: input.code,
     });
     const terminalFocused = host.terminalFocusedIds.has(contents.id);
+    const closeChord = isCloseFocusedSurfaceShortcut({
+      meta: input.meta,
+      control: input.control,
+      alt: input.alt,
+      shift: input.shift,
+      key: input.key,
+      code: input.code,
+      platform: process.platform,
+    });
     const closeFocusedSurface =
-      isCloseFocusedSurfaceShortcut({
-        meta: input.meta,
-        control: input.control,
-        alt: input.alt,
-        shift: input.shift,
-        key: input.key,
-        code: input.code,
-        platform: process.platform,
-      }) &&
-      (terminalFocused || host.sidePanelFocusedIds.has(contents.id));
+      closeChord && (terminalFocused || host.sidePanelFocusedIds.has(contents.id));
     if (terminalFocused) {
       // Control chords belong to the shell, so only macOS Command chords open
       // a palette or act on the thread from the terminal.
@@ -103,6 +103,10 @@ export function handleAppPageKeys(contents: WebContents, host: AppPageKeyHost): 
     if (closeFocusedSurface) {
       event.preventDefault();
       host.closeFocusedSurface(contents);
+      return;
+    }
+    if (closeChord && (input.isAutoRepeat || host.runPaneCommand(contents, { type: "close" }))) {
+      event.preventDefault();
       return;
     }
     if (platformModifier && input.shift && lowerKey === "n") {

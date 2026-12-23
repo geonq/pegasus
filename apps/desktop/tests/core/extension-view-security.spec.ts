@@ -7,6 +7,7 @@ import {
   installDesktopExtensionFixture as installFixture,
   openDesktopExtensionFixture as openFixture,
 } from "../helpers/desktop-extension-fixture";
+import { splitViaNewWindow } from "../helpers/panes";
 import {
   createNamedThread,
   selectSession,
@@ -137,7 +138,7 @@ test("a failed author mount keeps conversation editable and Reload view recovers
   }
 });
 
-test("two real windows share one task backend while their frame connections remain isolated", async () => {
+test("two panes share one task backend while their frame connections remain isolated", async () => {
   const workspace = await makeWorkspace("desktop-two-windows");
   await installFixture(workspace, "http://127.0.0.1:9/unused");
   const harness = await launchDesktop(await makeUserDataDir(), {
@@ -145,29 +146,16 @@ test("two real windows share one task backend while their frame connections rema
     testMode: "background",
   });
   try {
-    const first = await harness.firstWindow();
+    let first = await harness.firstWindow();
     await createNamedThread(first, "Shared extension task");
     await openFixture(first);
+    const [firstPane, second] = await splitViaNewWindow(harness);
+    first = firstPane;
+    if (!(await first.getByTestId("extension-view-frame").isVisible())) await openFixture(first);
     const firstFrame = first.frameLocator('[data-testid="extension-view-frame"]');
     await expect(firstFrame.locator("#counter")).toHaveText("Count 0 · activations 1");
     const firstUrl = await first.getByTestId("extension-view-frame").getAttribute("src");
     if (!firstUrl) throw new Error("Missing first frame URL");
-    const existing = new Set(harness.electronApp.windows());
-    // The native New Window shortcut is owned by before-input-event, as in multi-window.spec.
-    await harness.electronApp.evaluate(
-      ({ BrowserWindow }, modifier) => {
-        BrowserWindow.getAllWindows()[0]?.webContents.sendInputEvent({
-          type: "keyDown",
-          keyCode: "n",
-          modifiers: [modifier, "shift"],
-        });
-      },
-      process.platform === "darwin" ? "meta" : "control",
-    );
-    await expect.poll(() => harness.electronApp.windows().length).toBe(2);
-    const second = harness.electronApp.windows().find((candidate) => !existing.has(candidate));
-    if (!second) throw new Error("Expected second desktop window");
-    await second.waitForLoadState("domcontentloaded");
     await selectSession(second, "Shared extension task");
     await openFixture(second);
     const secondFrame = second.frameLocator('[data-testid="extension-view-frame"]');
@@ -190,8 +178,8 @@ test("two real windows share one task backend while their frame connections rema
     await firstFrame.getByRole("button", { name: "Increment", exact: true }).click();
     await expect(firstFrame.locator("#counter")).toHaveText("Count 1 · activations 1");
     await expect(secondFrame.locator("#counter")).toHaveText("Count 1 · activations 1");
-    await first.close();
-    await expect.poll(() => harness.electronApp.windows().length).toBe(1);
+    await first.evaluate(() => globalThis.window.piApp.closePane());
+    await expect.poll(() => first.isClosed()).toBe(true);
     await secondFrame.getByRole("button", { name: "Increment", exact: true }).click();
     await expect(secondFrame.locator("#counter")).toHaveText("Count 2 · activations 1");
     const closedSender = await second.evaluate(async (connectionId) => {

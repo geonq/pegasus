@@ -15,15 +15,7 @@ import {
   waitForWorkspaceByPath,
   type DesktopHarness,
 } from "../helpers/electron-app";
-
-const platformModifier = process.platform === "darwin" ? "meta" : "control";
-
-async function waitForPiApp(window: Page): Promise<void> {
-  await window.waitForLoadState("domcontentloaded");
-  await window.waitForFunction(() => Boolean(globalThis.window.piApp), undefined, {
-    timeout: 15_000,
-  });
-}
+import { splitViaNewWindow } from "../helpers/panes";
 
 async function waitForWindowCount(harness: DesktopHarness, count: number): Promise<void> {
   await expect
@@ -47,79 +39,28 @@ async function waitForWindowCount(harness: DesktopHarness, count: number): Promi
       { timeout: 15_000 },
     )
     .toBe(count);
-  await expect.poll(() => harness.electronApp.windows().length, { timeout: 15_000 }).toBe(count);
 }
 
-async function browserWindowIndexForPage(harness: DesktopHarness, source: Page): Promise<number> {
-  const marker = `pi-gui-window-${Date.now()}-${Math.random()}`;
-  await source.evaluate((value) => {
-    Object.assign(window, { __piGuiTestWindowMarker: value });
-  }, marker);
-  const index = await harness.electronApp.evaluate(async ({ BrowserWindow }, value) => {
-    const windows = BrowserWindow.getAllWindows();
-    for (const [candidateIndex, candidateWindow] of windows.entries()) {
-      const candidateMarker: unknown = await candidateWindow.webContents
-        .executeJavaScript("window.__piGuiTestWindowMarker", true)
-        .catch(() => undefined);
-      if (candidateMarker === value) {
-        return candidateIndex;
-      }
-    }
-    return -1;
-  }, marker);
-  if (index === -1) {
-    throw new Error("Expected source page to belong to the Electron app.");
-  }
-  return index;
-}
-
-async function openWindowViaShortcut(harness: DesktopHarness, source: Page): Promise<Page> {
-  const existing = new Set(harness.electronApp.windows());
-  const sourceIndex = await browserWindowIndexForPage(harness, source);
-  await harness.electronApp.evaluate(
-    ({ BrowserWindow }, payload) => {
-      BrowserWindow.getAllWindows()[payload.sourceIndex]?.webContents.sendInputEvent({
-        type: "keyDown",
-        keyCode: "n",
-        modifiers: [payload.modifier, "shift"],
-      });
-    },
-    { sourceIndex, modifier: platformModifier },
-  );
-  await waitForWindowCount(harness, existing.size + 1);
-  const opened = harness.electronApp.windows().find((candidate) => !existing.has(candidate));
-  if (!opened) {
-    throw new Error("Expected Shift+Cmd+N to create another Electron window.");
-  }
-  await waitForPiApp(opened);
-  return opened;
-}
-
-async function expectSecondInstanceRestoresExistingWindow(
-  harness: DesktopHarness,
-  source: Page,
-): Promise<void> {
-  const existingWindowCount = harness.electronApp.windows().length;
-  const sourceIndex = await browserWindowIndexForPage(harness, source);
-  await harness.electronApp.evaluate(({ app, BrowserWindow }, index) => {
-    const window = BrowserWindow.getAllWindows()[index];
+async function expectSecondInstanceRestoresExistingWindow(harness: DesktopHarness): Promise<void> {
+  await harness.electronApp.evaluate(({ app, BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
     window?.show();
     window?.focus();
     window?.emit("focus");
     window?.minimize();
     app.emit("second-instance");
-  }, sourceIndex);
-  await waitForWindowCount(harness, existingWindowCount);
+  });
+  await waitForWindowCount(harness, 1);
   await expect
     .poll(
       () =>
-        harness.electronApp.evaluate(({ BrowserWindow }, index) => {
-          const targetWindow = BrowserWindow.getAllWindows()[index];
+        harness.electronApp.evaluate(({ BrowserWindow }) => {
+          const targetWindow = BrowserWindow.getAllWindows()[0];
           return {
             targetMinimized: targetWindow?.isMinimized() ?? true,
             targetVisible: targetWindow?.isVisible() ?? false,
           };
-        }, sourceIndex),
+        }),
       { timeout: 15_000 },
     )
     .toEqual({ targetMinimized: false, targetVisible: true });
@@ -308,7 +249,7 @@ test("selects an empty workspace from the command palette", async () => {
   }
 });
 
-test("opens multiple app windows with independent workspace and thread selection", async () => {
+test("opens panes with independent workspace and thread selection", async () => {
   test.setTimeout(120_000);
 
   const userDataDir = await makeUserDataDir();
@@ -322,7 +263,7 @@ test("opens multiple app windows with independent workspace and thread selection
   try {
     const alphaName = basename(alphaPath);
     const betaName = basename(betaPath);
-    const firstWindow = await harness.firstWindow();
+    let firstWindow = await harness.firstWindow();
     await waitForWorkspaceByPath(firstWindow, alphaPath);
     await waitForWorkspaceByPath(firstWindow, betaPath);
 
@@ -331,7 +272,8 @@ test("opens multiple app windows with independent workspace and thread selection
     await selectSession(firstWindow, "Alpha thread");
     await expectSelected(firstWindow, alphaPath, "Alpha thread");
 
-    const secondWindow = await openWindowViaShortcut(harness, firstWindow);
+    const [firstPane, secondWindow] = await splitViaNewWindow(harness);
+    firstWindow = firstPane;
     await expectSelected(secondWindow, alphaPath, "Alpha thread");
 
     await selectSession(secondWindow, "Beta thread");
@@ -362,9 +304,9 @@ test("opens multiple app windows with independent workspace and thread selection
     await expectSelected(firstWindow, alphaPath, "Alpha thread");
     await expectSelected(secondWindow, betaPath, "Beta follow-up");
 
-    await expectSecondInstanceRestoresExistingWindow(harness, firstWindow);
+    await expectSecondInstanceRestoresExistingWindow(harness);
     await expectSelected(firstWindow, alphaPath, "Alpha thread");
-    await waitForWindowCount(harness, 2);
+    await waitForWindowCount(harness, 1);
   } finally {
     await harness.close();
   }
@@ -382,13 +324,14 @@ test("keeps each window selection when a background window changes transparency"
 
   try {
     const workspaceName = basename(workspacePath);
-    const firstWindow = await harness.firstWindow();
+    let firstWindow = await harness.firstWindow();
     await waitForWorkspaceByPath(firstWindow, workspacePath);
     await createNamedThread(firstWindow, "Transparency first", { workspaceName });
     await createNamedThread(firstWindow, "Transparency second", { workspaceName });
     await selectSession(firstWindow, "Transparency first");
 
-    const secondWindow = await openWindowViaShortcut(harness, firstWindow);
+    const [firstPane, secondWindow] = await splitViaNewWindow(harness);
+    firstWindow = firstPane;
     await selectSession(secondWindow, "Transparency second");
     await expectSelected(firstWindow, workspacePath, "Transparency first");
     await expectSelected(secondWindow, workspacePath, "Transparency second");
@@ -457,13 +400,14 @@ test("keeps sender dialog actions scoped without blocking another window", async
 
   try {
     const workspaceName = basename(workspacePath);
-    const firstWindow = await harness.firstWindow();
+    let firstWindow = await harness.firstWindow();
     await waitForWorkspaceByPath(firstWindow, workspacePath);
     await createNamedThread(firstWindow, "Attachment sender thread", { workspaceName });
     await createNamedThread(firstWindow, "Attachment focused thread", { workspaceName });
     await selectSession(firstWindow, "Attachment sender thread");
 
-    const secondWindow = await openWindowViaShortcut(harness, firstWindow);
+    const [firstPane, secondWindow] = await splitViaNewWindow(harness);
+    firstWindow = firstPane;
     await selectSession(secondWindow, "Attachment focused thread");
     await expectSelected(firstWindow, workspacePath, "Attachment sender thread");
     await expectSelected(secondWindow, workspacePath, "Attachment focused thread");
@@ -495,13 +439,7 @@ test("keeps sender dialog actions scoped without blocking another window", async
       await selectSessionViaIpc(secondWindow, "Attachment focused thread");
       await expectSelected(secondWindow, workspacePath, "Attachment focused thread");
 
-      const secondWindowIndex = await browserWindowIndexForPage(harness, secondWindow);
-      await harness.electronApp.evaluate(({ BrowserWindow }, index) => {
-        const targetWindow = BrowserWindow.getAllWindows()[index];
-        targetWindow?.show();
-        targetWindow?.focus();
-        targetWindow?.emit("focus");
-      }, secondWindowIndex);
+      await secondWindow.getByTestId("composer").click();
     } catch (error) {
       await settlePick().catch(() => undefined);
       throw error;
@@ -541,7 +479,7 @@ test("keeps a background window composer draft when another window changes selec
 
   try {
     const workspaceName = basename(workspacePath);
-    const firstWindow = await harness.firstWindow();
+    let firstWindow = await harness.firstWindow();
     await waitForWorkspaceByPath(firstWindow, workspacePath);
 
     await createNamedThread(firstWindow, "Draft source one", { workspaceName });
@@ -549,7 +487,8 @@ test("keeps a background window composer draft when another window changes selec
     await createNamedThread(firstWindow, "Draft source three", { workspaceName });
     await selectSession(firstWindow, "Draft source one");
 
-    const secondWindow = await openWindowViaShortcut(harness, firstWindow);
+    const [firstPane, secondWindow] = await splitViaNewWindow(harness);
+    firstWindow = firstPane;
     await selectSession(secondWindow, "Draft target two");
     await expectSelected(firstWindow, workspacePath, "Draft source one");
     await expectSelected(secondWindow, workspacePath, "Draft target two");
@@ -569,7 +508,7 @@ test("keeps a background window composer draft when another window changes selec
   }
 });
 
-test("opens independent terminals for the same thread in separate windows", async () => {
+test("opens independent terminals for the same thread in separate panes", async () => {
   test.setTimeout(120_000);
 
   const userDataDir = await makeUserDataDir();
@@ -581,10 +520,11 @@ test("opens independent terminals for the same thread in separate windows", asyn
 
   try {
     const workspaceName = basename(workspacePath);
-    const firstWindow = await harness.firstWindow();
+    let firstWindow = await harness.firstWindow();
     await waitForWorkspaceByPath(firstWindow, workspacePath);
     await createNamedThread(firstWindow, "Shared terminal thread", { workspaceName });
-    const secondWindow = await openWindowViaShortcut(harness, firstWindow);
+    const [firstPane, secondWindow] = await splitViaNewWindow(harness);
+    firstWindow = firstPane;
     await expectSelected(secondWindow, workspacePath, "Shared terminal thread");
 
     await selectSidePanel(firstWindow, "Terminal");
@@ -624,14 +564,15 @@ test("applies editor text sync to the window showing the target session", async 
 
   try {
     const workspaceName = basename(workspacePath);
-    const firstWindow = await harness.firstWindow();
+    let firstWindow = await harness.firstWindow();
     await waitForWorkspaceByPath(firstWindow, workspacePath);
 
     await createNamedThread(firstWindow, "Editor source one", { workspaceName });
     await createNamedThread(firstWindow, "Editor target two", { workspaceName });
     await selectSession(firstWindow, "Editor source one");
 
-    const secondWindow = await openWindowViaShortcut(harness, firstWindow);
+    const [firstPane, secondWindow] = await splitViaNewWindow(harness);
+    firstWindow = firstPane;
     await selectSession(secondWindow, "Editor target two");
     await expectSelected(firstWindow, workspacePath, "Editor source one");
     await expectSelected(secondWindow, workspacePath, "Editor target two");
@@ -672,18 +613,18 @@ test("cancels pending dialogs when the last visible same-session window closes",
 
   try {
     const workspaceName = basename(workspacePath);
-    const firstWindow = await harness.firstWindow();
+    let firstWindow = await harness.firstWindow();
     await waitForWorkspaceByPath(firstWindow, workspacePath);
     await createNamedThread(firstWindow, "Shared dialog thread", { workspaceName });
     await createNamedThread(firstWindow, "Other dialog thread", { workspaceName });
     await selectSession(firstWindow, "Shared dialog thread");
 
-    const secondWindow = await openWindowViaShortcut(harness, firstWindow);
+    const [firstPane, secondWindow] = await splitViaNewWindow(harness);
+    firstWindow = firstPane;
     await expectSelected(secondWindow, workspacePath, "Shared dialog thread");
-    const secondWindowIndex = await browserWindowIndexForPage(harness, secondWindow);
-    await harness.electronApp.evaluate(({ BrowserWindow }, index) => {
-      BrowserWindow.getAllWindows()[index]?.show();
-    }, secondWindowIndex);
+    await harness.electronApp.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.show(),
+    );
 
     const targetState = await getDesktopState(secondWindow);
     const sessionRef = {
@@ -718,8 +659,8 @@ test("cancels pending dialogs when the last visible same-session window closes",
       .poll(() => pendingDialogCount(secondWindow, sessionRef), { timeout: 5_000 })
       .toBe(1);
 
-    await secondWindow.close();
-    await waitForWindowCount(harness, 1);
+    await secondWindow.evaluate(() => globalThis.window.piApp.closePane());
+    await expect.poll(() => secondWindow.isClosed()).toBe(true);
     await expect
       .poll(() => pendingDialogCount(firstWindow, sessionRef), { timeout: 5_000 })
       .toBe(0);
@@ -740,11 +681,12 @@ test("mirrors composer draft updates when the same thread is open twice", async 
 
   try {
     const workspaceName = basename(workspacePath);
-    const firstWindow = await harness.firstWindow();
+    let firstWindow = await harness.firstWindow();
     await waitForWorkspaceByPath(firstWindow, workspacePath);
     await createNamedThread(firstWindow, "Shared draft thread", { workspaceName });
 
-    const secondWindow = await openWindowViaShortcut(harness, firstWindow);
+    const [firstPane, secondWindow] = await splitViaNewWindow(harness);
+    firstWindow = firstPane;
     await expectSelected(secondWindow, workspacePath, "Shared draft thread");
 
     const sharedDraft = "draft from first window";

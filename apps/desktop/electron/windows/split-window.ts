@@ -1,5 +1,6 @@
 import { BrowserWindow, View, WebContentsView, type Input, type WebContents } from "electron";
-import { PaneSurface, type AppSurface } from "./app-surface";
+import type { DesktopAppViewState, WorkspaceSessionTarget } from "../../contracts/desktop-state";
+import { hostWindow, PaneSurface, type AppSurface } from "./app-surface";
 import {
   DIVIDER_PX,
   layoutPanes,
@@ -28,7 +29,9 @@ export interface SplitWindowHost {
   /** Builds an app page for a pane: the same preload, navigation guards and keys as a window. */
   createPaneView(host: BrowserWindow): WebContentsView;
   /** Starts the app in a new pane's page and registers it, opening the given view. */
-  attachPane(surface: PaneSurface, sourceView: AppSurface): void;
+  attachPane(surface: PaneSurface, view: DesktopAppViewState | undefined): void;
+  viewFor(from: AppSurface, target?: WorkspaceSessionTarget): DesktopAppViewState | undefined;
+  openWindow(): void;
   /** Saves the pane's composer draft and unregisters it; runs before its page is destroyed. */
   detachPane(surface: PaneSurface): Promise<void>;
   /** The window's own page leaves the app for `firstPane`: its draft and terminals move over. */
@@ -121,9 +124,35 @@ export class SplitWindows {
     return this.splits.has(window);
   }
 
+  open(from: AppSurface | null, target?: WorkspaceSessionTarget): void {
+    if (!from) {
+      this.host.openWindow();
+      return;
+    }
+    const window = hostWindow(from);
+    const { width, height } = this.rectOf(window, from);
+    this.split(window, from, width >= height ? "row" : "column", target);
+  }
+
+  closeSurface(surface: AppSurface): void {
+    if (!(surface instanceof PaneSurface)) return;
+    this.close(surface).catch((error: unknown) => console.error("[split] close failed", error));
+  }
+
+  runIn(page: WebContents, command: PaneCommand): boolean {
+    const window = BrowserWindow.fromWebContents(page);
+    if (!window) return false;
+    // The pane the key was pressed in, which focus tracking can lag behind.
+    const surface = this.host.surfacesIn(window).find((entry) => entry.webContents === page);
+    return Boolean(surface && this.run(window, command, surface));
+  }
+
   /** Runs a pane command for the window that has the keyboard; false when nothing applies. */
-  run(window: BrowserWindow, command: PaneCommand): boolean {
-    const focused = this.host.focusedSurface(window);
+  run(
+    window: BrowserWindow,
+    command: PaneCommand,
+    focused = this.host.focusedSurface(window),
+  ): boolean {
     if (!focused) return false;
     switch (command.type) {
       case "split":
@@ -131,20 +160,26 @@ export class SplitWindows {
         return true;
       case "close":
         if (!(focused instanceof PaneSurface)) return false;
-        this.close(focused).catch((error: unknown) => console.error("[split] close failed", error));
+        this.closeSurface(focused);
         return true;
       default:
         return focused instanceof PaneSurface ? this.move(focused, command) : false;
     }
   }
 
-  split(window: BrowserWindow, from: AppSurface, axis: SplitAxis): PaneSurface {
+  split(
+    window: BrowserWindow,
+    from: AppSurface,
+    axis: SplitAxis,
+    chat?: WorkspaceSessionTarget,
+  ): PaneSurface {
+    const view = this.host.viewFor(from, chat);
     let state = this.splits.get(window);
     if (!state) {
       // The first pane takes over from the window's own page, on the same chat. The root view
       // comes first, so every pane is its child and not the page's.
       this.wrapContentView(window);
-      const first = this.addPane(window, from);
+      const first = this.addPane(window, this.host.viewFor(from));
       const firstId = this.nextPaneId++;
       state = {
         tree: { kind: "pane", id: firstId },
@@ -158,7 +193,7 @@ export class SplitWindows {
       from = first;
     }
     const target = this.idOf(state, from);
-    const pane = this.addPane(window, from);
+    const pane = this.addPane(window, { ...view, sidebarCollapsed: true });
     const id = this.nextPaneId++;
     state.panes.set(id, pane);
     state.tree = splitPane(state.tree, target ?? paneIds(state.tree)[0]!, axis, id);
@@ -238,11 +273,12 @@ export class SplitWindows {
     return true;
   }
 
-  private addPane(window: BrowserWindow, sourceView: AppSurface): PaneSurface {
+  private addPane(window: BrowserWindow, sourceView?: DesktopAppViewState): PaneSurface {
     const view = this.host.createPaneView(window);
     const surface = new PaneSurface(view, window);
     this.root(window)?.addChildView(view);
-    view.webContents.on("focus", () => this.markFocused(window));
+    view.webContents.on("focus", () => this.markPanes(window));
+    view.webContents.on("did-finish-load", () => this.markPanes(window));
     this.host.attachPane(surface, sourceView);
     return surface;
   }
@@ -282,18 +318,40 @@ export class SplitWindows {
       pane.view.setVisible(Boolean(rect));
       if (rect) pane.view.setBounds(rect);
     }
-    this.markFocused(window);
+    this.markPanes(window);
   }
 
-  /** Tells each pane whether it has the keyboard, so the focused one draws its outline. */
-  private markFocused(window: BrowserWindow): void {
+  private rectOf(window: BrowserWindow, surface: AppSurface): Rect {
+    const area = this.area(window);
+    const state = this.splits.get(window);
+    const id = state ? this.idOf(state, surface) : undefined;
+    return (state && id !== undefined && layoutPanes(state.tree, area).panes.get(id)) || area;
+  }
+
+  private ownsCorner(window: BrowserWindow, pane: PaneSurface): boolean {
+    const state = this.splits.get(window);
+    if (state?.zoomed !== undefined) return state.panes.get(state.zoomed) === pane;
+    const rect = this.rectOf(window, pane);
+    return rect.y === 0 && rect.x + rect.width === this.area(window).width;
+  }
+
+  /** Tells each pane whether it has the keyboard and whether it holds the window's own buttons. */
+  private markPanes(window: BrowserWindow): void {
+    if (window.isDestroyed()) return;
     const panes = this.panesOf(window);
     const focused = panes.find((pane) => pane.webContents.isFocused()) ?? panes[0];
     for (const pane of panes) {
       if (!pane.webContents.isDestroyed()) {
+        const marks =
+          panes.length > 1
+            ? {
+                pane: pane === focused ? "focused" : "idle",
+                paneCorner: String(this.ownsCorner(window, pane)),
+              }
+            : {};
         void pane.webContents
           .executeJavaScript(
-            `document.documentElement.dataset.pane = ${JSON.stringify(pane === focused ? "focused" : "idle")}`,
+            `{ const { dataset } = document.documentElement; delete dataset.pane; delete dataset.paneCorner; Object.assign(dataset, ${JSON.stringify(marks)}); }`,
           )
           .catch(() => undefined);
       }

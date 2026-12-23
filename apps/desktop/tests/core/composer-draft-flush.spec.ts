@@ -10,6 +10,7 @@ import {
   selectSession,
   type DesktopHarness,
 } from "../helpers/electron-app";
+import { splitViaNewWindow } from "../helpers/panes";
 import { expectExtensionViewReady } from "../helpers/desktop-extension-fixture";
 
 // The composer saves its draft 350 ms after the last keystroke. These specs pause the renderer's
@@ -214,24 +215,13 @@ test("keeps a draft when the thread is archived by shortcut straight after typin
 test("keeps the drafts of every window when quitting straight after typing", async () => {
   test.setTimeout(90_000);
   const launch = launcher("draft-shutdown-multi-window");
-  const nativeModifier = process.platform === "darwin" ? "meta" : "control";
   const drafts = { First: "Draft in the first window", Second: "Draft in the second window" };
 
   const harness = await launch();
-  const firstWindow = await harness.firstWindow();
-  await createNamedThread(firstWindow, "Second");
-  await createNamedThread(firstWindow, "First");
-  const opened = harness.electronApp.waitForEvent("window");
-  // Same route as the multi-window spec: a native key event reaches main's shortcut handler.
-  await harness.electronApp.evaluate(({ BrowserWindow }, modifier) => {
-    BrowserWindow.getAllWindows()[0]?.webContents.sendInputEvent({
-      type: "keyDown",
-      keyCode: "n",
-      modifiers: [modifier, "shift"],
-    });
-  }, nativeModifier);
-  const secondWindow = await opened;
-  await secondWindow.waitForFunction(() => Boolean(globalThis.window.piApp));
+  const window = await harness.firstWindow();
+  await createNamedThread(window, "Second");
+  await createNamedThread(window, "First");
+  const [firstWindow, secondWindow] = await splitViaNewWindow(harness);
   await selectSession(secondWindow, "Second");
 
   await pauseRendererTimers(secondWindow);

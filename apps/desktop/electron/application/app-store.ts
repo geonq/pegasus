@@ -598,7 +598,7 @@ export class DesktopAppStore {
         this.state = next;
       },
       initialize: () => this.initialize(),
-      persistUiState: () => this.persistence.persistUiState(),
+      persistUiState: (sidebar) => this.persistence.persistUiState(sidebar),
       emit: () => this.emit(),
     });
 
