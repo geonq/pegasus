@@ -126,7 +126,7 @@ export function createStore(deps: StoreDeps) {
         l.call<unknown>("getState")
           .then((state) => {
             if (isState(state)) feed({ kind: "pulledState", state });
-            // The PC sends whole states again after a getState until asked.
+            // why: the PC sends whole states again after a getState until asked.
             l.call("useStatePatches").catch(() => undefined);
           })
           .catch(() => undefined)
@@ -255,7 +255,6 @@ export function createStore(deps: StoreDeps) {
       if (isState(state)) feedCurrent({ kind: "pulledState", state });
       store.askForPatches();
     },
-    /** The PC sends whole states again after any getState, also one it relays for the project map. */
     askForPatches: () => {
       session?.link.call("useStatePatches").catch(() => undefined);
     },

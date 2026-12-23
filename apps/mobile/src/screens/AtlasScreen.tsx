@@ -30,6 +30,7 @@ export function AtlasScreen({ route }: NativeStackScreenProps<RootStackParamList
         if (!abort.signal.aborted)
           setError(reason instanceof Error ? reason.message : String(reason));
       })
+      // why: building the map makes the PC read its state, which turns patches off for this phone.
       .finally(() => store.askForPatches());
     return () => abort.abort();
   }, [pairing, route.params.workspaceId, store]);

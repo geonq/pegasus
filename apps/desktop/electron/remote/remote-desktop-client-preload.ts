@@ -520,7 +520,7 @@ export function createRemoteDesktopClientApi(
               .find((session) => session.id === sessionId)?.title;
             const message = error instanceof Error ? error.message : String(error);
             sendFailure = { chat: key, title: title ?? "another chat", message };
-            // The composer still open on this chat puts the text back itself.
+            // why: the composer still open on this chat puts the text back itself.
             if (openChat !== key)
               localDrafts.set(key, [text, localDrafts.get(key)].filter(Boolean).join("\n\n"));
             throw new Error(sendFailureText(openChat));
