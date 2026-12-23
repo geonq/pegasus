@@ -25,7 +25,10 @@ export class TranscriptFollower {
     }
     const inOrder = this.sequence === null || delta.sequence === this.sequence + 1;
     if (inOrder && this.options.apply(delta)) this.sequence = delta.sequence;
-    else void this.recover();
+    else
+      this.recover().catch((error: unknown) =>
+        console.error("[transcript] recovery failed", error),
+      );
   }
 
   private async recover(): Promise<void> {
