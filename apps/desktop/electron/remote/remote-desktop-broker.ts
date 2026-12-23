@@ -297,6 +297,8 @@ export class RemoteDesktopBroker {
       if (!this.options.transcribeAudio) throw new TypeError("Remote method is not allowed.");
       return this.options.transcribeAudio(invocation.args[0]);
     }
+    // why: every new connection starts with getState, and an older client never asks for patches.
+    if (invocation.method === "getState") this.statePatches = false;
     if (invocation.method === "useStatePatches") {
       this.statePatches = true;
       return { statePatches: true };

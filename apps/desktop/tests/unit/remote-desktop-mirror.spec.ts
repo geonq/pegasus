@@ -136,7 +136,10 @@ test("pinned and unread chats come first and archived ones are never preloaded",
   expect(likelyChats(state, 1)).toHaveLength(1);
 });
 
-function macWindow(select: (sessionId: string) => Promise<DesktopAppState>) {
+function macWindow(
+  select: (sessionId: string) => Promise<DesktopAppState>,
+  send: () => Promise<unknown> = async () => null,
+) {
   let emit: (event: RemoteDesktopEvent) => void = () => undefined;
   const calls: string[] = [];
   const preferences = {
@@ -159,6 +162,7 @@ function macWindow(select: (sessionId: string) => Promise<DesktopAppState>) {
         method === "sendText" ? `sendText:${String(args[0])}` : `${method}:${target?.sessionId}`,
       );
       if (method === "getState") return hostState(1, "a");
+      if (method === "sendText") return send();
       if (method === "getTranscript") return transcript(target.sessionId);
       if (method === "selectSession") return select(target.sessionId);
       return null;
@@ -238,4 +242,25 @@ test("when the PC refuses to open a chat the window returns to the chat it has",
   mac.api.openChatNow!(target);
   await expect(mac.api.selectSession(target)).rejects.toThrow("offline");
   expect(selections).toEqual(["a"]);
+});
+
+test("a message refused after a chat switch is reported there and its text returns to its chat", async () => {
+  let refuse: (error: Error) => void = () => undefined;
+  const mac = macWindow(
+    async (id) => hostState(id === "b" ? 2 : 3, id),
+    () => new Promise((_resolve, reject) => (refuse = reject)),
+  );
+  await mac.api.getState();
+  const sent = mac.api.submitComposer("for a");
+  await settle();
+  mac.api.openChatNow!({ workspaceId: "w", sessionId: "b" });
+  refuse(new Error("refused"));
+  await expect(sent).rejects.toThrow('Sending your message in "a" failed');
+  const opened = await mac.api.selectSession({ workspaceId: "w", sessionId: "b" });
+  expect(opened.composerDraft).toBe("");
+  expect(opened.lastError).toContain('Sending your message in "a" failed');
+  expect(mac.api.openChatNow!({ workspaceId: "w", sessionId: "a" })).toMatchObject({
+    composerDraft: "for a",
+    lastError: "refused",
+  });
 });

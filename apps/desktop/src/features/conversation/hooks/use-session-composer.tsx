@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type MutableRefObject,
   type SetStateAction,
+  useRef,
   useState,
 } from "react";
 import {
@@ -72,6 +73,8 @@ export function useSessionComposer(params: UseSessionComposerParams) {
     chatPrompts,
   } = params;
 
+  const openSessionIdRef = useRef(selectedSession?.id);
+  openSessionIdRef.current = selectedSession?.id;
   const [attachmentsClearedOnSubmit, setAttachmentsClearedOnSubmit] = useState(false);
   const { recordSentPrompt, handlePromptHistoryKeyDown } = usePromptHistory(
     chatPrompts,
@@ -150,16 +153,16 @@ export function useSessionComposer(params: UseSessionComposerParams) {
       if (returnedToComposer) sentAnnotations.undo();
       // Only apply the resolved draft if the user hasn't typed into the composer during the
       // in-flight submit; otherwise their new input would be clobbered.
-      if (composerDraftRef.current === "") {
+      if (composerDraftRef.current === "" && openSessionIdRef.current === selectedSession.id) {
         setComposerDraft(returnedToComposer ? previousDraft : nextState.composerDraft);
       }
       setAttachmentsClearedOnSubmit(false);
     })().catch(() => {
-      if (composerDraftRef.current === "") {
-        setComposerDraft(previousDraft);
-      }
-      sentAnnotations?.undo();
       setAttachmentsClearedOnSubmit(false);
+      // why: in another chat now; the text went back to the draft of the chat it was written in.
+      if (openSessionIdRef.current !== selectedSession.id) return;
+      setComposerDraft((typed) => [previousDraft, typed].filter(Boolean).join("\n\n"));
+      sentAnnotations?.undo();
     });
   };
 

@@ -117,7 +117,8 @@ export class AppUpdater {
 
   async install(): Promise<UpdateStatus> {
     const release = this.latest;
-    if (!release || this.status.phase !== "available" || !this.status.canInstall) {
+    const { phase, canInstall } = this.status;
+    if (!release || (phase !== "available" && phase !== "error") || !canInstall) {
       throw new Error("No installable Pegasus update is available.");
     }
     const assetName = installerAssetName(release.latestVersion)!;
