@@ -1,8 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { copyFile, mkdir, open, readFile, rename, stat, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 
 const writeQueueByPath = new Map<string, Promise<void>>();
+const lastWriteByPath = new Map<string, { readonly file: string; readonly hash: string }>();
 
 /**
  * Write a file durably via temp-file + rename, serializing concurrent writes to
@@ -20,7 +21,14 @@ export async function writeFileAtomicQueued(
   options?: { readonly preserveExistingAs: (validatedValue: unknown) => string | undefined },
 ): Promise<void> {
   await enqueueWrite(filePath, async () => {
-    const existing = await readJsonWithBackup(filePath);
+    const hash = createHash("sha256").update(contents).digest("hex");
+    const last = lastWriteByPath.get(filePath);
+    // why: a file nobody touched since our own write is known good; reading it again cost every save.
+    const ours = last !== undefined && last.file === (await fileIdentity(filePath));
+    if (ours && last.hash === hash) return;
+    const existing: AtomicReadResult<unknown> = ours
+      ? { value: undefined, corrupted: false, recovered: false }
+      : await readJsonWithBackup(filePath);
     if (existing.corrupted && !existing.recovered) {
       throw new Error(
         `Cannot overwrite invalid saved data at ${filePath}; repair or restore it first.`,
@@ -61,7 +69,20 @@ export async function writeFileAtomicQueued(
     }
 
     await fsyncDir(dir);
+    const file = await fileIdentity(filePath);
+    if (file) lastWriteByPath.set(filePath, { file, hash });
+    else lastWriteByPath.delete(filePath);
   });
+}
+
+async function fileIdentity(filePath: string): Promise<string | undefined> {
+  try {
+    const info = await stat(filePath, { bigint: true });
+    return [info.ino, info.size, info.mtimeNs, info.ctimeNs].join(":");
+  } catch (error) {
+    if (isMissingFileError(error)) return undefined;
+    throw error;
+  }
 }
 
 export interface AtomicReadResult<T> {
