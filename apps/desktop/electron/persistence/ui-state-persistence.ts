@@ -62,6 +62,8 @@ export interface UiStatePersistenceHost {
 export class UiStatePersistence {
   private readonly uiStateFilePath: string;
   private persistUiStateTimer: NodeJS.Timeout | undefined;
+  /** The owner's last choice; the live state follows the focused pane, and new panes start collapsed. */
+  private savedSidebarCollapsed: boolean | undefined;
   persistenceReadiness: "pending" | "ready" | "blocked" = "pending";
   private startupRefresh: Promise<void> = Promise.resolve();
 
@@ -133,6 +135,7 @@ export class UiStatePersistence {
   }
 
   restorePersistedUiState(persisted: LegacyPersistedUiState): void {
+    this.savedSidebarCollapsed = persisted.sidebarCollapsed;
     this.disabledBuiltinExtensions.clear();
     for (const name of persisted.disabledBuiltinExtensions ?? []) {
       this.disabledBuiltinExtensions.add(name);
@@ -256,7 +259,8 @@ export class UiStatePersistence {
     return readPersistedUiState(this.uiStateFilePath);
   }
 
-  async persistUiState(): Promise<void> {
+  async persistUiState(sidebarCollapsed = this.savedSidebarCollapsed): Promise<void> {
+    this.savedSidebarCollapsed = sidebarCollapsed;
     if (this.persistUiStateTimer) {
       clearTimeout(this.persistUiStateTimer);
       this.persistUiStateTimer = undefined;
@@ -300,7 +304,7 @@ export class UiStatePersistence {
         : undefined,
       themeMode: this.state.themeMode,
       themePresetId: this.state.themePresetId,
-      sidebarCollapsed: this.state.sidebarCollapsed || undefined,
+      sidebarCollapsed: this.savedSidebarCollapsed || undefined,
       threadGrouping: this.state.threadGrouping,
       workspaceDescriptions:
         Object.keys(this.state.workspaceDescriptions).length > 0

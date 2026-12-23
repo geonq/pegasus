@@ -1,6 +1,6 @@
 import type { DesktopAppViewState, WorkspaceSessionTarget } from "../../contracts/desktop-state";
 import { desktopIpc } from "../../contracts/ipc";
-import { openNewWindowIpc } from "../../contracts/window-chrome";
+import { closePaneIpc, openNewWindowIpc } from "../../contracts/window-chrome";
 import { mainFrameArgsHandler, type MainFrameRequest } from "../ipc/main-frame-ipc";
 import { expectSessionTarget } from "../ipc/request-validation";
 import { hostWindow, type AppSurface } from "./app-surface";
@@ -17,9 +17,14 @@ export function newWindowView(
   return { ...view, activeView: "threads", selectedWorkspaceId, selectedSessionId };
 }
 
+export interface WindowPanes {
+  open(from: AppSurface, target?: WorkspaceSessionTarget): void;
+  closeSurface(from: AppSurface): void;
+}
+
 export function registerWindowChromeIpc(
   windows: Pick<WindowOwner, "windowForSender">,
-  openNewWindow: (from: AppSurface, target?: WorkspaceSessionTarget) => void,
+  panes: WindowPanes,
 ): void {
   const handle = mainFrameArgsHandler(windows);
   const host = (request: MainFrameRequest) => hostWindow(request.window);
@@ -32,6 +37,7 @@ export function registerWindowChromeIpc(
   handle(desktopIpc.closeWindow, (request) => host(request).close());
   handle(desktopIpc.isWindowMaximized, (request) => host(request).isMaximized());
   handle(openNewWindowIpc, (request, raw) =>
-    openNewWindow(request.window, raw === undefined ? undefined : expectSessionTarget(raw)),
+    panes.open(request.window, raw === undefined ? undefined : expectSessionTarget(raw)),
   );
+  handle(closePaneIpc, (request) => panes.closeSurface(request.window));
 }

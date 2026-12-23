@@ -1088,7 +1088,7 @@
 /* Narrow window: the sidebar becomes an overlay drawer over the main surface
    so content keeps the full width instead of being squeezed or stacked.
    The always-visible titlebar toggle (z-index 80) stays reachable to dismiss it. */
-@media (max-width: 760px) {
+@media (max-width: 680px) {
   .shell:not(.shell--sidebar-collapsed) {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1100,6 +1100,8 @@
     left: 0;
     width: min(var(--sidebar-width), 84vw);
     z-index: 40;
+    /* Opaque even with window glass: the chat sits right under it. */
+    background: var(--sidebar);
     border-right: 1px solid var(--line-strong);
     box-shadow: var(--shadow-xl);
   }

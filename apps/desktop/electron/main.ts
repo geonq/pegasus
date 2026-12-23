@@ -776,16 +776,13 @@ function prepareAppPage(contents: Electron.WebContents): void {
       setImmediate(() => surfaceCloseShortcutIds.delete(page.id));
       page.send(desktopIpc.appCommand, desktopCommands.closeFocusedSurface);
     },
-    newWindow: () => createAppWindow(newWindowView(windowOwner, surface())),
+    newWindow: () => splitWindows.open(surface()),
     openFolder: () =>
       void pickWorkspaceViaDialog(surface()).catch((error: unknown) => {
         console.error("[main] pickWorkspaceViaDialog failed", error);
       }),
     readClipboardImage: readClipboardImageAttachment,
-    runPaneCommand: (page, command) => {
-      const host = BrowserWindow.fromWebContents(page);
-      return Boolean(host && splitWindows.run(host, command));
-    },
+    runPaneCommand: (page, command) => splitWindows.runIn(page, command),
   });
 }
 
@@ -913,8 +910,8 @@ function createWindow({ deferContent = false }: { deferContent?: boolean } = {})
     window.on("restore", restoreMaterial);
     // The header's maximize button swaps to restore, however the window got maximized.
     const sendMaximized = () => {
-      if (!window.isDestroyed())
-        window.webContents.send(desktopIpc.windowMaximizedChanged, window.isMaximized());
+      for (const { webContents } of windowOwner.surfacesIn(window))
+        webContents.send(desktopIpc.windowMaximizedChanged, window.isMaximized());
     };
     for (const name of ["maximize", "unmaximize", "restore", "resized"] as const) {
       window.on(name as "maximize", sendMaximized);
@@ -1047,8 +1044,10 @@ const splitWindows = new SplitWindows({
     prepareAppPage(view.webContents);
     return view;
   },
-  attachPane: (pane, from) => {
-    windowOwner.add(pane, windowOwner.viewForWindow(from));
+  viewFor: (from, target) => newWindowView(windowOwner, from, target),
+  openWindow: () => void createAppWindow(),
+  attachPane: (pane, view) => {
+    windowOwner.add(pane, view);
     themeManager.trackPage(pane.webContents);
     pane.webContents
       .loadURL(isDev ? (process.env.ELECTRON_RENDERER_URL as string) : appRendererUrl())
@@ -1315,7 +1314,7 @@ function installApplicationMenu(): void {
           id: NEW_WINDOW_MENU_ITEM_ID,
           label: "New Window",
           accelerator: "CommandOrControl+Shift+N",
-          click: () => createAppWindow(windowOwner.foregroundView()),
+          click: () => splitWindows.open(windowOwner.foreground()),
         },
         { type: "separator" },
         {
@@ -1924,7 +1923,7 @@ app
         theme: themeManager,
         openExternal: openExternalLink,
         pickWorkspace: (window, createNew) => pickWorkspaceViaDialog(window, createNew),
-        openNewWindow: (from, target) => createAppWindow(newWindowView(windowOwner, from, target)),
+        panes: splitWindows,
         createLoginCallbacks: (window) => createRuntimeLoginCallbacks(resolveDialogWindow, window),
         probeCustomProviderModels,
         notificationPermission: () => notificationPermissionService,

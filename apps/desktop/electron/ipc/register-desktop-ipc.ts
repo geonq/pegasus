@@ -6,7 +6,7 @@ import type {
 } from "../../contracts/phone-notifications";
 import { ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 import type { AppSurface } from "../windows/app-surface";
-import { registerWindowChromeIpc } from "../windows/window-chrome-ipc";
+import { registerWindowChromeIpc, type WindowPanes } from "../windows/window-chrome-ipc";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { buildAtlas } from "../platform/files/atlas";
@@ -214,7 +214,7 @@ export interface DesktopIpcCapabilities {
   readonly theme: ThemeManager;
   readonly openExternal: (url: string) => Promise<void>;
   readonly pickWorkspace: (window: AppSurface, createNew?: boolean) => Promise<DesktopAppState>;
-  readonly openNewWindow: (from: AppSurface, target?: WorkspaceSessionTarget) => void;
+  readonly panes: WindowPanes;
   readonly createLoginCallbacks: (
     window: AppSurface,
   ) => Parameters<DesktopAppStore["loginProvider"]>[2];
@@ -1134,7 +1134,7 @@ export function registerDesktopIpc({
   );
 
   registerWorkspaceFileIpc(windows, owners.workspace, capabilities);
-  registerWindowChromeIpc(windows, capabilities.openNewWindow);
+  registerWindowChromeIpc(windows, capabilities.panes);
 }
 
 function registerTerminalIpc(windows: WindowOwner, capabilities: DesktopIpcCapabilities): void {

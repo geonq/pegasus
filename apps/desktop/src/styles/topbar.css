@@ -22,8 +22,21 @@
   --window-controls-width: calc(3 * 46px);
 }
 
-[data-platform="win32"] .main:not(.main--with-side-panel) .topbar,
-[data-platform="win32"] .secondary-surface__content {
+[data-pane] {
+  --window-controls-width: 46px;
+}
+
+[data-platform="win32"][data-pane-corner="true"] {
+  --window-controls-width: calc(4 * 46px);
+}
+
+:root:not([data-pane]) .window-controls__wrap--pane,
+[data-pane-corner="false"] .window-controls__wrap--caption {
+  display: none;
+}
+
+:is([data-platform="win32"], [data-pane]) .main:not(.main--with-side-panel) .topbar,
+:is([data-platform="win32"], [data-pane]) .secondary-surface__content {
   padding-right: calc(var(--window-controls-width) + var(--space-2));
 }
 

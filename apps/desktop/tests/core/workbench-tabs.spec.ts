@@ -17,6 +17,7 @@ import {
   waitForTimelineLayout,
   type DesktopHarness,
 } from "../helpers/electron-app";
+import { splitViaNewWindow } from "../helpers/panes";
 
 const TASK_A = "Workbench task A";
 const TASK_B = "Workbench task B";
@@ -74,26 +75,6 @@ async function addTool(window: Page, name: ToolName): Promise<void> {
   await expect(chooser).toBeVisible();
   await chooser.getByRole("button", { name, exact: true }).click();
   await expectActiveTool(window, name);
-}
-
-async function openSecondWindow(harness: DesktopHarness): Promise<Page> {
-  const existing = new Set(harness.electronApp.windows());
-  // The app's native New Window shortcut is handled in before-input-event.
-  await harness.electronApp.evaluate(
-    ({ BrowserWindow }, modifier) => {
-      BrowserWindow.getAllWindows()[0]?.webContents.sendInputEvent({
-        type: "keyDown",
-        keyCode: "n",
-        modifiers: [modifier, "shift"],
-      });
-    },
-    process.platform === "darwin" ? "meta" : "control",
-  );
-  await expect.poll(() => harness.electronApp.windows().length).toBe(existing.size + 1);
-  const opened = harness.electronApp.windows().find((candidate) => !existing.has(candidate));
-  if (!opened) throw new Error("Expected New Window to create a second desktop window");
-  await opened.waitForLoadState("domcontentloaded");
-  return opened;
 }
 
 async function captureToolWidths(
@@ -399,7 +380,7 @@ test("closing the Terminal view preserves its live shell", async () => {
   }
 });
 
-test("two windows keep independent live tool selections for the same task", async () => {
+test("two panes keep independent live tool selections for the same task", async () => {
   test.setTimeout(60_000);
   const fixture = await prepareWorkspace();
   const harness = await launchDesktop(fixture.userDataDir, {
@@ -408,10 +389,11 @@ test("two windows keep independent live tool selections for the same task", asyn
     testMode: "background",
   });
   try {
-    const first = await harness.firstWindow();
+    let first = await harness.firstWindow();
     await selectSession(first, TASK_A);
     await addTool(first, "Files");
-    const second = await openSecondWindow(harness);
+    const [firstPane, second] = await splitViaNewWindow(harness);
+    first = firstPane;
     await selectSession(second, TASK_A);
     await expectActiveTool(second, "Files");
     await addTool(second, "Terminal");

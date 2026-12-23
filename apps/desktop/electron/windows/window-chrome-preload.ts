@@ -1,6 +1,10 @@
 import type { IpcRenderer, IpcRendererEvent } from "electron";
 import { desktopIpc } from "../../contracts/ipc";
-import { openNewWindowIpc, type WindowChromeApi } from "../../contracts/window-chrome";
+import {
+  closePaneIpc,
+  openNewWindowIpc,
+  type WindowChromeApi,
+} from "../../contracts/window-chrome";
 
 export function createWindowChromeBridge(
   ipc: Pick<IpcRenderer, "invoke" | "on" | "removeListener">,
@@ -10,6 +14,7 @@ export function createWindowChromeBridge(
     minimizeWindow: () => ipc.invoke(desktopIpc.minimizeWindow) as Promise<void>,
     closeWindow: () => ipc.invoke(desktopIpc.closeWindow) as Promise<void>,
     openNewWindow: (target) => ipc.invoke(openNewWindowIpc, target) as Promise<void>,
+    closePane: () => ipc.invoke(closePaneIpc) as Promise<void>,
     isWindowMaximized: () => ipc.invoke(desktopIpc.isWindowMaximized) as Promise<boolean>,
     onWindowMaximizedChanged: (listener) => {
       const handler = (_event: IpcRendererEvent, maximized: boolean) => listener(maximized);
