@@ -51,18 +51,61 @@ async fn connect(ep: &str) -> Box<dyn Io> {
     }
 }
 
-async fn send(c: &mut Box<dyn Io>, v: Value) {
+async fn send(c: &mut (impl AsyncWrite + Unpin), v: Value) {
     let b = v.to_string().into_bytes();
     c.write_all(&(b.len() as u32).to_be_bytes()).await.unwrap();
     c.write_all(&b).await.unwrap();
 }
 
-async fn recv(c: &mut Box<dyn Io>) -> Value {
+async fn recv(c: &mut (impl AsyncRead + Unpin)) -> Value {
     let mut len = [0u8; 4];
     c.read_exact(&mut len).await.unwrap();
     let mut b = vec![0u8; u32::from_be_bytes(len) as usize];
     c.read_exact(&mut b).await.unwrap();
     serde_json::from_slice(&b).unwrap()
+}
+
+// why: a `select!` that drops `recv` halfway loses part of a frame, so frames are read in their own task.
+fn frames(mut r: impl AsyncRead + Unpin + Send + 'static) -> tokio::sync::mpsc::UnboundedReceiver<Value> {
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    tokio::spawn(async move { while tx.send(recv(&mut r).await).is_ok() {} });
+    rx
+}
+
+type Calls = std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, usize>>>;
+
+fn serve_fake_desktop(c: Box<dyn Io>) -> (tokio::sync::mpsc::UnboundedSender<Value>, Calls) {
+    let (publish_tx, mut publish_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+    let calls = Calls::default();
+    let calls2 = calls.clone();
+    let (r, mut w) = tokio::io::split(c);
+    let mut inbox = frames(r);
+    tokio::spawn(async move {
+        let mut id = 100;
+        loop {
+            tokio::select! {
+                Some(v) = inbox.recv() => {
+                    if v["event"] != "remoteInvoke" { continue; }
+                    let method = v["data"]["method"].as_str().unwrap().to_string();
+                    *calls2.lock().unwrap().entry(method.clone()).or_default() += 1;
+                    if method == "sendText" { tokio::time::sleep(Duration::from_millis(300)).await; }
+                    let value = match method.as_str() {
+                        "getState" => json!({"revision": 1, "workspaces": []}),
+                        "sendText" => json!({"accepted": true}),
+                        _ => Value::Null,
+                    };
+                    id += 1;
+                    send(&mut w, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
+                }
+                Some(event) = publish_rx.recv() => {
+                    id += 1;
+                    send(&mut w, json!({"v":2,"id":id,"method":"remote.publish","params":{"clientId": "phone", "event": event}})).await;
+                }
+                else => return,
+            }
+        }
+    });
+    (publish_tx, calls)
 }
 
 async fn call(c: &mut Box<dyn Io>, id: u64, method: &str, params: Value) -> Value {
@@ -645,33 +688,7 @@ async fn event_stream_resumes_after_last_event_id_and_invoke_runs_once_per_idemp
         "clients": [{"id": "phone", "tokenSha256": sha256_hex(&token)}]})).await;
     assert!(ok.get("result").is_some(), "{ok}");
     // The fake desktop: counts calls per method, answers getState with revision 1, publishes on demand.
-    let (publish_tx, mut publish_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
-    let calls = std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::<String, usize>::new()));
-    let calls2 = calls.clone();
-    tokio::spawn(async move {
-        let mut id = 100;
-        loop {
-            tokio::select! {
-                v = recv(&mut c) => {
-                    if v["event"] != "remoteInvoke" { continue; }
-                    let method = v["data"]["method"].as_str().unwrap().to_string();
-                    *calls2.lock().unwrap().entry(method.clone()).or_default() += 1;
-                    if method == "sendText" { tokio::time::sleep(Duration::from_millis(300)).await; }
-                    let value = match method.as_str() {
-                        "getState" => json!({"revision": 1, "workspaces": []}),
-                        "sendText" => json!({"accepted": true}),
-                        _ => Value::Null,
-                    };
-                    id += 1;
-                    send(&mut c, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
-                }
-                Some(event) = publish_rx.recv() => {
-                    id += 1;
-                    send(&mut c, json!({"v":2,"id":id,"method":"remote.publish","params":{"clientId": "phone", "event": event}})).await;
-                }
-            }
-        }
-    });
+    let (publish_tx, calls) = serve_fake_desktop(c);
     let state = |r: u64| json!({"type": "stateChanged", "state": {"revision": r, "workspaces": []}});
 
     // A new stream: ready, then the baseline (state and transcript), each with an id.
@@ -799,33 +816,7 @@ async fn websocket_carries_events_and_calls_resumes_and_keeps_the_gate() {
     let ok = call(&mut c, 1, "remote.serve", json!({"port": port, "allowedOrigins": ["file://"],
         "clients": [{"id": "phone", "tokenSha256": sha256_hex(&token)}]})).await;
     assert!(ok.get("result").is_some(), "{ok}");
-    let (publish_tx, mut publish_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
-    let calls = std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::<String, usize>::new()));
-    let calls2 = calls.clone();
-    tokio::spawn(async move {
-        let mut id = 100;
-        loop {
-            tokio::select! {
-                v = recv(&mut c) => {
-                    if v["event"] != "remoteInvoke" { continue; }
-                    let method = v["data"]["method"].as_str().unwrap().to_string();
-                    *calls2.lock().unwrap().entry(method.clone()).or_default() += 1;
-                    if method == "sendText" { tokio::time::sleep(Duration::from_millis(300)).await; }
-                    let value = match method.as_str() {
-                        "getState" => json!({"revision": 1, "workspaces": []}),
-                        "sendText" => json!({"accepted": true}),
-                        _ => Value::Null,
-                    };
-                    id += 1;
-                    send(&mut c, json!({"v":2,"id":id,"method":"remote.reply","params":{"requestId": v["data"]["requestId"], "ok": true, "value": value}})).await;
-                }
-                Some(event) = publish_rx.recv() => {
-                    id += 1;
-                    send(&mut c, json!({"v":2,"id":id,"method":"remote.publish","params":{"clientId": "phone", "event": event}})).await;
-                }
-            }
-        }
-    });
+    let (publish_tx, calls) = serve_fake_desktop(c);
 
     // The gate: no token is 401, a plain GET is 400, both before anything reaches the desktop.
     assert!(ws_open(port, None, None).await.unwrap_err().contains("401"));
