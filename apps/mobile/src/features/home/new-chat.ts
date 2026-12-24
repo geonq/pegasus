@@ -4,20 +4,15 @@
  * has not loaded the runtime yet still lets you start a chat with its default model.
  */
 
+import { runtimeModels, type RuntimeModel } from "../../api/model-choices.ts";
+
 /** The levels the remote policy accepts, in order (remote-desktop-policy.ts THINKING_LEVELS). */
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
-export interface NewChatModel {
-  readonly provider: string;
-  readonly modelId: string;
-  readonly label: string;
-  readonly thinkingLevels: readonly string[];
-}
-
 export interface NewChatRuntime {
   readonly loaded: boolean;
-  readonly models: readonly NewChatModel[];
-  readonly defaultModel?: NewChatModel;
+  readonly models: readonly RuntimeModel[];
+  readonly defaultModel?: RuntimeModel;
   readonly defaultThinkingLevel?: string;
 }
 
@@ -52,25 +47,11 @@ export function newChatRuntime(state: unknown, workspaceId: string): NewChatRunt
   const runtimes = isRecord(state) ? state.runtimeByWorkspace : undefined;
   const runtime = isRecord(runtimes) ? runtimes[workspaceId] : undefined;
   if (!isRecord(runtime)) return { loaded: false, models: [] };
-  const models: NewChatModel[] = [];
-  for (const raw of Array.isArray(runtime.models) ? runtime.models : []) {
-    if (!isRecord(raw) || raw.available !== true) continue;
-    const provider = str(raw.providerId);
-    const modelId = str(raw.modelId);
-    if (!provider || !modelId) continue;
-    models.push({
-      provider,
-      modelId,
-      label: str(raw.label) ?? modelId,
-      thinkingLevels: Array.isArray(raw.thinkingLevels)
-        ? raw.thinkingLevels.filter((level): level is string => typeof level === "string")
-        : [],
-    });
-  }
+  const models = runtimeModels(runtime);
   const settings = isRecord(runtime.settings) ? runtime.settings : {};
   const defaultModel = models.find(
     (model) =>
-      model.provider === settings.defaultProvider && model.modelId === settings.defaultModelId,
+      model.providerId === settings.defaultProvider && model.modelId === settings.defaultModelId,
   );
   const defaultThinkingLevel = str(settings.defaultThinkingLevel);
   return {
@@ -82,7 +63,7 @@ export function newChatRuntime(state: unknown, workspaceId: string): NewChatRunt
 }
 
 /** The levels a model accepts, in the policy's order; all of them when the model does not say. */
-export function thinkingOptions(model: NewChatModel | undefined): readonly string[] {
+export function thinkingOptions(model: RuntimeModel | undefined): readonly string[] {
   if (!model || model.thinkingLevels.length === 0) return THINKING_LEVELS;
   return THINKING_LEVELS.filter((level) => model.thinkingLevels.includes(level));
 }

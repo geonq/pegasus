@@ -1,7 +1,22 @@
 // node --test --experimental-strip-types src/features/settings/update-status.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { updateStatusLabel, type UpdateStatusInput } from "./update-status.ts";
+import { runningVersion, updateStatusLabel, type UpdateStatusInput } from "./update-status.ts";
+
+test("the running version names its date, native build and origin", () => {
+  const createdAt = new Date("2026-12-24T01:25:51Z");
+  const update = runningVersion({ createdAt, embedded: false, runtimeVersion: "native-3" });
+  assert.match(update.detail, /24/);
+  assert.equal(update.description, "Build native-3, updated from your PC");
+  assert.equal(
+    runningVersion({ createdAt, embedded: true, runtimeVersion: "native-2" }).description,
+    "Build native-2, as installed",
+  );
+  assert.equal(
+    runningVersion({ createdAt: null, embedded: true, runtimeVersion: null }).detail,
+    "Unknown",
+  );
+});
 
 const base: UpdateStatusInput = {
   enabled: true,

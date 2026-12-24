@@ -11,6 +11,7 @@ import {
   type TextInputInstance,
 } from "react-native";
 import { newSendId } from "../../api/link";
+import { modelMenu } from "../../api/model-choices";
 import type { QueuedComposerMessage } from "../../api/types";
 import {
   GlassCard,
@@ -166,23 +167,11 @@ export function Composer({
     if (!selected) run().catch(fail);
   };
 
-  // Grouped by provider, like the desktop's model picker.
-  const providers = [...new Set(models.map((entry) => entry.providerName))];
-  const modelMenu: MenuSection[] = providers.map((provider) => ({
-    title: provider,
-    items: models
-      .filter((entry) => entry.providerName === provider)
-      .map((entry) => {
-        const selected = entry.providerId === config.provider && entry.modelId === config.modelId;
-        return {
-          id: `model:${entry.providerId}/${entry.modelId}`,
-          label: entry.label,
-          provider: { providerId: entry.providerId, modelId: entry.modelId },
-          selected,
-          onPress: choice(selected, () => actions.setModel(entry.providerId, entry.modelId)),
-        };
-      }),
-  }));
+  const modelSections = modelMenu(
+    models,
+    { providerId: config.provider, modelId: config.modelId },
+    (entry) => void actions.setModel(entry.providerId, entry.modelId).catch(fail),
+  );
 
   const thinkingMenu: MenuSection[] = [
     {
@@ -421,7 +410,7 @@ export function Composer({
               label={modelLabel}
               lead={modelMark}
               {...(modelsLoaded
-                ? { accessibilityHint: "Changes the model for this chat", sections: modelMenu }
+                ? { accessibilityHint: "Changes the model for this chat", sections: modelSections }
                 : {
                     accessibilityHint: "Loads the models from the PC",
                     onPress: () => void actions.loadRuntime().catch(fail),
