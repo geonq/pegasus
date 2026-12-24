@@ -34,8 +34,14 @@ test("labels show the discovered version, not the CLI's bare or branded name", (
   assert.equal(modelLabel("codex", "Codex"), "Codex");
 });
 
-test("account titles are capitalised", () => {
-  assert.equal(providerTitle(claude, "Claude · hera"), "Claude · Hera");
+test("section titles drop the brand like the desktop picker", () => {
+  assert.equal(providerTitle(claude, "Claude · hera"), "Hera");
+  assert.equal(providerTitle("claude-code-account-2", "Claude account 2"), "Account 2");
+  assert.equal(
+    providerTitle("openai-account-1", "OpenAI ChatGPT subscription account 1"),
+    "ChatGPT subscription account 1",
+  );
+  assert.equal(providerTitle("openai-codex", "OpenAI Codex"), "OpenAI Codex");
   assert.equal(providerTitle("antigravity", "Gemini"), "Antigravity");
 });
 
@@ -58,6 +64,17 @@ test("an enabled Claude family survives version pruning, per account", () => {
     [`${claude}/claude-sonnet-4-5`],
   );
   assert.deepEqual(listed(value), [`${claude}/claude-sonnet-5`]);
+});
+
+test("models sort by their full names, not the shortened ones", () => {
+  const value = runtime([
+    model("openrouter", "OpenRouter", "openai/gpt-6.1", "OpenAI: GPT-6.1"),
+    model("openrouter", "OpenRouter", "anthropic/claude-opus-5.5", "Anthropic: Claude Opus 5.5"),
+  ]);
+  assert.deepEqual(listed(value), [
+    "openrouter/anthropic/claude-opus-5.5",
+    "openrouter/openai/gpt-6.1",
+  ]);
 });
 
 test("the menu puts signed-in accounts first and picks only a different model", () => {
