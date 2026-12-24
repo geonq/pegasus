@@ -25,7 +25,7 @@
   "crates/pegasus-host/tests/host.rs": 871,
   "apps/desktop/tests/unit/checkpoint-store.spec.ts": 850,
   "apps/desktop/electron/scheduled-tasks/app-store-scheduled-tasks.ts": 836,
-  "apps/mobile/src/screens/ChatScreen.tsx": 824,
+  "apps/mobile/src/screens/ChatScreen.tsx": 816,
   "apps/desktop/src/features/conversation/tree-modal.tsx": 811,
   "apps/mobile/src/ui/Overlay.tsx": 806
 }
