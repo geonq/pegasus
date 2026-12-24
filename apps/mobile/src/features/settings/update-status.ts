@@ -30,6 +30,26 @@ export function isDownloadErrorCurrent(
   );
 }
 
+export function runningVersion(input: {
+  readonly createdAt: Date | null;
+  readonly embedded: boolean;
+  readonly runtimeVersion: string | null;
+}): { detail: string; description: string } {
+  const build = input.runtimeVersion ? `Build ${input.runtimeVersion}` : "Development build";
+  const detail = input.createdAt
+    ? input.createdAt.toLocaleString(undefined, {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "Unknown";
+  return {
+    detail,
+    description: input.embedded ? `${build}, as installed` : `${build}, updated from your PC`,
+  };
+}
+
 export function updateStatusLabel(state: UpdateStatusInput): string {
   if (!state.enabled) return "Off in this build";
   if (state.pending || state.downloaded) return "Ready";

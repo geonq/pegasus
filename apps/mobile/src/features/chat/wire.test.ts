@@ -110,6 +110,7 @@ test("effort options follow the model; photos stay under the PC's limits", () =>
     modelId: "m",
     label: "M",
     available: true,
+    listed: true,
     thinkingLevels: ["high", "low", "off"],
     supportsImages: true,
   };

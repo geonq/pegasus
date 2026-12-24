@@ -1,4 +1,3 @@
-import Constants from "expo-constants";
 import * as Haptics from "expo-haptics";
 import * as Updates from "expo-updates";
 import { shortAddress } from "../home/home-text";
@@ -6,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { modelMenu, runtimeModels } from "../../api/model-choices";
 import { accountsByFullest } from "../../api/usage";
 import type { AccountLimits } from "../../api/types";
 import { usePegasus, usePegasusStore } from "../../state/PegasusProvider";
@@ -41,7 +41,7 @@ import {
   type UsageReport,
 } from "./settings-api";
 import { AccountCard } from "./UsageParts";
-import { isDownloadErrorCurrent, updateStatusLabel } from "./update-status";
+import { isDownloadErrorCurrent, runningVersion, updateStatusLabel } from "./update-status";
 
 function message(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
@@ -141,31 +141,16 @@ export default function SettingsScreen() {
     [client, workspaceId],
   );
 
-  const current = defaultModel(runtime);
+  const models = useMemo(() => runtimeModels(runtime), [runtime]);
+  const current = (runtime && defaultModel({ ...runtime, models })) ?? defaultModel(runtime);
   const levels = thinkingLevelsFor(current);
   const currentLevel = runtime?.settings.defaultThinkingLevel;
 
-  // Native picker menus, grouped by provider like the desktop's model picker.
-  const available = (runtime?.models ?? []).filter((model) => model.available);
-  const providers = [...new Set(available.map((model) => model.providerName))];
-  const modelMenu = providers.map((provider) => ({
-    title: provider,
-    items: available
-      .filter((model) => model.providerName === provider)
-      .map((model) => {
-        const selected =
-          model.providerId === current?.providerId && model.modelId === current?.modelId;
-        return {
-          id: `model:${model.providerId}/${model.modelId}`,
-          label: model.label,
-          provider: { providerId: model.providerId, modelId: model.modelId },
-          selected,
-          onPress: () => {
-            if (!selected) void apply("setDefaultModel", model.providerId, model.modelId);
-          },
-        };
-      }),
-  }));
+  const modelSections = modelMenu(
+    models,
+    current ?? {},
+    (model) => void apply("setDefaultModel", model.providerId, model.modelId),
+  );
   const levelMenu = [
     {
       items: levels.map((level: ThinkingLevel) => ({
@@ -205,7 +190,11 @@ export default function SettingsScreen() {
           : { label: "Key revoked", tone: "danger", detail: status.reason };
 
   const signedInSlots = slots?.filter((slot) => slot.signedIn) ?? [];
-  const appVersion = Constants.expoConfig?.version ?? "unknown";
+  const running = runningVersion({
+    createdAt: Updates.createdAt,
+    embedded: Updates.isEmbeddedLaunch,
+    runtimeVersion: Updates.runtimeVersion,
+  });
   const {
     isUpdatePending,
     isUpdateAvailable,
@@ -293,7 +282,7 @@ export default function SettingsScreen() {
           title="New chats"
           footer={modelError ?? "What the PC starts new chats with. The PC's Settings change too."}
         >
-          {runtime && available.length > 0 && !saving ? (
+          {runtime && models.length > 0 && !saving ? (
             <ListRow
               label="Default model"
               detail={current?.label ?? "Not set"}
@@ -308,7 +297,7 @@ export default function SettingsScreen() {
                   <Icon name="cpu" color={palette.textMuted} />
                 )
               }
-              menu={modelMenu}
+              menu={modelSections}
               menuTitle="Default model"
             />
           ) : (
@@ -404,7 +393,8 @@ export default function SettingsScreen() {
         >
           <ListRow
             label="Pegasus for iPhone"
-            detail={appVersion}
+            detail={running.detail}
+            description={running.description}
             leading={<Icon name="iphone" color={palette.textMuted} />}
           />
           {isUpdatePending ? (

@@ -9,6 +9,7 @@ import type {
   TranscriptMessage,
   TranscriptTool,
 } from "../../api/types";
+import { runtimeModels, type RuntimeModel } from "../../api/model-choices.ts";
 
 export interface SessionConfig {
   readonly provider?: string;
@@ -16,15 +17,7 @@ export interface SessionConfig {
   readonly thinkingLevel?: string;
 }
 
-export interface RuntimeModel {
-  readonly providerId: string;
-  readonly providerName: string;
-  readonly modelId: string;
-  readonly label: string;
-  readonly available: boolean;
-  readonly thinkingLevels: readonly string[];
-  readonly supportsImages: boolean;
-}
+export type { RuntimeModel };
 
 export type SessionPermission = "plan" | "ask" | "edits" | "full";
 
@@ -90,27 +83,7 @@ export function modelsOf(state: unknown, workspaceId: string): RuntimeModel[] {
   if (!isRecord(state)) return [];
   const runtimes = state.runtimeByWorkspace;
   if (!isRecord(runtimes)) return [];
-  const runtime = runtimes[workspaceId];
-  if (!isRecord(runtime) || !Array.isArray(runtime.models)) return [];
-  const models: RuntimeModel[] = [];
-  for (const raw of runtime.models) {
-    if (!isRecord(raw)) continue;
-    const providerId = str(raw.providerId);
-    const modelId = str(raw.modelId);
-    if (!providerId || !modelId || raw.available !== true) continue;
-    models.push({
-      providerId,
-      providerName: str(raw.providerName) ?? providerId,
-      modelId,
-      label: str(raw.label) ?? modelId,
-      available: true,
-      thinkingLevels: Array.isArray(raw.thinkingLevels)
-        ? raw.thinkingLevels.filter((level): level is string => typeof level === "string")
-        : [],
-      supportsImages: raw.supportsImages === true,
-    });
-  }
-  return models;
+  return runtimeModels(runtimes[workspaceId]);
 }
 
 export function hasRuntime(state: unknown, workspaceId: string): boolean {

@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { projectsOf } from "../../api/chats";
+import { modelMenu, type RuntimeModel } from "../../api/model-choices";
 import type { RootStackParamList } from "../../navigation";
 import { usePegasus, usePegasusStore } from "../../state/PegasusProvider";
 import {
@@ -46,7 +47,6 @@ import {
   newChatRuntime,
   startPrompt,
   thinkingOptions,
-  type NewChatModel,
 } from "./new-chat";
 
 const LEVEL_LABELS: Record<string, string> = {
@@ -64,9 +64,6 @@ const PLACES = [
   { id: "worktree", label: "New worktree" },
 ] as const;
 type Place = (typeof PLACES)[number]["id"];
-
-const sameModel = (a: NewChatModel | undefined, b: NewChatModel | undefined) =>
-  a?.provider === b?.provider && a?.modelId === b?.modelId;
 
 /**
  * Starts a chat on the PC, the way T3 drafts a new task (new-task-flow-provider.tsx,
@@ -90,7 +87,7 @@ export default function NewChatScreen({
   // Exact match only: a chat never silently starts in another project.
   const project = projects.find((entry) => entry.id === workspaceId);
   const runtime = useMemo(() => newChatRuntime(state, project?.id ?? ""), [state, project?.id]);
-  const [model, setModel] = useState<NewChatModel | undefined>();
+  const [model, setModel] = useState<RuntimeModel | undefined>();
   const [level, setLevel] = useState<string | undefined>();
   const [place, setPlace] = useState<Place>("local");
   const [prompt, setPrompt] = useState("");
@@ -124,7 +121,7 @@ export default function NewChatScreen({
       environment: shownPlace,
       ...(promptForStart ? { prompt: promptForStart } : {}),
       ...(images.length > 0 ? { attachments: images } : {}),
-      ...(model ? { provider: model.provider, modelId: model.modelId } : {}),
+      ...(model ? { provider: model.providerId, modelId: model.modelId } : {}),
       ...(level && levels.includes(level) ? { thinkingLevel: level } : {}),
     })
       .then((target) => {
@@ -196,18 +193,14 @@ export default function NewChatScreen({
       })),
     },
   ];
-  const providers = [...new Set(runtime.models.map((entry) => entry.provider))];
-  const modelMenu: MenuSection[] = providers.map((provider) => ({
-    title: provider,
-    items: runtime.models
-      .filter((entry) => entry.provider === provider)
-      .map((entry) => ({
-        id: `model:${entry.provider}/${entry.modelId}`,
-        provider: { providerId: entry.provider, modelId: entry.modelId },
-        label: sameModel(entry, runtime.defaultModel) ? `${entry.label} (default)` : entry.label,
-        selected: sameModel(entry, shownModel),
-        onPress: () => setModel(entry),
-      })),
+  const defaultId = runtime.defaultModel
+    ? `model:${runtime.defaultModel.providerId}/${runtime.defaultModel.modelId}`
+    : undefined;
+  const modelSections = modelMenu(runtime.models, shownModel ?? {}, setModel).map((section) => ({
+    ...section,
+    items: section.items.map((item) =>
+      item.id === defaultId ? { ...item, label: `${item.label} (default)` } : item,
+    ),
   }));
   const levelMenu: MenuSection[] = [
     {
@@ -369,7 +362,7 @@ export default function NewChatScreen({
                 <ProviderIcon
                   color={palette.textSoft}
                   modelId={shownModel.modelId}
-                  providerId={shownModel.provider}
+                  providerId={shownModel.providerId}
                   size={10}
                 />
               ) : null}
@@ -452,13 +445,13 @@ export default function NewChatScreen({
                   <ProviderIcon
                     color={palette.textMuted}
                     modelId={shownModel.modelId}
-                    providerId={shownModel.provider}
+                    providerId={shownModel.providerId}
                   />
                 ) : (
                   <Icon name="cpu" color={palette.textMuted} />
                 )
               }
-              menu={modelMenu}
+              menu={modelSections}
               menuTitle="Model"
             />
           ) : (

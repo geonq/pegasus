@@ -16,6 +16,7 @@ import {
 import { LinearTransition, ReduceMotion, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { buildHome, projectsOf, type ChatRow } from "../api/chats";
+import { modelLabel } from "../api/model-choices";
 import { sessionConfigOf } from "../features/chat/wire";
 import { ChatListRow, ShowMoreRow, type ChatRowActions } from "../features/home/ChatListRow";
 import { ConnectionBanner } from "../features/home/ConnectionBanner";
@@ -111,7 +112,8 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
     for (const runtime of Object.values(runtimes ?? {})) {
       for (const model of Array.isArray(runtime.models) ? runtime.models : []) {
         const { modelId, label } = model as { modelId?: unknown; label?: unknown };
-        if (typeof modelId === "string" && typeof label === "string") labels.set(modelId, label);
+        if (typeof modelId === "string" && typeof label === "string")
+          labels.set(modelId, modelLabel(modelId, label));
       }
     }
     return labels;
