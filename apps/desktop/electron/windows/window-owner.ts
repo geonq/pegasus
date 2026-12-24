@@ -1,4 +1,4 @@
-import { BrowserWindow, type WebContents } from "electron";
+import { app, BrowserWindow, type WebContents } from "electron";
 import { hostWindow, PaneSurface, type AppSurface } from "./app-surface";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type {
@@ -9,6 +9,7 @@ import type {
   SelectedTranscriptRecord,
 } from "../../contracts/desktop-state";
 import { desktopIpc } from "../../contracts/ipc";
+import { windowActiveChangedIpc } from "../../contracts/window-chrome";
 import { SerializedActionQueue } from "./action-queue";
 import { transcriptChange } from "../remote/remote-state-delta";
 import { diffDesktopState, type DesktopStatePatch } from "../../contracts/state-patch";
@@ -145,7 +146,17 @@ export class WindowOwner {
   constructor(
     private readonly stateOwner: WindowStateOwner,
     private readonly options: WindowOwnerOptions = {},
-  ) {}
+  ) {
+    const publish = (host: BrowserWindow, active: boolean) => {
+      for (const surface of this.surfacesIn(host)) this.sendActive(surface, active);
+    };
+    app.on("browser-window-focus", (_event, host) => publish(host, true));
+    app.on("browser-window-blur", (_event, host) => publish(host, false));
+  }
+
+  private sendActive(surface: AppSurface, active: boolean): void {
+    if (canPublishToWindow(surface)) surface.webContents.send(windowActiveChangedIpc, active);
+  }
 
   add(window: AppSurface, sourceView?: DesktopAppViewState): void {
     this.registerWindow(window, sourceView, false);
@@ -750,6 +761,9 @@ export class WindowOwner {
     const webContentsId = window.webContents.id;
     this.stopTrackingActivation.get(webContentsId)?.();
     const handleActivation = () => this.activate(window);
+    window.webContents.on("did-finish-load", () =>
+      this.sendActive(window, hostWindow(window).isFocused()),
+    );
     const notifyFocused = () => {
       if (!window.isDestroyed()) window.webContents.send(desktopIpc.windowFocused);
     };

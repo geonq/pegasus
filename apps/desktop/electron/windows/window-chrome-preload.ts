@@ -3,6 +3,7 @@ import { desktopIpc } from "../../contracts/ipc";
 import {
   closePaneIpc,
   openNewWindowIpc,
+  windowActiveChangedIpc,
   type WindowChromeApi,
 } from "../../contracts/window-chrome";
 
@@ -21,6 +22,13 @@ export function createWindowChromeBridge(
       ipc.on(desktopIpc.windowMaximizedChanged, handler);
       return () => {
         ipc.removeListener(desktopIpc.windowMaximizedChanged, handler);
+      };
+    },
+    onWindowActiveChanged: (listener) => {
+      const handler = (_event: IpcRendererEvent, active: boolean) => listener(active);
+      ipc.on(windowActiveChangedIpc, handler);
+      return () => {
+        ipc.removeListener(windowActiveChangedIpc, handler);
       };
     },
   };

@@ -121,6 +121,7 @@ const LOCAL_METHODS = new Set<PropertyKey>([
   "closePane",
   "isWindowMaximized",
   "onWindowMaximizedChanged",
+  "onWindowActiveChanged",
   "openExternal",
   "relaunchApplication",
   // Each app updates itself; the Mac reads its host's version in main, not through the renderer.
