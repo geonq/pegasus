@@ -144,7 +144,8 @@ export class WindowOwner {
   private activeActionWebContentsId: number | undefined;
   private deferredActivationWebContentsId: number | undefined;
   private composerDraftPersistOriginWebContentsId: number | undefined;
-  private focusedHost: BrowserWindow | null = null;
+  /** The launch window is already focused before this owner exists, so no focus event reports it. */
+  private focusedHost: BrowserWindow | null = BrowserWindow.getFocusedWindow();
   private userAway = false;
 
   constructor(
