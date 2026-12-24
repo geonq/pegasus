@@ -11,16 +11,18 @@
       Backdrop blurs for floating surfaces (base.css --float-blur, --glass-blur). CSS blur() keeps
       the backdrop's alpha, and with window glass on the page behind a menu is see-through
       (transparent root, 50-60% fills), so the blurred copy is see-through too and the sharp
-      original shows through it. These blur, then make the copy opaque.
+      original shows through it. These blur, then lay the copy over the app background, so it is opaque.
     -->
     <svg aria-hidden="true" height="0" style="position: absolute" width="0">
       <filter id="float-blur" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
-        <feGaussianBlur edgeMode="duplicate" stdDeviation="32" />
-        <feComponentTransfer><feFuncA tableValues="1 1" type="table" /></feComponentTransfer>
+        <feGaussianBlur edgeMode="duplicate" stdDeviation="32" result="blur" />
+        <feFlood style="flood-color: var(--main)" result="base" />
+        <feComposite in="blur" in2="base" operator="over" />
       </filter>
       <filter id="glass-blur" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
-        <feGaussianBlur edgeMode="duplicate" stdDeviation="12" />
-        <feComponentTransfer><feFuncA tableValues="1 1" type="table" /></feComponentTransfer>
+        <feGaussianBlur edgeMode="duplicate" stdDeviation="12" result="blur" />
+        <feFlood style="flood-color: var(--main)" result="base" />
+        <feComposite in="blur" in2="base" operator="over" />
       </filter>
     </svg>
     <div id="root"></div>
