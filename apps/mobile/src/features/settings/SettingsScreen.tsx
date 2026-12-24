@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { modelMenu, runtimeModels } from "../../api/model-choices";
+import { modelLabel, modelMenu, runtimeModels } from "../../api/model-choices";
 import { accountsByFullest } from "../../api/usage";
 import type { AccountLimits } from "../../api/types";
 import { usePegasus, usePegasusStore } from "../../state/PegasusProvider";
@@ -365,7 +365,14 @@ export default function SettingsScreen() {
               <ListRow label="At API prices" detail={`$${report.totals.apiCost.toFixed(2)}`} />
             ) : null}
             {report.models[0] ? (
-              <ListRow label="Most used model" detail={report.models[0].label} />
+              <ListRow
+                label="Most used model"
+                // Usage keys are "provider/model-id"; the id itself may contain slashes.
+                detail={modelLabel(
+                  report.models[0].key.replace(/^[^/]*\//, ""),
+                  report.models[0].label,
+                )}
+              />
             ) : null}
           </ListGroup>
         ) : null}
