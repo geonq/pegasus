@@ -1,4 +1,4 @@
-import { app, BrowserWindow, type WebContents } from "electron";
+import { app, BrowserWindow, powerMonitor, type WebContents } from "electron";
 import { hostWindow, PaneSurface, type AppSurface } from "./app-surface";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type {
@@ -66,6 +66,8 @@ export function forWindow(state: DesktopAppState): DesktopAppState {
 function childRole(goal: string): string | undefined {
   return /\[(?:PI|HERMES)_CHILD_ROLE=(\w+)\]/i.exec(goal)?.[1]?.toLowerCase();
 }
+
+const USER_AWAY_SECONDS = 60;
 
 interface WindowViewState {
   readonly selectedWorkspaceId: string;
@@ -142,20 +144,35 @@ export class WindowOwner {
   private activeActionWebContentsId: number | undefined;
   private deferredActivationWebContentsId: number | undefined;
   private composerDraftPersistOriginWebContentsId: number | undefined;
+  private focusedHost: BrowserWindow | null = null;
+  private userAway = false;
 
   constructor(
     private readonly stateOwner: WindowStateOwner,
     private readonly options: WindowOwnerOptions = {},
   ) {
-    const publish = (host: BrowserWindow, active: boolean) => {
-      for (const surface of this.surfacesIn(host)) this.sendActive(surface, active);
+    const publish = (host: BrowserWindow, focused: boolean) => {
+      for (const surface of this.surfacesIn(host)) this.sendActive(surface, focused);
     };
-    app.on("browser-window-focus", (_event, host) => publish(host, true));
-    app.on("browser-window-blur", (_event, host) => publish(host, false));
+    app.on("browser-window-focus", (_event, host) => {
+      this.focusedHost = host;
+      publish(host, true);
+    });
+    app.on("browser-window-blur", (_event, host) => {
+      if (this.focusedHost === host) this.focusedHost = null;
+      publish(host, false);
+    });
+    setInterval(() => {
+      const away = powerMonitor.getSystemIdleTime() >= USER_AWAY_SECONDS;
+      if (away === this.userAway) return;
+      this.userAway = away;
+      if (this.focusedHost && !this.focusedHost.isDestroyed()) publish(this.focusedHost, true);
+    }, 1_000);
   }
 
-  private sendActive(surface: AppSurface, active: boolean): void {
-    if (canPublishToWindow(surface)) surface.webContents.send(windowActiveChangedIpc, active);
+  private sendActive(surface: AppSurface, focused: boolean): void {
+    if (!canPublishToWindow(surface)) return;
+    surface.webContents.send(windowActiveChangedIpc, focused && !this.userAway);
   }
 
   add(window: AppSurface, sourceView?: DesktopAppViewState): void {
