@@ -64,7 +64,7 @@ import {
   useOverlay,
   type MenuSection,
 } from "../ui";
-import { hitSize, maxFontScale, radius, spacing, text, usePalette } from "../theme";
+import { maxFontScale, radius, spacing, text, usePalette } from "../theme";
 
 /** Past this many points from the end, the person is reading back: stop following, offer a jump. */
 const FOLLOW_THRESHOLD = 120;
@@ -664,9 +664,7 @@ export function ChatScreen({
         >
           <GestureDetector gesture={swipeDown}>
             <View onLayout={onComposerLayout} pointerEvents="box-none" ref={dock}>
-              {/* The pills keep the right edge free, so the arrow floats beside them, never in a
-                row of its own: showing or hiding it moves nothing. */}
-              <View pointerEvents="box-none" style={styles.pills}>
+              <View pointerEvents="box-none">
                 {agentCounts.total > 0 && items !== null ? (
                   <AgentsPill counts={agentCounts} onPress={openAgents} />
                 ) : null}
@@ -706,9 +704,7 @@ export function ChatScreen({
                   </GlassCard>
                 ) : null}
                 {awayFromEnd && items !== null && rows.length > 0 ? (
-                  <View pointerEvents="box-none" style={styles.jump}>
-                    <JumpToLatest onJump={jumpToLatest} unread={unread} />
-                  </View>
+                  <JumpToLatest onJump={jumpToLatest} unread={unread} />
                 ) : null}
               </View>
               <Composer
@@ -807,10 +803,6 @@ const styles = StyleSheet.create({
   skeleton: { flex: 1, padding: spacing.lg, gap: spacing.md },
   skeletonUser: { alignItems: "flex-end" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  // Room on the right of every pill row for the arrow (44 pt plus a gap), shown or not.
-  pills: { paddingRight: hitSize.min + spacing.sm },
-  // Bottom right of the pill rows, just above the composer; with no pills it rises above it.
-  jump: { position: "absolute", left: 0, right: 0, bottom: spacing.xs, alignItems: "center" },
   usageCard: { alignSelf: "center", borderRadius: radius.pill },
   limit: {
     alignSelf: "center",

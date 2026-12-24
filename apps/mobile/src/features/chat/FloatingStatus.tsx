@@ -69,10 +69,6 @@ export function FloatingStatus({
   );
 }
 
-/**
- * Jump to latest, shown once the person has scrolled up. It floats on its own over the transcript
- * (the chat screen places it), so it never takes a row in the composer stack or moves the pills.
- */
 export function JumpToLatest({
   unread = 0,
   onJump,
@@ -83,7 +79,12 @@ export function JumpToLatest({
 }) {
   const palette = usePalette();
   return (
-    <Animated.View entering={ENTER} exiting={EXIT}>
+    <Animated.View
+      entering={ENTER}
+      exiting={EXIT}
+      pointerEvents="box-none"
+      style={styles.jumpAbovePills}
+    >
       <GlassCard padded={false} style={styles.jump}>
         <PressableScale
           accessibilityLabel={unread > 0 ? `Jump to latest, ${unread} new` : "Jump to latest"}
@@ -134,6 +135,14 @@ const styles = StyleSheet.create({
   flexText: { flexShrink: 1 },
   semibold: { fontWeight: "600" },
   tabular: { fontVariant: ["tabular-nums"] },
+  jumpAbovePills: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: "100%",
+    paddingBottom: spacing.xs,
+    alignItems: "center",
+  },
   jump: { borderRadius: radius.pill },
   jumpInner: {
     minHeight: hitSize.min,
