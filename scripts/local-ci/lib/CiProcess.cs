@@ -10,7 +10,7 @@ using System.Text;
 
 public sealed class CiProcess : IDisposable
 {
-    const uint CREATE_SUSPENDED = 0x4, CREATE_UNICODE_ENVIRONMENT = 0x400, CREATE_NO_WINDOW = 0x08000000;
+    const uint CREATE_SUSPENDED = 0x4, CREATE_UNICODE_ENVIRONMENT = 0x400, CREATE_NO_WINDOW = 0x08000000, BELOW_NORMAL_PRIORITY_CLASS = 0x4000;
     const uint GENERIC_WRITE = 0x40000000, GENERIC_READ = 0x80000000, FILE_APPEND_DATA = 0x4;
     const uint FILE_SHARE_READ = 1, FILE_SHARE_WRITE = 2, OPEN_ALWAYS = 4, OPEN_EXISTING = 3;
     const int STARTF_USESTDHANDLES = 0x100;
@@ -91,7 +91,7 @@ public sealed class CiProcess : IDisposable
             var si = new STARTUPINFO { cb = Marshal.SizeOf(typeof(STARTUPINFO)), dwFlags = STARTF_USESTDHANDLES, hStdInput = nul, hStdOutput = log, hStdError = log };
             PROCESS_INFORMATION pi;
             if (!CreateProcess(null, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, true,
-                    CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW, EnvBlock(overrides), cwd, ref si, out pi))
+                    CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, EnvBlock(overrides), cwd, ref si, out pi))
                 throw new Win32Exception();
             // Assigned while suspended, so not even the first grandchild can start outside the job.
             if (!AssignProcessToJobObject(self.job, pi.hProcess)) {

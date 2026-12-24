@@ -24,7 +24,7 @@ async function motionRate(page: Page): Promise<number> {
   });
 }
 
-test("every pane animates at full speed while its window is active and slowly while it is not", async () => {
+test("panes animate at full speed only while their window is active and someone is there", async () => {
   test.setTimeout(90_000);
   const harness = await launchDesktop(await makeUserDataDir(), {
     initialWorkspaces: [await makeWorkspace("pane-motion")],
@@ -38,14 +38,26 @@ test("every pane animates at full speed while its window is active and slowly wh
         const name = value ? "browser-window-focus" : "browser-window-blur";
         app.emit(name, {}, BrowserWindow.getAllWindows()[0]);
       }, active);
+    const setIdleSeconds = (seconds: number) =>
+      harness.electronApp.evaluate(({ powerMonitor }, value) => {
+        powerMonitor.getSystemIdleTime = () => value;
+      }, seconds);
+    const expectSpeed = async (full: boolean) => {
+      for (const pane of panes) {
+        const rate = expect.poll(() => motionRate(pane), { timeout: 10_000 });
+        if (full) await rate.toBeGreaterThan(30);
+        else await rate.toBeLessThan(20);
+      }
+    };
+    await setIdleSeconds(0);
     for (const active of [true, false, true]) {
       await setActive(active);
-      for (const pane of panes) {
-        const rate = await motionRate(pane);
-        if (active) expect(rate).toBeGreaterThan(30);
-        else expect(rate).toBeLessThan(20);
-      }
+      await expectSpeed(active);
     }
+    await setIdleSeconds(120);
+    await expectSpeed(false);
+    await setIdleSeconds(0);
+    await expectSpeed(true);
   } finally {
     await harness.close();
   }
