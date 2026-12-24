@@ -367,7 +367,7 @@ export default function SettingsScreen() {
             {report.models[0] ? (
               <ListRow
                 label="Most used model"
-                // Usage keys are "provider/model-id"; the id itself may contain slashes.
+                // why: usage keys are "provider/model-id", and the id itself may contain slashes.
                 detail={modelLabel(
                   report.models[0].key.replace(/^[^/]*\//, ""),
                   report.models[0].label,
