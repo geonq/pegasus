@@ -21,6 +21,8 @@ let running = false;
 let lastFrame = 0;
 let frameMs = 1000 / MIN_FPS;
 let tick = 0;
+// why: document.hasFocus() is false in all but one pane of a split window, so main reports the window's.
+let windowActive = typeof document !== "undefined" && document.hasFocus();
 
 function isLive(loop: CSSAnimation): boolean {
   return (
@@ -52,7 +54,7 @@ function frame(now: number): void {
   if (delta > 3 && delta < 50) frameMs += (delta - frameMs) * 0.1;
   const every = Math.max(1, Math.floor(1000 / MIN_FPS / frameMs));
   for (const loop of loops) if (!isLive(loop)) loops.delete(loop);
-  if (!document.hasFocus() || ++tick % every === 0) {
+  if (!windowActive || ++tick % every === 0) {
     const seconds = now / 1000;
     for (const paint of painters) paint(seconds);
     for (const loop of loops) {
@@ -67,7 +69,7 @@ function frame(now: number): void {
 function ensureRunning(): void {
   if (running) return;
   running = true;
-  if (document.hasFocus()) window.requestAnimationFrame(frame);
+  if (windowActive) window.requestAnimationFrame(frame);
   else window.setTimeout(() => window.requestAnimationFrame(frame), 1000 / UNFOCUSED_FPS);
 }
 
@@ -83,4 +85,7 @@ export function subscribeMotion(paint: Painter): () => void {
 // A spinner or shimmer that starts later wakes the clock; the clock sleeps again once none is left.
 if (typeof document !== "undefined") {
   document.addEventListener("animationstart", collectLoops, true);
+  window.piApp?.onWindowActiveChanged((active) => {
+    windowActive = active;
+  });
 }
