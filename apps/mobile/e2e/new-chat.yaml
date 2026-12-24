@@ -11,7 +11,7 @@ appId: dev.geonq.pegasus
 - tapOn: "seher"
 - tapOn: "New worktree"
 - tapOn: "Model, .*"
-- tapOn: "GPT-6.1"
+- tapOn: "6.1"
 - tapOn: "Effort, .*"
 - tapOn: "Medium"
 - tapOn: "Add photos"
