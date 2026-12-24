@@ -1,4 +1,4 @@
-import { app, BrowserWindow, powerMonitor, type WebContents } from "electron";
+import { BrowserWindow, type WebContents } from "electron";
 import { hostWindow, PaneSurface, type AppSurface } from "./app-surface";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type {
@@ -11,6 +11,7 @@ import type {
 import { desktopIpc } from "../../contracts/ipc";
 import { windowActiveChangedIpc } from "../../contracts/window-chrome";
 import { SerializedActionQueue } from "./action-queue";
+import { WindowActivity } from "./window-activity";
 import { transcriptChange } from "../remote/remote-state-delta";
 import { diffDesktopState, type DesktopStatePatch } from "../../contracts/state-patch";
 
@@ -66,8 +67,6 @@ export function forWindow(state: DesktopAppState): DesktopAppState {
 function childRole(goal: string): string | undefined {
   return /\[(?:PI|HERMES)_CHILD_ROLE=(\w+)\]/i.exec(goal)?.[1]?.toLowerCase();
 }
-
-const USER_AWAY_SECONDS = 60;
 
 interface WindowViewState {
   readonly selectedWorkspaceId: string;
@@ -144,36 +143,19 @@ export class WindowOwner {
   private activeActionWebContentsId: number | undefined;
   private deferredActivationWebContentsId: number | undefined;
   private composerDraftPersistOriginWebContentsId: number | undefined;
-  /** The launch window is already focused before this owner exists, so no focus event reports it. */
-  private focusedHost: BrowserWindow | null = BrowserWindow.getFocusedWindow();
-  private userAway = false;
+  private readonly activity: WindowActivity;
 
   constructor(
     private readonly stateOwner: WindowStateOwner,
     private readonly options: WindowOwnerOptions = {},
   ) {
-    const publish = (host: BrowserWindow, focused: boolean) => {
-      for (const surface of this.surfacesIn(host)) this.sendActive(surface, focused);
-    };
-    app.on("browser-window-focus", (_event, host) => {
-      this.focusedHost = host;
-      publish(host, true);
+    this.activity = new WindowActivity((host, active) => {
+      for (const surface of this.surfacesIn(host)) this.sendActive(surface, active);
     });
-    app.on("browser-window-blur", (_event, host) => {
-      if (this.focusedHost === host) this.focusedHost = null;
-      publish(host, false);
-    });
-    setInterval(() => {
-      const away = powerMonitor.getSystemIdleTime() >= USER_AWAY_SECONDS;
-      if (away === this.userAway) return;
-      this.userAway = away;
-      if (this.focusedHost && !this.focusedHost.isDestroyed()) publish(this.focusedHost, true);
-    }, 1_000);
   }
 
-  private sendActive(surface: AppSurface, focused: boolean): void {
-    if (!canPublishToWindow(surface)) return;
-    surface.webContents.send(windowActiveChangedIpc, focused && !this.userAway);
+  private sendActive(surface: AppSurface, active: boolean): void {
+    if (canPublishToWindow(surface)) surface.webContents.send(windowActiveChangedIpc, active);
   }
 
   add(window: AppSurface, sourceView?: DesktopAppViewState): void {
@@ -780,7 +762,7 @@ export class WindowOwner {
     this.stopTrackingActivation.get(webContentsId)?.();
     const handleActivation = () => this.activate(window);
     window.webContents.on("did-finish-load", () =>
-      this.sendActive(window, hostWindow(window).isFocused()),
+      this.sendActive(window, this.activity.isActive(hostWindow(window).isFocused())),
     );
     const notifyFocused = () => {
       if (!window.isDestroyed()) window.webContents.send(desktopIpc.windowFocused);
