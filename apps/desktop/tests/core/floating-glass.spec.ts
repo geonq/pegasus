@@ -123,9 +123,9 @@ for (const mode of ["dark", "light"] as const) {
       await expectGlass(window, "model menu", window.locator(".model-selector__dropdown").first());
       await window.keyboard.press("Escape");
 
-      await window.locator(".topbar__tooltip-wrap").hover();
-      await expect(window.locator(".topbar__tooltip")).toHaveCSS("opacity", "1");
-      await expectGlass(window, "header tooltip", window.locator(".topbar__tooltip"));
+      await window.locator(".topbar .topbar__tooltip-wrap").hover();
+      await expect(window.locator(".topbar .topbar__tooltip")).toHaveCSS("opacity", "1");
+      await expectGlass(window, "header tooltip", window.locator(".topbar .topbar__tooltip"));
 
       // Sidebar surfaces: hover card, a chat's right-click menu, and a project's ⋯ menu over
       // the list of projects (first and last).

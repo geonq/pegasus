@@ -8,6 +8,7 @@
 // stay smooth without asking for frames of their own.
 
 const MIN_FPS = 60;
+const UNFOCUSED_FPS = 15;
 
 type Painter = (seconds: number) => void;
 
@@ -16,7 +17,7 @@ const painters = new Set<Painter>();
 // recalculation of the whole document 60+ times a second while anything animated, and typing
 // in a long thread waited behind it for up to a second per key.
 const loops = new Set<CSSAnimation>();
-let request = 0;
+let running = false;
 let lastFrame = 0;
 let frameMs = 1000 / MIN_FPS;
 let tick = 0;
@@ -51,7 +52,7 @@ function frame(now: number): void {
   if (delta > 3 && delta < 50) frameMs += (delta - frameMs) * 0.1;
   const every = Math.max(1, Math.floor(1000 / MIN_FPS / frameMs));
   for (const loop of loops) if (!isLive(loop)) loops.delete(loop);
-  if (++tick % every === 0) {
+  if (!document.hasFocus() || ++tick % every === 0) {
     const seconds = now / 1000;
     for (const paint of painters) paint(seconds);
     for (const loop of loops) {
@@ -59,11 +60,15 @@ function frame(now: number): void {
       loop.currentTime = now;
     }
   }
-  request = painters.size > 0 || loops.size > 0 ? window.requestAnimationFrame(frame) : 0;
+  running = false;
+  if (painters.size > 0 || loops.size > 0) ensureRunning();
 }
 
 function ensureRunning(): void {
-  if (!request) request = window.requestAnimationFrame(frame);
+  if (running) return;
+  running = true;
+  if (document.hasFocus()) window.requestAnimationFrame(frame);
+  else window.setTimeout(() => window.requestAnimationFrame(frame), 1000 / UNFOCUSED_FPS);
 }
 
 /** Calls `paint` with the clock time in seconds on every motion tick until unsubscribed. */
