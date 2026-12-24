@@ -22,6 +22,12 @@ const strings = (value: unknown): string[] =>
 
 const CLAUDE = /^claude-(?:opus|sonnet|haiku|fable)-/;
 
+const withoutBrand = (text: string) =>
+  text
+    .replace(/\(Claude Code\)/i, "")
+    .replace(/\b(Claude Code|Claude|OpenAI|Codex|GPT)\b[\s-]*/gi, "")
+    .trim();
+
 export function modelLabel(modelId: string, fallback: string): string {
   const match =
     /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:[-.](\d{1,3}))?(?:-\d{8})?(?:\[1m\])?$/.exec(
@@ -33,18 +39,13 @@ export function modelLabel(modelId: string, fallback: string): string {
     const context = /\b1M context\b|\[1m\]/i.test(`${modelId} ${fallback}`) ? " (1M context)" : "";
     return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version}${context}`;
   }
-  const short = fallback
-    .replace(/\(Claude Code\)/i, "")
-    .replace(/\b(Claude Code|Claude|OpenAI|Codex|GPT)\b[\s-]*/gi, "")
-    .trim();
-  return short || fallback;
+  return withoutBrand(fallback) || fallback;
 }
 
 export function providerTitle(providerId: string, name: string): string {
   if (providerId === "antigravity") return "Antigravity";
-  return name.replace(/(^| · )(\p{Ll})/gu, (_, lead: string, letter: string) => {
-    return `${lead}${letter.toUpperCase()}`;
-  });
+  const title = withoutBrand(name).replace(/^[\s·:-]+/, "") || name;
+  return title.charAt(0).toLocaleUpperCase() + title.slice(1);
 }
 
 function modelFamily(modelId: string): { family: string; version: number[] } {
@@ -85,21 +86,26 @@ function providerRanks(value: unknown): Map<string, number> {
 export function runtimeModels(runtime: unknown): RuntimeModel[] {
   if (!isRecord(runtime) || !Array.isArray(runtime.models)) return [];
   const models: RuntimeModel[] = [];
+  const fullNames = new Map<RuntimeModel, string>();
   for (const raw of runtime.models) {
     if (!isRecord(raw) || raw.available !== true) continue;
     const providerId = str(raw.providerId);
     const modelId = str(raw.modelId);
     if (!providerId || !modelId) continue;
-    models.push({
+    const providerName = str(raw.providerName) ?? providerId;
+    const label = str(raw.label) ?? modelId;
+    const model: RuntimeModel = {
       providerId,
-      providerName: providerTitle(providerId, str(raw.providerName) ?? providerId),
+      providerName: providerTitle(providerId, providerName),
       modelId,
-      label: modelLabel(modelId, str(raw.label) ?? modelId),
+      label: modelLabel(modelId, label),
       available: true,
       listed: false,
       thinkingLevels: strings(raw.thinkingLevels),
       supportsImages: raw.supportsImages === true,
-    });
+    };
+    models.push(model);
+    fullNames.set(model, `${providerName} ${label}`);
   }
 
   const newest = new Map<string, RuntimeModel>();
@@ -137,12 +143,11 @@ export function runtimeModels(runtime: unknown): RuntimeModel[] {
   const ranks = providerRanks(runtime.providers);
   const rank = (model: RuntimeModel) => ranks.get(model.providerId) ?? 99;
   return models
-    .map((model) => ({ ...model, listed: listed.has(model) }))
     .sort(
       (left, right) =>
-        rank(left) - rank(right) ||
-        `${left.providerName} ${left.label}`.localeCompare(`${right.providerName} ${right.label}`),
-    );
+        rank(left) - rank(right) || fullNames.get(left)!.localeCompare(fullNames.get(right)!),
+    )
+    .map((model) => ({ ...model, listed: listed.has(model) }));
 }
 
 export interface ModelMenuItem {
