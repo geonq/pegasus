@@ -44,7 +44,7 @@ import type { MessageImage } from "../features/chat/wire";
 import { countAgents } from "../features/chat/agent-summary";
 import { AgentsPill, AgentsSheet, useChatAgents } from "../features/chat/Agents";
 import { activityForTranscript } from "../features/chat/activity-state";
-import { ChatTitle, type ChatStatus } from "../features/chat/ChatHeader";
+import { ChatBanner, ChatTitle, type ChatStatus } from "../features/chat/ChatHeader";
 import { Composer } from "../features/chat/Composer";
 import { FloatingStatus, JumpToLatest } from "../features/chat/FloatingStatus";
 import { selectionHaptic, TranscriptRow } from "../features/chat/TranscriptRow";
@@ -60,7 +60,6 @@ import {
   Icon,
   PressableScale,
   Skeleton,
-  Spinner,
   TopBar,
   useOverlay,
   useTopBarHeight,
@@ -623,46 +622,15 @@ export function ChatScreen({
           trailing={<BarButton accessibilityLabel="Chat actions" icon="ellipsis" menu={menu} />}
         />
         {banner ? (
-          <PressableScale
-            accessibilityHint={banner.tone === "warning" ? "Tries to reconnect now" : undefined}
-            accessibilityLiveRegion="polite"
-            disabled={banner.tone !== "warning"}
-            onPress={() =>
+          <ChatBanner
+            line={banner.line}
+            onRetry={() =>
               refresh().catch((reason: unknown) =>
                 overlay.toast({ message: messageOf(reason), tone: "danger" }),
               )
             }
-            style={[
-              styles.banner,
-              {
-                backgroundColor: banner.tone === "warning" ? palette.warningTint : palette.surface,
-              },
-            ]}
-          >
-            {banner.tone === "warning" ? (
-              <Icon name="wifi.exclamationmark" color={palette.warningText} size={14} />
-            ) : (
-              <Spinner color={palette.textMuted} size={12} />
-            )}
-            <Text
-              maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[
-                text.footnote,
-                styles.flex,
-                { color: banner.tone === "warning" ? palette.warningText : palette.textMuted },
-              ]}
-            >
-              {banner.line}
-            </Text>
-            {banner.tone === "warning" ? (
-              <Text
-                maxFontSizeMultiplier={maxFontScale.chrome}
-                style={[text.footnote, styles.semibold, { color: palette.warningText }]}
-              >
-                Try again
-              </Text>
-            ) : null}
-          </PressableScale>
+            tone={banner.tone}
+          />
         ) : null}
       </GlassHeader>
 
@@ -795,17 +763,6 @@ function isShown(item: TranscriptItem): boolean {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  semibold: { fontWeight: "600" },
-  banner: {
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.xs,
-    borderRadius: radius.md2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
   center: { flex: 1, justifyContent: "center" },
   content: {
     paddingHorizontal: spacing.lg,
