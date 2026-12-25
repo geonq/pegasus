@@ -43,7 +43,9 @@ export function GlassFill({ radius }: { readonly radius: number }) {
           <BlurView
             intensity={material.blur}
             style={StyleSheet.absoluteFill}
-            tint={scheme === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight"}
+            tint={
+              scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"
+            }
           />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: material[scheme].fill }]} />
         </>
