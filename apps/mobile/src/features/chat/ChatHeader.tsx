@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { scaledLineHeight } from "../../ui/accessibility-layout";
-import { StatusDot, type DotStatus, type OrbState } from "../../ui";
-import { maxFontScale, spacing, text, usePalette } from "../../theme";
+import { Icon, PressableScale, Spinner, StatusDot, type DotStatus, type OrbState } from "../../ui";
+import { maxFontScale, radius, spacing, text, usePalette } from "../../theme";
 
 export type ChatStatus = "working" | "waiting" | "failed" | "idle" | "offline";
 
@@ -86,7 +86,65 @@ export function ChatTitle({
   );
 }
 
+export function ChatBanner({
+  tone,
+  line,
+  onRetry,
+}: {
+  readonly tone: "warning" | "quiet";
+  readonly line: string;
+  readonly onRetry: () => void;
+}) {
+  const palette = usePalette();
+  const warning = tone === "warning";
+  return (
+    <PressableScale
+      accessibilityHint={warning ? "Tries to reconnect now" : undefined}
+      accessibilityLiveRegion="polite"
+      disabled={!warning}
+      onPress={onRetry}
+      style={[styles.banner, { backgroundColor: warning ? palette.warningTint : palette.surface }]}
+    >
+      {warning ? (
+        <Icon name="wifi.exclamationmark" color={palette.warningText} size={14} />
+      ) : (
+        <Spinner color={palette.textMuted} size={12} />
+      )}
+      <Text
+        maxFontSizeMultiplier={maxFontScale.chrome}
+        style={[
+          text.footnote,
+          styles.flex,
+          { color: warning ? palette.warningText : palette.textMuted },
+        ]}
+      >
+        {line}
+      </Text>
+      {warning ? (
+        <Text
+          maxFontSizeMultiplier={maxFontScale.chrome}
+          style={[text.footnote, styles.semibold, { color: palette.warningText }]}
+        >
+          Try again
+        </Text>
+      ) : null}
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  semibold: { fontWeight: "600" },
+  banner: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+    borderRadius: radius.md2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   title: { alignItems: "center", maxWidth: "100%" },
   subtitle: { flexDirection: "row", alignItems: "center", gap: spacing.xs, maxWidth: "100%" },
   subtitleText: { flexShrink: 1 },
