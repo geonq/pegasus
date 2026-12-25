@@ -22,8 +22,6 @@ export function useReduceTransparency(): boolean {
 }
 
 /**
- * The one floating material (the desktop composer's glass: a light tint over blur and
- * saturate), as a fill layer: put it first inside a view with a radius and overflow hidden.
  * Reduce Transparency turns it into the solid elevated surface, like the desktop's media query.
  * A top hairline catches the light, as on the desktop's composer.
  */
@@ -73,7 +71,6 @@ export function GlassFill({ radius }: { readonly radius: number }) {
   );
 }
 
-/** Glass pinned to the top of a screen: content scrolls under it and pads its start by the height. */
 export function GlassHeader({
   onHeight,
   children,
