@@ -181,6 +181,7 @@ export class HostClient {
         !options.launch ||
         options.replaceMismatched === false
       ) {
+        this.close();
         throw error;
       }
       const { accepted, activeWork } = (await this.call(

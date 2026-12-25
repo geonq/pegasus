@@ -15,6 +15,7 @@ import { tailscaleAddress } from "./phone-access";
  */
 
 const HOST = "127.0.0.1";
+const HOST_RETRY_MS = 5_000;
 
 export interface RemoteDesktopHostClient {
   readonly id: string;
@@ -143,9 +144,7 @@ export async function startRemoteDesktopHttpHost(
   }
   validateOrigins(config.allowedOrigins);
   const clients = validateClients(config.clients, config.brokers);
-  const first = await sharedHost(true);
-  if (!first) throw new Error("The Pegasus host is not running, so the remote desktop API is off.");
-  let host: HostClient = first;
+  let host: HostClient | undefined = await sharedHost(true);
 
   // A device's events are produced only while it listens. Its event stream opens with a getState
   // request, which starts the relay; the host answers a publish nobody received with
@@ -161,6 +160,7 @@ export async function startRemoteDesktopHttpHost(
     relays.set(
       clientId,
       broker.subscribe((event: RemoteDesktopEvent) => {
+        if (!host) return;
         host
           .call("remote.publish", { clientId, event })
           .then((result) => {
@@ -204,6 +204,7 @@ export async function startRemoteDesktopHttpHost(
     }
   };
   const offInvoke = onSharedHostEvent((event) => {
+    if (!host) return;
     answer(host, event).catch((error: unknown) => {
       console.warn("[remote] device request failed:", error);
     });
@@ -227,29 +228,42 @@ export async function startRemoteDesktopHttpHost(
     })),
   };
   try {
-    await host.call("remote.serve", serveParams);
+    await host?.call("remote.serve", serveParams);
   } catch (error) {
     offInvoke();
     stopRelays();
     throw error;
   }
   // A respawned host starts without the phone server: serve it again on the new connection.
+  let retry: NodeJS.Timeout | undefined;
   const offReconnect = onSharedHostReconnect((next) => {
+    clearInterval(retry);
     host = next;
     next.call("remote.serve", serveParams).catch((error: unknown) => {
       console.warn("[remote] could not serve again on the restarted host:", error);
     });
   });
 
+  if (!host) {
+    console.warn("[remote] the Pegasus host is unavailable; phone access starts once it is back");
+    retry = setInterval(() => {
+      sharedHost(true).catch((error: unknown) => {
+        console.warn("[remote] could not reach the Pegasus host:", error);
+      });
+    }, HOST_RETRY_MS);
+    retry.unref();
+  }
+
   let closePromise: Promise<void> | undefined;
   return {
     origin: `http://${HOST}:${config.port}`,
     close: () => {
       closePromise ??= (async () => {
+        clearInterval(retry);
         offInvoke();
         offReconnect();
         stopRelays();
-        await host.call("remote.stop", {}).catch(() => undefined);
+        await host?.call("remote.stop", {}).catch(() => undefined);
       })();
       return closePromise;
     },
