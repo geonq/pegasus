@@ -47,6 +47,15 @@ export function GlassFill({ radius }: { readonly radius: number }) {
               scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"
             }
           />
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: material[scheme].limit,
+                mixBlendMode: scheme === "dark" ? "darken" : "lighten",
+              },
+            ]}
+          />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: material[scheme].fill }]} />
         </>
       )}
