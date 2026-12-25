@@ -143,6 +143,16 @@ function glassAtLimit(scheme: "light" | "dark"): Color {
   );
 }
 
+test("the light sheet's dimming leaves the page brighter than the glass limit", () => {
+  const block = objectBlock(objectBlock(themeSource, "export const material ="), "light:");
+  const light = objectBlock(themeSource, "const light: Palette =");
+  const dimmed = composite(
+    parseColor(stringProperty(block, "scrim")),
+    parseColor(stringProperty(light, "background")),
+  );
+  assert.ok(dimmed.r > parseColor(stringProperty(block, "limit")).r);
+});
+
 test("light text stays readable on the glass over dark content", () => {
   const light = objectBlock(themeSource, "const light: Palette =");
   for (const token of [

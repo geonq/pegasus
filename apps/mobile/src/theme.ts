@@ -433,18 +433,21 @@ export function elevation(scheme: Scheme, level: "card" | "float" | "menu" | "mo
 /**
  * The shared native glass: a light tint over the blur, like the desktop composer's, and its edges.
  * `limit` caps how bright (dark) or how dark (light) the blur gets, so text stays readable over photos.
+ * `scrim` dims the screen behind a sheet; in light it stays above `limit`, or the glass turns flat grey.
  */
 export const material = {
   blur: 30,
   light: {
     fill: "rgba(252, 252, 252, 0.2)",
     limit: "#d6d6d6",
+    scrim: "rgba(10, 10, 10, 0.08)",
     border: "rgba(10, 10, 10, 0.13)",
     highlight: "rgba(255, 255, 255, 0.7)",
   },
   dark: {
     fill: "rgba(28, 28, 28, 0.2)",
     limit: "#404040",
+    scrim: "rgba(0, 0, 0, 0.5)",
     border: "rgba(245, 245, 245, 0.4)",
     highlight: "rgba(255, 255, 255, 0.1)",
   },
