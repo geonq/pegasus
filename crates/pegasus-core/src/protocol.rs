@@ -513,7 +513,7 @@ state_command_kinds! {
     CancelCurrentRun, PickComposerAttachments, ReadClipboardImage, AddComposerAttachments, AttachComposerFolders,
     RemoveComposerAttachment, EditQueuedComposerMessage, CancelQueuedComposerEdit, RemoveQueuedComposerMessage,
     SteerQueuedComposerMessage, UpdateComposerDraft, SubmitComposer, GetSessionTree, NavigateSessionTree,
-    ToggleWindowMaximize, MinimizeWindow, CloseWindow, IsWindowMaximized, TerminalEnsurePanel, TerminalCreateSession,
+    TerminalEnsurePanel, TerminalCreateSession,
     TerminalSetActiveSession, TerminalWrite, TerminalResize, TerminalRestartSession, TerminalCloseSession,
     TerminalSetTitle, ListQuickCommands, SaveQuickCommand, DeleteQuickCommand, RunQuickCommand, TerminalSetFocused,
     SidePanelSetFocused, ListWorkspaceFiles, GetUsageReport, GetAccountStates, GetAccountLimits, GetClaudeSlots,
