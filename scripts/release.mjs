@@ -230,6 +230,9 @@ const steps = {
     if ((await readVersion()) !== ctx.version)
       throw new Error(`package.json is not at ${ctx.version}; run the bump step.`);
     await pnpm(["--filter", "@pi-gui/desktop", "run", "package:win"], { log: "windows.log" });
+    await pnpm(["--filter", "@pi-gui/desktop", "run", "verify:packaged-runtime-deps:windows"], {
+      log: "windows.log",
+    });
     const release = path.join(desktopDir, "release");
     for (const kind of ["setup", "portable"]) {
       const name = `Pegasus-${ctx.version}-x64-${kind}.exe`;
@@ -285,6 +288,7 @@ electron-builder --mac --dir --publish never -c.mac.identity=null -c.mac.notariz
 app=release/mac-arm64/Pegasus.app
 codesign --force --deep -s - "$app"
 codesign --verify --deep --strict "$app"
+node scripts/assert-packaged-runtime-deps.mjs
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${ctx.version}"
 mkdir -p "$HOME/Pi/release-staging"
 rm -f "$HOME/Pi/release-staging/${zip}"
