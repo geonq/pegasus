@@ -42,8 +42,6 @@ export interface Palette {
   readonly sidebar: string;
   /** --surface: elevated cards, sheets and menus when opaque. */
   readonly surfaceElevated: string;
-  /** --surface-float: menus, toasts, dialogs, the chat dock; translucent over blur, see `material`. */
-  readonly surfaceFloat: string;
   /** --line-strong */
   readonly lineStrong: string;
   /** --text-strong: titles and active labels. */
@@ -135,7 +133,6 @@ const light: Palette = {
   window: "#e9e9e9",
   sidebar: "#f0f0f0",
   surfaceElevated: "#fcfcfc",
-  surfaceFloat: "rgba(252, 252, 252, 0.86)",
   lineStrong: "#cccccc",
   textStrong: "#0a0a0a",
   textMutedStrong: "#444444",
@@ -209,7 +206,6 @@ const dark: Palette = {
   window: "#101010",
   sidebar: "#121212",
   surfaceElevated: "#1c1c1c",
-  surfaceFloat: "rgba(28, 28, 28, 0.86)",
   lineStrong: "#747474",
   textStrong: "#f5f5f5",
   textMutedStrong: "#bbbbbb",
@@ -434,16 +430,21 @@ export function elevation(scheme: Scheme, level: "card" | "float" | "menu" | "mo
   }
 }
 
-/** The shared native glass: a light tint over the blur, like the desktop composer's, and its edges. */
+/**
+ * The shared native glass: a light tint over the blur, like the desktop composer's, and its edges.
+ * `limit` caps how bright (dark) or how dark (light) the blur gets, so text stays readable over photos.
+ */
 export const material = {
   blur: 30,
   light: {
     fill: "rgba(252, 252, 252, 0.2)",
+    limit: "#d6d6d6",
     border: "rgba(10, 10, 10, 0.13)",
     highlight: "rgba(255, 255, 255, 0.7)",
   },
   dark: {
     fill: "rgba(28, 28, 28, 0.2)",
+    limit: "#404040",
     border: "rgba(245, 245, 245, 0.4)",
     highlight: "rgba(255, 255, 255, 0.1)",
   },

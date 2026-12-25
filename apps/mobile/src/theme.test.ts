@@ -135,6 +135,32 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
+function glassAtLimit(scheme: "light" | "dark"): Color {
+  const block = objectBlock(objectBlock(themeSource, "export const material ="), `${scheme}:`);
+  return composite(
+    parseColor(stringProperty(block, "fill")),
+    parseColor(stringProperty(block, "limit")),
+  );
+}
+
+test("light text stays readable on the glass over dark content", () => {
+  const light = objectBlock(themeSource, "const light: Palette =");
+  for (const token of [
+    "text",
+    "textStrong",
+    "textMuted",
+    "accentText",
+    "dangerText",
+    "warningText",
+  ])
+    assertContrast(
+      parseColor(stringProperty(light, token)),
+      glassAtLimit("light"),
+      4.5,
+      `light ${token} on glass`,
+    );
+});
+
 test("dark text, semantic inks and code syntax meet contrast minimums", () => {
   const dark = objectBlock(themeSource, "const dark: Palette =");
   const paletteColor = (name: string) => parseColor(stringProperty(dark, name));
@@ -146,10 +172,7 @@ test("dark text, semantic inks and code syntax meet contrast minimums", () => {
     ["userBubble", paletteColor("userBubble")],
     ["codeBlock", paletteColor("codeBlock")],
     ["codeInline", composite(paletteColor("codeInline"), paletteColor("background"))],
-    [
-      "surfaceFloat over light content",
-      composite(paletteColor("surfaceFloat"), parseColor("#ffffff")),
-    ],
+    ["glass over bright content", glassAtLimit("dark")],
   ];
 
   for (const [name, background] of backgrounds) {
@@ -167,7 +190,7 @@ test("dark text, semantic inks and code syntax meet contrast minimums", () => {
     assertContrast(paletteColor("textSoft"), background, 3, `textSoft on ${name}`);
     // lineStrong draws rules and borders on opaque surfaces only; on the glass the sheet's grab
     // handle uses textSoft, checked against the glass by the line above.
-    if (!name.startsWith("surfaceFloat"))
+    if (!name.startsWith("glass"))
       assertContrast(paletteColor("lineStrong"), background, 3, `lineStrong on ${name}`);
   }
 
@@ -224,14 +247,9 @@ test("dark text, semantic inks and code syntax meet contrast minimums", () => {
 
   const material = objectBlock(themeSource, "export const material =");
   const darkMaterial = objectBlock(material, "dark:");
-  const surfaceFloat = paletteColor("surfaceFloat");
-  // Frosted, not solid: enough fill that blurred text behind stays unreadable, little enough that
-  // the blur shows (the owner wants floating glass, like modern chat apps).
-  assert.ok(
-    surfaceFloat.a >= 0.7 && surfaceFloat.a <= 0.9,
-    `dark floating material should be 70-90% opaque over its blur, got ${surfaceFloat.a.toFixed(2)}`,
-  );
-  const floatFill = composite(surfaceFloat, paletteColor("background"));
+  const fill = parseColor(stringProperty(darkMaterial, "fill"));
+  assert.ok(fill.a <= 0.3, `the glass tint should let the blur show, got ${fill.a.toFixed(2)}`);
+  const floatFill = composite(fill, paletteColor("background"));
   assertContrast(
     composite(parseColor(stringProperty(darkMaterial, "border")), floatFill),
     floatFill,
@@ -255,7 +273,6 @@ const MIRRORS: Readonly<Record<string, `--${string}`>> = {
   window: "--window",
   sidebar: "--sidebar",
   surfaceElevated: "--surface",
-  surfaceFloat: "--surface-float",
   lineStrong: "--line-strong",
   textStrong: "--text-strong",
   textMutedStrong: "--muted-strong",
