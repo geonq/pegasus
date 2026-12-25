@@ -206,21 +206,14 @@ function ToolRun({
         pressedStyle={{ opacity: 0.6 }}
         style={styles.toolHeader}
       >
-        {row.running ? (
-          <StatusGlyph
-            status="running"
-            toolName={row.tools.find((tool) => tool.status === "running")?.toolName}
+        <View style={styles.glyph}>
+          <Icon
+            name={expanded ? "chevron.down" : "chevron.right"}
+            color={palette.textSoft}
+            size={11}
+            weight="semibold"
           />
-        ) : (
-          <View style={styles.glyph}>
-            <Icon
-              name={expanded ? "chevron.down" : "chevron.right"}
-              color={palette.textSoft}
-              size={11}
-              weight="semibold"
-            />
-          </View>
-        )}
+        </View>
         <Text
           numberOfLines={1}
           style={[text.footnote, styles.shrink, { color: palette.textMutedStrong }]}
