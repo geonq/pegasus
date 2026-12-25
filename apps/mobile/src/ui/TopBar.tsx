@@ -40,7 +40,6 @@ export function TopBar({
   readonly scrollY?: SharedValue<number>;
   /** Inside a modal stack screen: no status-bar inset. */
   readonly sheet?: boolean;
-  /** Inside a GlassHeader, which paints the background. */
   readonly glass?: boolean;
   /** The page's large title, shown in the bar once it has scrolled under it (needs `scrollY`). */
   readonly collapsedTitle?: string;
@@ -138,7 +137,6 @@ export function TopBar({
   );
 }
 
-/** The bar's height before it is measured, so a list starts in the right place. */
 export function useTopBarHeight(): number {
   return useSafeAreaInsets().top + styles.row.minHeight + StyleSheet.hairlineWidth;
 }

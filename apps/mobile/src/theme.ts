@@ -430,11 +430,7 @@ export function elevation(scheme: Scheme, level: "card" | "float" | "menu" | "mo
   }
 }
 
-/**
- * The shared native glass: a light tint over the blur, like the desktop composer's, and its edges.
- * `limit` caps how bright (dark) or how dark (light) the blur gets, so text stays readable over photos.
- * `scrim` dims the screen behind a sheet; in light it stays above `limit`, or the glass turns flat grey.
- */
+// why: `limit` keeps text readable over photos; a light `scrim` darker than it turns the glass flat grey.
 export const material = {
   blur: 30,
   light: {
