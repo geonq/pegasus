@@ -218,7 +218,7 @@ const dark: Palette = {
   onPrimary: "#161616",
   primaryDisabledFill: "#454545",
   onPrimaryDisabled: "#979797",
-  dangerText: "#e78d9a",
+  dangerText: "#e68492",
   successText: "#7fd8a3",
   warningText: "#e3a35a",
   accentTint: "rgba(21, 96, 200, 0.12)",
@@ -241,7 +241,7 @@ const dark: Palette = {
     tip: { color: "#7fd8a3", backgroundColor: "rgba(64, 201, 119, 0.14)" },
     important: { color: "#81a8de", backgroundColor: "rgba(21, 96, 200, 0.12)" },
     warning: { color: "#e3a35a", backgroundColor: "rgba(217, 119, 6, 0.14)" },
-    caution: { color: "#e78d9a", backgroundColor: "rgba(224, 84, 103, 0.10)" },
+    caution: { color: "#e68492", backgroundColor: "rgba(224, 84, 103, 0.10)" },
   },
   codeSyntax: {
     keyword: "#d38a88",

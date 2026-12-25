@@ -273,7 +273,7 @@ const MIRRORS: Readonly<Record<string, `--${string}`>> = {
 
 const LIFTED: Readonly<Record<string, ReadonlySet<string>>> = {
   light: new Set(),
-  dark: new Set(["textMuted", "accentText", "danger", "warning", "dangerText", "lineStrong"]),
+  dark: new Set(["textMuted", "accentText", "danger", "warning", "lineStrong"]),
 };
 
 const canonical = (value: string) => {
