@@ -40,7 +40,9 @@ import {
   Icon,
   PageTitle,
   Skeleton,
+  GlassHeader,
   TopBar,
+  useTopBarHeight,
   useOverlay,
 } from "../ui";
 import {
@@ -70,6 +72,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
   const scheme = useScheme();
   const { fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const [headerHeight, setHeaderHeight] = useState(useTopBarHeight());
   const overlay = useOverlay();
   const state = usePegasus((v) => v.state);
   const status = usePegasus((v) => v.status);
@@ -480,32 +483,39 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <TopBar
-        collapsedTitle={title}
-        leading={
-          <BarButton
-            accessibilityLabel="Settings"
-            icon="gearshape"
-            onPress={() => navigation.navigate("Settings")}
-          />
-        }
-        scrollY={scrollY}
-        trailing={
-          <BarButton
-            accessibilityLabel="New chat"
-            disabled={!state}
-            icon="square.and.pencil"
-            onPress={() =>
-              navigation.navigate("NewChat", scope ? { workspaceId: scope.id } : undefined)
-            }
-            tone="primary"
-          />
-        }
-      />
+      <GlassHeader onHeight={setHeaderHeight}>
+        <TopBar
+          glass
+          collapsedTitle={title}
+          leading={
+            <BarButton
+              accessibilityLabel="Settings"
+              icon="gearshape"
+              onPress={() => navigation.navigate("Settings")}
+            />
+          }
+          scrollY={scrollY}
+          trailing={
+            <BarButton
+              accessibilityLabel="New chat"
+              disabled={!state}
+              icon="square.and.pencil"
+              onPress={() =>
+                navigation.navigate("NewChat", scope ? { workspaceId: scope.id } : undefined)
+              }
+              tone="primary"
+            />
+          }
+        />
+      </GlassHeader>
       <AnimatedLegendList
         ListEmptyComponent={empty}
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{
+          paddingTop: headerHeight,
+          paddingBottom: insets.bottom + spacing.xxl,
+        }}
+        scrollIndicatorInsets={{ top: headerHeight }}
         data={items}
         estimatedItemSize={80}
         extraData={nowMs}
@@ -521,6 +531,7 @@ export function ChatsScreen({ navigation }: NativeStackScreenProps<RootStackPara
         refreshControl={
           <RefreshControl
             onRefresh={onRefresh}
+            progressViewOffset={headerHeight}
             refreshing={refreshing}
             tintColor={palette.textMuted}
           />

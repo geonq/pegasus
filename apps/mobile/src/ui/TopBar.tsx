@@ -26,6 +26,7 @@ export function TopBar({
   center,
   scrollY,
   sheet,
+  glass,
   collapsedTitle,
 }: {
   readonly title?: string;
@@ -39,6 +40,8 @@ export function TopBar({
   readonly scrollY?: SharedValue<number>;
   /** Inside a modal stack screen: no status-bar inset. */
   readonly sheet?: boolean;
+  /** Inside a GlassHeader, which paints the background. */
+  readonly glass?: boolean;
   /** The page's large title, shown in the bar once it has scrolled under it (needs `scrollY`). */
   readonly collapsedTitle?: string;
 }) {
@@ -57,7 +60,8 @@ export function TopBar({
     <View
       style={[
         styles.bar,
-        { paddingTop: sheet ? spacing.sm : insets.top, backgroundColor: palette.background },
+        { paddingTop: sheet ? spacing.sm : insets.top },
+        glass ? null : { backgroundColor: palette.background },
       ]}
     >
       <View style={styles.row}>
@@ -132,6 +136,11 @@ export function TopBar({
       <Animated.View style={[styles.rule, { backgroundColor: palette.line }, rule]} />
     </View>
   );
+}
+
+/** The bar's height before it is measured, so a list starts in the right place. */
+export function useTopBarHeight(): number {
+  return useSafeAreaInsets().top + styles.row.minHeight + StyleSheet.hairlineWidth;
 }
 
 /** A large page title under the bar, for top-level screens (the desktop's view headings). */

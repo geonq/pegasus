@@ -1,5 +1,5 @@
 import { BlurView } from "expo-blur";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { material, usePalette, useScheme } from "../theme";
 
@@ -22,7 +22,7 @@ export function useReduceTransparency(): boolean {
 }
 
 /**
- * The one floating material (the desktop's polish.css glass: --surface-float over blur and
+ * The one floating material (the desktop composer's glass: a light tint over blur and
  * saturate), as a fill layer: put it first inside a view with a radius and overflow hidden.
  * Reduce Transparency turns it into the solid elevated surface, like the desktop's media query.
  * A top hairline catches the light, as on the desktop's composer.
@@ -45,7 +45,7 @@ export function GlassFill({ radius }: { readonly radius: number }) {
             style={StyleSheet.absoluteFill}
             tint={scheme === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight"}
           />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.surfaceFloat }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: material[scheme].fill }]} />
         </>
       )}
       <View
@@ -62,6 +62,23 @@ export function GlassFill({ radius }: { readonly radius: number }) {
   );
 }
 
+/** Glass pinned to the top of a screen: content scrolls under it and pads its start by the height. */
+export function GlassHeader({
+  onHeight,
+  children,
+}: {
+  readonly onHeight: (height: number) => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View onLayout={(event) => onHeight(event.nativeEvent.layout.height)} style={styles.header}>
+      <GlassFill radius={0} />
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  header: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 },
   highlight: { position: "absolute", top: 0, height: StyleSheet.hairlineWidth },
 });
