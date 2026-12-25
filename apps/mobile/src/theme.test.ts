@@ -153,6 +153,23 @@ test("the light sheet's dimming leaves the page brighter than the glass limit", 
   assert.ok(dimmed.r > parseColor(stringProperty(block, "limit")).r);
 });
 
+test("text on a card inside a glass sheet stays readable over any content", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    const block = objectBlock(themeSource, `const ${scheme}: Palette =`);
+    const card = composite(
+      parseColor(stringProperty(block, "overlaySubtle")),
+      glassAtLimit(scheme),
+    );
+    for (const token of ["text", "textMuted", "accentText", "dangerText", "warningText"])
+      assertContrast(
+        parseColor(stringProperty(block, token)),
+        card,
+        4.5,
+        `${scheme} ${token} on a glass card`,
+      );
+  }
+});
+
 test("light text stays readable on the glass over dark content", () => {
   const light = objectBlock(themeSource, "const light: Palette =");
   for (const token of [
