@@ -220,7 +220,7 @@ function Scrim({
   readonly tint?: boolean;
   readonly label?: string;
 }) {
-  const palette = usePalette();
+  const scheme = useScheme();
   const style = useAnimatedStyle(() => ({ opacity: shown.value }));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]}>
@@ -228,7 +228,7 @@ function Scrim({
         accessibilityLabel={label}
         accessibilityRole="button"
         onPress={onPress}
-        style={[StyleSheet.absoluteFill, tint ? { backgroundColor: palette.scrim } : null]}
+        style={[StyleSheet.absoluteFill, tint ? { backgroundColor: material[scheme].scrim } : null]}
       />
     </Animated.View>
   );
