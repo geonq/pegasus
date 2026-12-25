@@ -439,14 +439,14 @@ export const material = {
   blur: 30,
   light: {
     fill: "rgba(252, 252, 252, 0.2)",
-    limit: "#d6d6d6",
+    limit: "#dcdcdc",
     scrim: "rgba(10, 10, 10, 0.08)",
     border: "rgba(10, 10, 10, 0.13)",
     highlight: "rgba(255, 255, 255, 0.7)",
   },
   dark: {
     fill: "rgba(28, 28, 28, 0.2)",
-    limit: "#404040",
+    limit: "#343434",
     scrim: "rgba(0, 0, 0, 0.5)",
     border: "rgba(245, 245, 245, 0.4)",
     highlight: "rgba(255, 255, 255, 0.1)",
