@@ -56,12 +56,14 @@ import {
   Button,
   EmptyState,
   GlassCard,
+  GlassHeader,
   Icon,
   PressableScale,
   Skeleton,
   Spinner,
   TopBar,
   useOverlay,
+  useTopBarHeight,
   type MenuSection,
 } from "../ui";
 import { maxFontScale, radius, spacing, text, usePalette } from "../theme";
@@ -84,6 +86,7 @@ export function ChatScreen({
   const { workspaceId, sessionId, title: routeTitle } = route.params;
   const palette = usePalette();
   const insets = useSafeAreaInsets();
+  const [headerHeight, setHeaderHeight] = useState(useTopBarHeight());
   const state = usePegasus((v) => v.state);
   const status = usePegasus((v) => v.status);
   const { openChat, stop, answer, removeQueued, steerQueued, refresh } = usePegasusStore();
@@ -489,6 +492,7 @@ export function ChatScreen({
   const since = running && session?.runningSince ? Date.parse(session.runningSince) : NaN;
   // Until the PC has this chat selected, a send would land in whichever chat it had open.
   let body: ReactNode;
+  const transcript = !sessionGone && items !== null;
   if (sessionGone) {
     body = (
       <View style={styles.center}>
@@ -565,7 +569,7 @@ export function ChatScreen({
           </View>
         }
         alignItemsAtEnd
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md }]}
         // The TopBar already clears the status bar; an automatic inset here would add it twice.
         contentInsetAdjustmentBehavior="never"
         contentInsetEndAdjustment={contentInsetEndAdjustment}
@@ -584,6 +588,7 @@ export function ChatScreen({
         maintainVisibleContentPosition
         onScroll={onScroll}
         ref={list}
+        scrollIndicatorInsets={{ top: headerHeight }}
         renderItem={({ item }) => (
           <TranscriptRow
             actions={rowActions}
@@ -603,55 +608,65 @@ export function ChatScreen({
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <TopBar
-        back
-        center={
-          <ChatTitle activity={activity} status={headerStatus} subtitle={subtitle} title={title} />
-        }
-        trailing={<BarButton accessibilityLabel="Chat actions" icon="ellipsis" menu={menu} />}
-      />
-      {banner ? (
-        <PressableScale
-          accessibilityHint={banner.tone === "warning" ? "Tries to reconnect now" : undefined}
-          accessibilityLiveRegion="polite"
-          disabled={banner.tone !== "warning"}
-          onPress={() =>
-            refresh().catch((reason: unknown) =>
-              overlay.toast({ message: messageOf(reason), tone: "danger" }),
-            )
+      <GlassHeader onHeight={setHeaderHeight}>
+        <TopBar
+          back
+          glass
+          center={
+            <ChatTitle
+              activity={activity}
+              status={headerStatus}
+              subtitle={subtitle}
+              title={title}
+            />
           }
-          style={[
-            styles.banner,
-            { backgroundColor: banner.tone === "warning" ? palette.warningTint : palette.surface },
-          ]}
-        >
-          {banner.tone === "warning" ? (
-            <Icon name="wifi.exclamationmark" color={palette.warningText} size={14} />
-          ) : (
-            <Spinner color={palette.textMuted} size={12} />
-          )}
-          <Text
-            maxFontSizeMultiplier={maxFontScale.chrome}
+          trailing={<BarButton accessibilityLabel="Chat actions" icon="ellipsis" menu={menu} />}
+        />
+        {banner ? (
+          <PressableScale
+            accessibilityHint={banner.tone === "warning" ? "Tries to reconnect now" : undefined}
+            accessibilityLiveRegion="polite"
+            disabled={banner.tone !== "warning"}
+            onPress={() =>
+              refresh().catch((reason: unknown) =>
+                overlay.toast({ message: messageOf(reason), tone: "danger" }),
+              )
+            }
             style={[
-              text.footnote,
-              styles.flex,
-              { color: banner.tone === "warning" ? palette.warningText : palette.textMuted },
+              styles.banner,
+              {
+                backgroundColor: banner.tone === "warning" ? palette.warningTint : palette.surface,
+              },
             ]}
           >
-            {banner.line}
-          </Text>
-          {banner.tone === "warning" ? (
+            {banner.tone === "warning" ? (
+              <Icon name="wifi.exclamationmark" color={palette.warningText} size={14} />
+            ) : (
+              <Spinner color={palette.textMuted} size={12} />
+            )}
             <Text
               maxFontSizeMultiplier={maxFontScale.chrome}
-              style={[text.footnote, styles.semibold, { color: palette.warningText }]}
+              style={[
+                text.footnote,
+                styles.flex,
+                { color: banner.tone === "warning" ? palette.warningText : palette.textMuted },
+              ]}
             >
-              Try again
+              {banner.line}
             </Text>
-          ) : null}
-        </PressableScale>
-      ) : null}
+            {banner.tone === "warning" ? (
+              <Text
+                maxFontSizeMultiplier={maxFontScale.chrome}
+                style={[text.footnote, styles.semibold, { color: palette.warningText }]}
+              >
+                Try again
+              </Text>
+            ) : null}
+          </PressableScale>
+        ) : null}
+      </GlassHeader>
 
-      <View style={styles.flex}>{body}</View>
+      <View style={[styles.flex, transcript ? null : { paddingTop: headerHeight }]}>{body}</View>
 
       {!sessionGone ? (
         // Floating glass over the transcript, as in modern chat apps: the list scrolls under the
@@ -794,7 +809,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center" },
   content: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
     paddingBottom: spacing.sm,
     gap: spacing.md,
   },

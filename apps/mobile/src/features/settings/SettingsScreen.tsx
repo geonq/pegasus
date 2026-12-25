@@ -23,7 +23,9 @@ import {
   Skeleton,
   Spinner,
   Surface,
+  GlassHeader,
   TopBar,
+  useTopBarHeight,
   useOverlay,
   type Tone,
 } from "../../ui";
@@ -64,6 +66,7 @@ export default function SettingsScreen() {
   const downloadErrorAtCheck = useDownloadErrorAtCheck();
   const overlay = useOverlay();
   const insets = useSafeAreaInsets();
+  const [headerHeight, setHeaderHeight] = useState(useTopBarHeight());
   const scrollY = useSharedValue(0);
   const client = useMemo(
     () => ({
@@ -237,9 +240,15 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <TopBar back collapsedTitle="Settings" scrollY={scrollY} />
+      <GlassHeader onHeight={setHeaderHeight}>
+        <TopBar back collapsedTitle="Settings" glass scrollY={scrollY} />
+      </GlassHeader>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: headerHeight, paddingBottom: insets.bottom + spacing.xxl },
+        ]}
+        scrollIndicatorInsets={{ top: headerHeight }}
         onScroll={(event) => {
           scrollY.value = event.nativeEvent.contentOffset.y;
         }}

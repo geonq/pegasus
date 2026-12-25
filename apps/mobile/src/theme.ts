@@ -434,14 +434,16 @@ export function elevation(scheme: Scheme, level: "card" | "float" | "menu" | "mo
   }
 }
 
-/** The shared native glass uses palette.surfaceFloat plus one scheme-specific edge highlight. */
+/** The shared native glass: a light tint over the blur, like the desktop composer's, and its edges. */
 export const material = {
   blur: 60,
   light: {
+    fill: "rgba(252, 252, 252, 0.4)",
     border: "rgba(10, 10, 10, 0.13)",
     highlight: "rgba(255, 255, 255, 0.7)",
   },
   dark: {
+    fill: "rgba(28, 28, 28, 0.4)",
     border: "rgba(245, 245, 245, 0.4)",
     highlight: "rgba(255, 255, 255, 0.1)",
   },

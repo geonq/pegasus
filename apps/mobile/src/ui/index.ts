@@ -32,9 +32,9 @@ export { ProviderIcon } from "./ProviderIcon";
 /** A row with custom swipe actions (gesture-handler + reanimated). */
 export { SwipeRow, type SwipeAction } from "./SwipeRow";
 /** The custom top bar that replaces the navigation bar, its buttons and the page title. */
-export { BarButton, PageTitle, TopBar } from "./TopBar";
+export { BarButton, PageTitle, TopBar, useTopBarHeight } from "./TopBar";
 /** The shared floating material as a fill layer. */
-export { GlassFill, useReduceTransparency } from "./Glass";
+export { GlassFill, GlassHeader, useReduceTransparency } from "./Glass";
 
 /** A full-screen page sliding up over everything, in place of the system Modal. */
 export { Layer } from "./Layer";
