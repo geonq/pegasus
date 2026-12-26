@@ -4,7 +4,6 @@ import { readJsonWithBackup, writeFileAtomicQueued } from "../persistence/atomic
 import { NEXT_CODEX_RESET } from "./codex-limits";
 
 export interface ResetRequest {
-  readonly accountId: string;
   readonly owner: string;
   readonly resetId: string;
   readonly requestId: string;
@@ -16,23 +15,21 @@ const settled = new Set<string>();
 // why: the id is saved before it is sent, so a crash or restart cannot turn a retry into a second reset.
 export function openResetRequest(
   claudeDir: string,
-  { accountId, owner, resetId }: Omit<ResetRequest, "requestId">,
+  { owner, resetId }: Omit<ResetRequest, "requestId">,
 ): Promise<{ readonly request: ResetRequest; readonly repeated: boolean }> {
   return inOrder(async () => {
     const requests = (await readRequests(claudeDir)).filter(
       (entry) => !settled.has(entry.requestId),
     );
-    const open = requests.filter(
-      (entry) => entry.accountId === accountId && (entry.owner === owner || !entry.owner || !owner),
-    );
+    const open = requests.filter((entry) => entry.owner === owner);
     const earlier =
       open.find((entry) => entry.resetId === resetId) ??
       // why: Codex may name a reset it only counted before, or the reverse; both can be the same one.
-      (accountId === "openai"
+      (owner.startsWith("openai:")
         ? open.find((entry) => resetId === NEXT_CODEX_RESET || entry.resetId === NEXT_CODEX_RESET)
         : undefined);
     if (earlier) return { request: earlier, repeated: true };
-    const request = { accountId, owner, resetId, requestId: randomUUID() };
+    const request = { owner, resetId, requestId: randomUUID() };
     await writeRequests(claudeDir, [...requests, request]);
     return { request, repeated: false };
   });
@@ -80,8 +77,7 @@ function decodeRequests(value: unknown): readonly ResetRequest[] {
 function isResetRequest(value: unknown): value is ResetRequest {
   const entry = value as Partial<Record<keyof ResetRequest, unknown>> | null;
   return (
-    typeof entry?.accountId === "string" &&
-    typeof entry.owner === "string" &&
+    typeof entry?.owner === "string" &&
     typeof entry.resetId === "string" &&
     typeof entry.requestId === "string"
   );

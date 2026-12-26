@@ -21,10 +21,13 @@ export const NEXT_CODEX_RESET = "next";
 
 type JsonObject = Record<string, unknown>;
 
-export interface CodexResetRequest {
-  readonly idempotencyKey: string;
-  readonly creditId?: string;
-}
+export type CodexAction =
+  | { readonly kind: "owner" }
+  | {
+      readonly kind: "reset";
+      readonly owner: string;
+      readonly params: { readonly idempotencyKey: string; readonly creditId?: string };
+    };
 
 /** Fetches the installed Codex account's current limits through its read-only app-server method. */
 export async function readCodexLiveLimits(owner?: string): Promise<AccountLimits | null> {
@@ -40,8 +43,23 @@ export async function readCodexLiveLimits(owner?: string): Promise<AccountLimits
   }
 }
 
+// why: Codex may keep its sign-in outside auth.json, so only Codex itself can name the account.
+export async function readCodexOwner(): Promise<string | undefined> {
+  const home = process.env.CODEX_HOME || join(homedir(), ".codex");
+  const binary = await findManagedCodexBinary(home);
+  if (!binary) return undefined;
+  try {
+    const owner = await readRateLimitsInWorker(binary, home, { kind: "owner" });
+    return typeof owner === "string" ? owner : undefined;
+  } catch (error) {
+    console.error("[codex-limits] account not read", error);
+    return undefined;
+  }
+}
+
 // why: repeating an unconfirmed attempt with the same `requestId` cannot spend a second reset.
 export async function redeemCodexReset(
+  owner: string,
   resetId: string,
   requestId: string,
 ): Promise<LimitResetResult> {
@@ -51,8 +69,12 @@ export async function redeemCodexReset(
   try {
     return parseCodexResetOutcome(
       await readRateLimitsInWorker(binary, home, {
-        idempotencyKey: requestId,
-        ...(resetId === NEXT_CODEX_RESET ? {} : { creditId: resetId }),
+        kind: "reset",
+        owner,
+        params: {
+          idempotencyKey: requestId,
+          ...(resetId === NEXT_CODEX_RESET ? {} : { creditId: resetId }),
+        },
       }),
     );
   } catch (error) {
@@ -69,6 +91,11 @@ export function parseCodexResetOutcome(value: unknown): LimitResetResult {
       return { outcome: "refused", message: "There is nothing to reset, so the reset was kept." };
     case "noCredit":
       return { outcome: "refused", message: "This account has no reset left." };
+    case "accountChanged":
+      return {
+        outcome: "refused",
+        message: "Codex is signed in to another account now, so no reset was sent.",
+      };
     case "alreadyRedeemed":
       return { outcome: "used", message: "This reset was already used." };
     default:
@@ -252,14 +279,14 @@ function asObject(value: unknown): JsonObject | undefined {
 function readRateLimitsInWorker(
   binary: string,
   home: string,
-  reset?: CodexResetRequest,
+  action?: CodexAction,
 ): Promise<unknown> {
   const script = [__dirname, join(__dirname, "..")]
     .map((directory) => join(directory, "codex-limits-worker.js"))
     .find((candidate) => existsSync(candidate));
-  if (!script) return readRateLimits(binary, home, reset);
+  if (!script) return readRateLimits(binary, home, action);
   return new Promise((resolve, reject) => {
-    const worker = new Worker(script, { workerData: { binary, home, reset } });
+    const worker = new Worker(script, { workerData: { binary, home, action } });
     let replied = false;
     worker.once("message", (result: { readonly value?: unknown; readonly error?: string }) => {
       replied = true;
@@ -279,7 +306,7 @@ function readRateLimitsInWorker(
 export function readRateLimits(
   binary: string,
   home: string,
-  reset?: CodexResetRequest,
+  action?: CodexAction,
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, ["app-server"], {
@@ -298,7 +325,7 @@ export function readRateLimits(
     let finished = false;
     const timeout = setTimeout(
       () => fail(new Error("timeout")),
-      reset ? RESET_TIMEOUT_MS : TIMEOUT_MS,
+      action ? RESET_TIMEOUT_MS : TIMEOUT_MS,
     );
     timeout.unref?.();
 
@@ -384,10 +411,19 @@ export function readRateLimits(
       const initialized = await request("initialize", { clientInfo: CLIENT_INFO });
       if (initialized.error) throw new Error("initialization rejected");
       child.stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);
-      const response = reset
-        ? await request("account/rateLimitResetCredit/consume", { ...reset })
-        : await request("account/rateLimits/read", {});
-      if (response.error) throw new Error(reset ? "reset rejected" : "quota read rejected");
+      const limits = await request("account/rateLimits/read", {});
+      if (limits.error) throw new Error("quota read rejected");
+      if (!action) return finish(limits.result);
+      const account = await request("account/read", {});
+      if (account.error) throw new Error("account read rejected");
+      const accountId = asObject(limits.result)?.accountId;
+      const userId = asObject(account.result)?.userId;
+      const known = [accountId, userId].every((id) => typeof id === "string" && id);
+      const owner = known ? `${accountId}:${userId}` : undefined;
+      if (action.kind === "owner") return finish(owner);
+      if (owner !== action.owner) return finish({ outcome: "accountChanged" });
+      const response = await request("account/rateLimitResetCredit/consume", { ...action.params });
+      if (response.error) throw new Error("reset rejected");
       finish(response.result);
     })().catch((error: unknown) => {
       fail(error instanceof Error ? error : new Error("quota read failed"));

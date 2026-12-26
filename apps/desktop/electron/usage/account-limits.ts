@@ -1,7 +1,7 @@
 import { open, readdir, readFile } from "node:fs/promises";
 import { readAntigravityLimits } from "./antigravity-limits";
 import { parseClaudeExtraUsage, parseClaudeResets, redeemClaudeReset } from "./claude-resets";
-import { readCodexLiveLimits, redeemCodexReset } from "./codex-limits";
+import { readCodexLiveLimits, readCodexOwner, redeemCodexReset } from "./codex-limits";
 import { openResetRequest, settleResetRequest, type ResetRequest } from "./reset-requests";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -94,11 +94,14 @@ async function redeemSaved(
   if (!target)
     return {
       outcome: "refused",
-      message: "Send one message with this account first, then try again.",
+      message:
+        accountId === "openai"
+          ? "Codex did not say which account is signed in, so no reset was sent."
+          : "Send one message with this account first, then try again.",
     };
   let opened: Awaited<ReturnType<typeof openResetRequest>>;
   try {
-    opened = await openResetRequest(claudeDir, { accountId, owner: target.owner, resetId });
+    opened = await openResetRequest(claudeDir, { owner: target.owner, resetId });
   } catch (error) {
     console.error("[account-limits] reset request not saved", error);
     return {
@@ -121,12 +124,12 @@ async function redeemSaved(
   }
 }
 
-async function codexTarget(): Promise<ResetTarget> {
-  const home = process.env.CODEX_HOME || join(homedir(), ".codex");
-  const auth = await readJson<{ tokens?: { account_id?: string } }>(join(home, "auth.json"));
+async function codexTarget(): Promise<ResetTarget | undefined> {
+  const owner = await readCodexOwner();
+  if (!owner) return undefined;
   return {
-    owner: auth?.tokens?.account_id ?? "",
-    send: ({ resetId, requestId }) => redeemCodexReset(resetId, requestId),
+    owner: `openai:${owner}`,
+    send: ({ resetId, requestId }) => redeemCodexReset(owner, resetId, requestId),
   };
 }
 
@@ -141,19 +144,27 @@ async function claudeTarget(
     readJson<{ claudeAiOauth?: { accessToken?: string; expiresAt?: number } }>(
       join(directory, ".credentials.json"),
     ),
-    readJson<{ oauthAccount?: { organizationUuid?: string } }>(join(directory, ".claude.json")),
+    readJson<{ oauthAccount?: { accountUuid?: string; organizationUuid?: string } }>(
+      join(directory, ".claude.json"),
+    ),
   ]);
   const auth = credentials?.claudeAiOauth;
   const accessToken = auth?.accessToken;
-  const organizationUuid = profile?.oauthAccount?.organizationUuid;
-  if (!accessToken || !organizationUuid || (auth.expiresAt ?? 0) < Date.now() + 60_000)
+  const { accountUuid, organizationUuid } = profile?.oauthAccount ?? {};
+  if (
+    !accessToken ||
+    !accountUuid ||
+    !organizationUuid ||
+    (auth.expiresAt ?? 0) < Date.now() + 60_000
+  )
     return undefined;
   return {
-    owner: organizationUuid,
+    owner: `claude:${organizationUuid}:${accountUuid}`,
     send: ({ resetId, requestId }) =>
       redeemClaudeReset({ accessToken, organizationUuid, grantId: resetId, requestId }),
   };
 }
+
 /** Each Claude slot the owner signed into: its profile name, and the windows the CLI's own `/usage` reads. */
 export async function readClaudeLimits(claudeDir: string): Promise<AccountLimits[]> {
   const slots = (await readdir(claudeDir).catch(() => [] as string[]))

@@ -1,18 +1,17 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, link, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { redeemLimitReset } from "../../electron/usage/account-limits";
-import { parseCodexResetOutcome } from "../../electron/usage/codex-limits";
+import { parseCodexResetOutcome, redeemCodexReset } from "../../electron/usage/codex-limits";
 import { openResetRequest, settleResetRequest } from "../../electron/usage/reset-requests";
 
 const realFetch = globalThis.fetch;
 let claudeDir = "";
 
-test.beforeEach(async () => {
-  claudeDir = await mkdtemp(join(tmpdir(), "pi-redeem-"));
-  const slot = join(claudeDir, "account-1");
-  await mkdir(slot);
+async function signInClaude(slotNumber: number, organizationUuid: string, accountUuid: string) {
+  const slot = join(claudeDir, `account-${slotNumber}`);
+  await mkdir(slot, { recursive: true });
   await writeFile(
     join(slot, ".credentials.json"),
     JSON.stringify({
@@ -21,8 +20,13 @@ test.beforeEach(async () => {
   );
   await writeFile(
     join(slot, ".claude.json"),
-    JSON.stringify({ oauthAccount: { organizationUuid: "org-1" } }),
+    JSON.stringify({ oauthAccount: { accountUuid, organizationUuid } }),
   );
+}
+
+test.beforeEach(async () => {
+  claudeDir = await mkdtemp(join(tmpdir(), "pi-redeem-"));
+  await signInClaude(1, "org-1", "person-1");
 });
 
 test.afterEach(async () => {
@@ -114,25 +118,15 @@ test("the request id is on disk before the request goes out, and gone once settl
   };
   await redeemLimitReset(claudeDir, "claude-code-account-1", "grant-g");
   expect(during).toEqual([
-    { accountId: "claude-code-account-1", owner: "org-1", resetId: "grant-g", requestId: ids[0] },
+    { owner: "claude:org-1:person-1", resetId: "grant-g", requestId: ids[0] },
   ]);
   expect(await savedRequests()).toEqual([]);
 });
 
 test("a request id saved by an earlier run of the app is repeated", async () => {
   const requests = [
-    {
-      accountId: "claude-code-account-1",
-      owner: "org-1",
-      resetId: "grant-h",
-      requestId: "earlier-run",
-    },
-    {
-      accountId: "claude-code-account-2",
-      owner: "org-2",
-      resetId: "grant-h",
-      requestId: "other-account",
-    },
+    { owner: "claude:org-1:person-1", resetId: "grant-h", requestId: "earlier-run" },
+    { owner: "claude:org-2:person-2", resetId: "grant-h", requestId: "other-account" },
   ];
   await writeFile(requestsFile(), JSON.stringify({ version: 1, requests }));
   const calls = stubFetch(() => Response.json({ result: "reset" }));
@@ -141,22 +135,98 @@ test("a request id saved by an earlier run of the app is repeated", async () => 
   expect(await savedRequests()).toEqual([requests[1]]);
 });
 
-test("another account in the same slot neither uses nor clears the open request id", async () => {
-  const profile = join(claudeDir, "account-1", ".claude.json");
-  const signIn = (organizationUuid: string) =>
-    writeFile(profile, JSON.stringify({ oauthAccount: { organizationUuid } }));
-  let status = 500;
-  const calls = stubFetch(() => Response.json({ result: "reset" }, { status }));
-  const redeem = () => redeemLimitReset(claudeDir, "claude-code-account-1", "grant-j");
-  await redeem();
-  status = 200;
-  await signIn("org-2");
-  await redeem();
-  await signIn("org-1");
-  await redeem();
-  const ids = calls.map((call) => call.body.request_id);
-  expect(ids[1]).not.toBe(ids[0]);
-  expect(ids[2]).toBe(ids[0]);
+for (const [who, organization, person] of [
+  ["another account", "org-2", "person-2"],
+  ["another person of the same organization", "org-1", "person-2"],
+] as const)
+  test(`${who} in the same slot neither uses nor clears the open request id`, async () => {
+    let status = 500;
+    const calls = stubFetch(() => Response.json({ result: "reset" }, { status }));
+    const redeem = () => redeemLimitReset(claudeDir, "claude-code-account-1", "grant-j");
+    await redeem();
+    status = 200;
+    await signInClaude(1, organization, person);
+    await redeem();
+    await signInClaude(1, "org-1", "person-1");
+    await redeem();
+    const ids = calls.map((call) => call.body.request_id);
+    expect(ids[1]).not.toBe(ids[0]);
+    expect(ids[2]).toBe(ids[0]);
+  });
+
+test("the same Claude account in another slot repeats the open request id", async () => {
+  const calls = stubFetch(() => Response.json({}, { status: 500 }));
+  await redeemLimitReset(claudeDir, "claude-code-account-1", "grant-n");
+  await signInClaude(2, "org-1", "person-1");
+  await redeemLimitReset(claudeDir, "claude-code-account-2", "grant-n");
+  expect(calls).toHaveLength(2);
+  expect(calls[1]?.body.request_id).toBe(calls[0]?.body.request_id);
+});
+
+test("a Claude sign-in without an account id sends nothing", async () => {
+  await writeFile(
+    join(claudeDir, "account-1", ".claude.json"),
+    JSON.stringify({ oauthAccount: { organizationUuid: "org-1" } }),
+  );
+  const calls = stubFetch(() => Response.json({ result: "reset" }));
+  const result = await redeemLimitReset(claudeDir, "claude-code-account-1", "grant-o");
+  expect(result.outcome).toBe("refused");
+  expect(calls).toHaveLength(0);
+});
+
+// why: Node stands in for codex.exe, because Pegasus starts "<binary> app-server" in Codex's home folder.
+const FAKE_CODEX = `
+const { appendFileSync, readFileSync } = require("node:fs");
+const { createInterface } = require("node:readline");
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const { id, method, params } = JSON.parse(line);
+  if (id === undefined) return;
+  const state = JSON.parse(readFileSync("state.json", "utf8"));
+  if (method === "account/rateLimitResetCredit/consume") appendFileSync("sent.log", params.idempotencyKey + "\\n");
+  const result = {
+    initialize: {},
+    "account/rateLimits/read": { accountId: state.accountId },
+    "account/read": { userId: state.userId },
+    "account/rateLimitResetCredit/consume": { outcome: state.outcome },
+  }[method];
+  process.stdout.write(JSON.stringify({ id, result }) + "\\n");
+});`;
+
+test("Codex resets follow the account Codex reports, without auth.json", async () => {
+  const home = join(claudeDir, "codex");
+  const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
+  const system = { win32: "pc-windows-msvc", darwin: "apple-darwin" }[process.platform as string];
+  const target = `${arch}-${system ?? "unknown-linux-gnu"}`;
+  const bin = join(home, "packages", "app-server-daemon", "releases", `1.0.0-${target}`, "bin");
+  await mkdir(bin, { recursive: true });
+  const binary = join(bin, process.platform === "win32" ? "codex.exe" : "codex");
+  await link(process.execPath, binary).catch(() => copyFile(process.execPath, binary));
+  await writeFile(join(home, "app-server.js"), FAKE_CODEX);
+  const signIn = (accountId: string | null, userId: string | null, outcome: string) =>
+    writeFile(join(home, "state.json"), JSON.stringify({ accountId, userId, outcome }));
+  const redeem = () => redeemLimitReset(claudeDir, "openai", "next");
+  const previousHome = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = home;
+  try {
+    await signIn("workspace", "ann", "unclear");
+    expect((await redeem()).outcome).toBe("unconfirmed");
+    await signIn("workspace", "ben", "reset");
+    expect((await redeem()).outcome).toBe("reset");
+    await signIn(null, "ann", "reset");
+    expect((await redeem()).outcome).toBe("refused");
+    await signIn("workspace", null, "reset");
+    expect((await redeem()).outcome).toBe("refused");
+    expect((await redeemCodexReset("workspace:ann", "next", "never-sent")).outcome).toBe("refused");
+    await signIn("workspace", "ann", "reset");
+    expect((await redeem()).outcome).toBe("reset");
+  } finally {
+    if (previousHome === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = previousHome;
+  }
+  const sent = (await readFile(join(home, "sent.log"), "utf8")).trim().split("\n");
+  expect(sent).toHaveLength(3);
+  expect(sent[1]).not.toBe(sent[0]);
+  expect(sent[2]).toBe(sent[0]);
 });
 
 test("a damaged requests file sends nothing even when an older backup exists", async () => {
@@ -198,11 +268,10 @@ test("nothing is sent when the request id cannot be saved", async () => {
 });
 
 test("Codex repeats the open request when it switches between a count and a list", async () => {
-  const open = (resetId: string, owner = "chatgpt-1") =>
-    openResetRequest(claudeDir, { accountId: "openai", owner, resetId });
+  const open = (resetId: string, owner = "openai:chatgpt-1") =>
+    openResetRequest(claudeDir, { owner, resetId });
   const first = await open("next");
-  expect((await open("next", "chatgpt-2")).repeated).toBe(false);
-  expect((await open("next", "")).request).toEqual(first.request);
+  expect((await open("next", "openai:chatgpt-2")).repeated).toBe(false);
   const listed = await open("credit-a");
   expect(listed).toEqual({ request: first.request, repeated: true });
   await settleResetRequest(claudeDir, first.request);
