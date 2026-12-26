@@ -15,8 +15,12 @@ The app is not part of the desktop pnpm workspace; it installs on its own:
 pnpm install --ignore-workspace        # hoisted node_modules (.npmrc), as Metro needs
 npx tsc --noEmit                       # typecheck
 pnpm test                              # node --test over src/**/*.test.ts
+export PEGASUS_UPDATE_URL=http://<PC tailscale ip>:47831/v1/updates/manifest
 npx expo prebuild --clean --platform ios   # needs CocoaPods (brew install cocoapods)
 ```
+
+The update address is baked into the native project. A build without `PEGASUS_UPDATE_URL` works but
+never updates over the air.
 
 Simulator (Release embeds the JS bundle, so no dev server is needed). Sign to run locally: an
 unsigned build cannot use the Keychain.

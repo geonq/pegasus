@@ -21,8 +21,7 @@ const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const desktopDir = path.join(repoDir, "apps", "desktop");
 const REMOTE = "geonq";
 const REPO = "geonq/pegasus";
-const MAC_HOST = "mac-user@100.64.0.20";
-const MAC_REPO_URL = `ssh://${MAC_HOST}/Users/mac-user/Pi/pi-gui-release-1.0.21`;
+const MAC_REPO = "Pi/pi-gui-release-1.0.21";
 const STEPS = [
   "preflight",
   "check",
@@ -252,12 +251,17 @@ const steps = {
       return;
     }
     const sha = await git("rev-parse", "HEAD");
+    const macHost = await git("config", "--get", "pegasus.macHost").catch(() => "");
+    if (!macHost)
+      throw new Error(
+        "No Mac set. Run git config pegasus.macHost <user>@<address>, or rerun with --skip-mac.",
+      );
     const reachable = await run("ssh", [
       "-o",
       "BatchMode=yes",
       "-o",
       "ConnectTimeout=8",
-      MAC_HOST,
+      macHost,
       "true",
     ]).then(
       () => true,
@@ -265,11 +269,15 @@ const steps = {
     );
     if (!reachable)
       throw new Error(
-        `Mac (${MAC_HOST}) is unreachable. Rerun with --skip-mac to release without it.`,
+        `Mac (${macHost}) is unreachable. Rerun with --skip-mac to release without it.`,
       );
-    await run("git", ["push", "--force", MAC_REPO_URL, `${sha}:refs/heads/windows-sync`], {
-      log: "mac.log",
-    });
+    await run(
+      "git",
+      ["push", "--force", `ssh://${macHost}/~/${MAC_REPO}`, `${sha}:refs/heads/windows-sync`],
+      {
+        log: "mac.log",
+      },
+    );
     const zip = `Pegasus-${ctx.version}-arm64-mac.zip`;
     // Version and sha come from validated values; the script travels over stdin, not a shell argument.
     const script = `set -euo pipefail
@@ -294,8 +302,8 @@ mkdir -p "$HOME/Pi/release-staging"
 rm -f "$HOME/Pi/release-staging/${zip}"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$HOME/Pi/release-staging/${zip}"
 `;
-    await run("ssh", [MAC_HOST, "bash", "-s"], { log: "mac.log", input: script });
-    await run("scp", [`${MAC_HOST}:Pi/release-staging/${zip}`, "."], {
+    await run("ssh", [macHost, "bash", "-s"], { log: "mac.log", input: script });
+    await run("scp", [`${macHost}:Pi/release-staging/${zip}`, "."], {
       cwd: ctx.stage,
       log: "mac.log",
     });

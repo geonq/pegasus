@@ -36,6 +36,8 @@ The area map (which file triggers which check) is `Get-CiAreas` in `lib/LocalCi.
   When geonq/main moved, the task runs CI for the new head and deploys on green. An unchanged main
   costs one `git fetch`.
 - **By hand:** `pwsh -File scripts/local-ci/run-ci.ps1 [-Sha <sha>] [-Full] [-Deploy] [-WaitSeconds N] [-SkipIos]`.
+  The Mac comes from `git config pegasus.macHost` (`<user>@<address>`, never committed). Its
+  `~/Pi/local-ci/env` exports `PEGASUS_UPDATE_URL` for the iPhone project.
   Use `-SkipIos` when the Mac is offline. The run then reports PARTIAL and is not recorded as green,
   so the next run compiles iOS again.
 

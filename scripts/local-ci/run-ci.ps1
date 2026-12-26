@@ -21,6 +21,7 @@
 .PARAMETER Trigger    manual | pre-push | scheduled. Only "scheduled" and "manual -Deploy" may publish.
 .PARAMETER Full       Ignore the last-green base and run every check.
 .PARAMETER Deploy     Allow stage 4/5 for a manual run.
+.PARAMETER MacHost    <user>@<address> of the Mac (default: git config pegasus.macHost of -Repo).
 .PARAMETER WaitSeconds How long to wait for another run's lock (default 0: exit 3 at once).
 
 Exit codes: 0 green, 1 a check failed, 2 the runner itself failed, 3 another run holds the lock.
@@ -39,7 +40,7 @@ param(
     [int]$WaitSeconds = 0,
     [string]$Repo = 'D:\Pi\pi-gui',
     [string]$StateDir = 'D:\Pi\ci\local-ci',
-    [string]$MacHost = 'mac-user@100.64.0.20',
+    [string]$MacHost = '',
     [string]$MacRepo = '~/Pi/pi-gui-attachments',
     [string]$ManifestUrl = 'http://127.0.0.1:47831/v1/updates/manifest'
 )
@@ -241,6 +242,8 @@ try {
         Log 'stage build: native phone files changed, but -SkipIos: NOT compiled, so this SHA is not recorded as green'
     } elseif ($areas.ios) {
         Log 'stage build: native phone files changed, compiling iOS on the Mac (unsigned)'
+        if (-not $MacHost) { $MacHost = "$(& $Git -C $Repo config --get pegasus.macHost)".Trim() }
+        if (-not $MacHost) { throw 'No Mac set: run git config pegasus.macHost <user>@<address>, or pass -SkipIos.' }
         $sshExe = (Get-Command ssh -ErrorAction Stop).Source
         $scpExe = (Get-Command scp -ErrorAction Stop).Source
         $sshOpts = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4')

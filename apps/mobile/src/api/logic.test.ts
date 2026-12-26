@@ -23,11 +23,11 @@ test("chat links from a notification are read; pairing and other links are not c
 });
 
 test("pairing links from Settings › Phone are read, others refused", () => {
-  const link = `pegasus://pair?v=1&url=${encodeURIComponent("http://100.64.0.10:47219")}&token=${token}&name=MY-PC`;
+  const link = `pegasus://pair?v=1&url=${encodeURIComponent("http://100.64.0.1:47219")}&token=${token}&name=My-PC`;
   assert.deepEqual(parsePairingLink(link), {
-    url: "http://100.64.0.10:47219",
+    url: "http://100.64.0.1:47219",
     token,
-    hostName: "MY-PC",
+    hostName: "My-PC",
   });
   assert.throws(() => parsePairingLink("https://example.com"), /not a Pegasus pairing code/u);
   assert.throws(() => parsePairingLink(link.replace("v=1", "v=2")), /newer Pegasus/u);

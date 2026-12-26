@@ -5,8 +5,8 @@ import type { ExpoConfig } from "expo/config";
  * published by scripts/publish-update.mjs and signed with a key that never leaves the PC; the app
  * accepts only updates signed for updates/certificate.pem. The URL is baked into the native build.
  */
-const updateUrl =
-  process.env.PEGASUS_UPDATE_URL ?? "http://100.64.0.10:47831/v1/updates/manifest";
+// why: without PEGASUS_UPDATE_URL a build works but never updates over the air.
+const updateUrl = process.env.PEGASUS_UPDATE_URL;
 
 const MICROPHONE_USE =
   "Dictate messages: your recording is transcribed by Pegasus on your PC, never sent elsewhere.";
@@ -35,7 +35,7 @@ const config: ExpoConfig = {
   runtimeVersion: "native-3",
   updates: {
     url: updateUrl,
-    enabled: true,
+    enabled: Boolean(updateUrl),
     // Check on launch without blocking it; a downloaded update starts on the next launch.
     checkAutomatically: "ON_LOAD",
     fallbackToCacheTimeout: 0,

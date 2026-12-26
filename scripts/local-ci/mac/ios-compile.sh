@@ -12,6 +12,8 @@ NODE_BIN="$HOME/Pi/runtime/node/bin"
 PNPM="$HOME/Pi/pi-gui-attachments/node_modules/pnpm/bin/pnpm.cjs"
 export PATH="$NODE_BIN:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 CI=1 EXPO_NO_TELEMETRY=1 EXPO_NO_GIT_STATUS=1
 echo $$ > /tmp/pegasus-ci-ios.pid
+# why: the phone installer reuses this ios/ folder, so a prebuild without the URL ships an app that never updates.
+if [ -f "$CIDIR/env" ]; then . "$CIDIR/env"; fi
 cleanup() { rm -rf "$SRC" "$TAR"; rm -f /tmp/pegasus-ci-ios.pid; }
 trap cleanup EXIT
 # A timeout on the PC kills the ssh session; take the build down with it.

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { userInfo } from "node:os";
 import { join } from "node:path";
 import {
   createNamedThread,
@@ -127,7 +128,8 @@ async function shot(window: Page, name: string): Promise<void> {
   // A clean profile: only demo folders and chats may be on screen, never real ones.
   const text = await window.evaluate(() => document.body.innerText);
   for (const folder of FOLDERS) expect(text).toContain(folder);
-  expect(text).not.toMatch(/sprintline|FC27|LifeOS|Seher|DeepLife|rito|geonq|pc-user/i);
+  expect(text).not.toMatch(/sprintline|FC27|LifeOS|Seher|DeepLife|rito|geonq/i);
+  expect(text.toLowerCase()).not.toContain(userInfo().username.toLowerCase());
   console.log(
     `${name} sidebar: ${(await window.locator(".sidebar").innerText()).replace(/\s+/g, " ").slice(0, 400)}`,
   );

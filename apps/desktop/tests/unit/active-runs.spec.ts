@@ -10,7 +10,7 @@ import { mapActiveRuns } from "../../electron/usage/active-runs";
 
 const SECRET_TITLE = "Title: rotate the bank token";
 const SECRET_PREVIEW = "Preview: here is my password hunter2";
-const SECRET_STEP = "Running: cat C:\\Users\\pc-user\\secret.txt";
+const SECRET_STEP = "Running: cat C:\\Users\\sample\\secret.txt";
 const SECRET_PATH = "D:\\Pi\\projects\\Private";
 
 function session(id: string, overrides: Partial<SessionRecord> = {}): SessionRecord {
