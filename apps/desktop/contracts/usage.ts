@@ -121,7 +121,7 @@ export interface LimitReset {
 
 // why: `unconfirmed` means the provider may already have used the reset.
 export interface LimitResetResult {
-  readonly outcome: "reset" | "refused" | "unconfirmed";
+  readonly outcome: "reset" | "used" | "refused" | "unconfirmed";
   readonly message: string;
 }
 

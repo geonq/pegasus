@@ -12,7 +12,6 @@ const BLOCKED: Readonly<Record<string, string>> = {
 };
 
 const REFUSED: Readonly<Record<string, string>> = {
-  already_used: "This reset was already used.",
   not_limited: "No limit is reached, so the reset was kept.",
   cooldown: "This account has to wait before its next reset.",
   ineligible: "This account cannot use the reset.",
@@ -58,6 +57,8 @@ export async function redeemClaudeReset(input: {
     return { outcome: "refused", message: "Claude is busy. Try again in a few minutes." };
   if (!response.ok) return UNCONFIRMED;
   if (body?.result === "reset") return { outcome: "reset", message: "Limits reset." };
+  if (body?.result === "already_used")
+    return { outcome: "used", message: "This reset was already used." };
   const refused = typeof body?.result === "string" ? REFUSED[body.result] : undefined;
   return refused ? { outcome: "refused", message: refused } : UNCONFIRMED;
 }

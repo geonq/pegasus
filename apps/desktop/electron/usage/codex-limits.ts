@@ -70,7 +70,7 @@ export function parseCodexResetOutcome(value: unknown): LimitResetResult {
     case "noCredit":
       return { outcome: "refused", message: "This account has no reset left." };
     case "alreadyRedeemed":
-      return { outcome: "refused", message: "This reset was already used." };
+      return { outcome: "used", message: "This reset was already used." };
     default:
       return {
         outcome: "unconfirmed",

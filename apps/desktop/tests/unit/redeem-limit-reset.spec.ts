@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -59,6 +59,44 @@ test("a retry after an unconfirmed reset repeats the same request id", async () 
   status = 200;
   expect((await redeem()).outcome).toBe("reset");
   expect(calls[1]?.body.request_id).toBe(calls[0]?.body.request_id);
+});
+
+test("a refused retry keeps the unconfirmed request id for the next one", async () => {
+  let reply = () => Response.json({}, { status: 500 });
+  const calls = stubFetch(() => reply());
+  const redeem = () => redeemLimitReset(claudeDir, "claude-code-account-1", "grant-e");
+  expect((await redeem()).outcome).toBe("unconfirmed");
+  reply = () => Response.json({}, { status: 429 });
+  expect((await redeem()).outcome).toBe("refused");
+  reply = () => Response.json({ result: "not_limited" });
+  expect((await redeem()).outcome).toBe("refused");
+
+  const file = join(claudeDir, "account-1", ".credentials.json");
+  const signedIn = await readFile(file, "utf8");
+  await writeFile(file, JSON.stringify({ claudeAiOauth: { accessToken: "old", expiresAt: 1 } }));
+  expect((await redeem()).outcome).toBe("refused");
+  await writeFile(file, signedIn);
+
+  reply = () => Response.json({ result: "reset" });
+  expect((await redeem()).outcome).toBe("reset");
+  expect(calls).toHaveLength(4);
+  expect(new Set(calls.map((call) => call.body.request_id)).size).toBe(1);
+
+  await redeem();
+  expect(calls[4]?.body.request_id).not.toBe(calls[0]?.body.request_id);
+});
+
+test("a reset reported as already used settles its request id", async () => {
+  let reply = () => Response.json({}, { status: 500 });
+  const calls = stubFetch(() => reply());
+  const redeem = () => redeemLimitReset(claudeDir, "claude-code-account-1", "grant-f");
+  await redeem();
+  reply = () => Response.json({ result: "already_used" });
+  expect((await redeem()).outcome).toBe("used");
+  await redeem();
+  expect(calls[1]?.body.request_id).toBe(calls[0]?.body.request_id);
+  expect(calls[2]?.body.request_id).not.toBe(calls[0]?.body.request_id);
+  expect(parseCodexResetOutcome({ outcome: "alreadyRedeemed" }).outcome).toBe("used");
 });
 
 test("a refusal says the reset was kept", async () => {
