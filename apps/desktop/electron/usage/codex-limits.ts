@@ -5,13 +5,26 @@ import { Worker } from "node:worker_threads";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import type { AccountLimits, UsageLimitWindow } from "../../contracts/usage";
+import type {
+  AccountLimits,
+  LimitReset,
+  LimitResetResult,
+  UsageLimitWindow,
+} from "../../contracts/usage";
 
 const TIMEOUT_MS = 8_000;
+const RESET_TIMEOUT_MS = 25_000;
 const MAX_STDOUT_BYTES = 256 * 1024;
 const CLIENT_INFO = { name: "Pegasus", version: "1.0.0" };
+// why: Codex can report only a count, without ids; this stands for the next available reset.
+export const NEXT_CODEX_RESET = "next";
 
 type JsonObject = Record<string, unknown>;
+
+export interface CodexResetRequest {
+  readonly idempotencyKey: string;
+  readonly creditId?: string;
+}
 
 /** Fetches the installed Codex account's current limits through its read-only app-server method. */
 export async function readCodexLiveLimits(owner?: string): Promise<AccountLimits | null> {
@@ -24,6 +37,45 @@ export async function readCodexLiveLimits(owner?: string): Promise<AccountLimits
   } catch {
     // The saved-session snapshot remains available if the managed CLI or live endpoint is unavailable.
     return null;
+  }
+}
+
+// why: repeating an unconfirmed attempt with the same `requestId` cannot spend a second reset.
+export async function redeemCodexReset(
+  resetId: string,
+  requestId: string,
+): Promise<LimitResetResult> {
+  const home = process.env.CODEX_HOME || join(homedir(), ".codex");
+  const binary = await findManagedCodexBinary(home);
+  if (!binary) return { outcome: "refused", message: "Codex is not installed on this computer." };
+  try {
+    return parseCodexResetOutcome(
+      await readRateLimitsInWorker(binary, home, {
+        idempotencyKey: requestId,
+        ...(resetId === NEXT_CODEX_RESET ? {} : { creditId: resetId }),
+      }),
+    );
+  } catch (error) {
+    console.error("[codex-limits] reset not confirmed", error);
+    return parseCodexResetOutcome(undefined);
+  }
+}
+
+export function parseCodexResetOutcome(value: unknown): LimitResetResult {
+  switch (asObject(value)?.outcome) {
+    case "reset":
+      return { outcome: "reset", message: "Limits reset." };
+    case "nothingToReset":
+      return { outcome: "refused", message: "There is nothing to reset, so the reset was kept." };
+    case "noCredit":
+      return { outcome: "refused", message: "This account has no reset left." };
+    case "alreadyRedeemed":
+      return { outcome: "refused", message: "This reset was already used." };
+    default:
+      return {
+        outcome: "unconfirmed",
+        message: "ChatGPT did not confirm the reset. Refresh to see whether it was used.",
+      };
   }
 }
 
@@ -69,13 +121,42 @@ export function parseCodexLiveLimits(
     .map(({ window }) => window);
 
   if (windows.length === 0) return null;
+  const resets = parseCodexResets(result?.rateLimitResetCredits, asOf);
   return {
     id: "openai",
     name: owner ? `ChatGPT · ${owner}` : "ChatGPT",
     windows,
+    ...(resets ? { resets } : {}),
     asOf,
     note: "Live Codex account limits",
   };
+}
+
+function parseCodexResets(value: unknown, now: number): readonly LimitReset[] | undefined {
+  const summary = asObject(value);
+  const count = summary?.availableCount;
+  if (!summary || typeof count !== "number" || !Number.isInteger(count) || count < 0)
+    return undefined;
+  if (count === 0) return [];
+  if (!Array.isArray(summary.credits))
+    return [{ id: NEXT_CODEX_RESET, label: "Limit reset", left: count, usableNow: true }];
+  return summary.credits.flatMap((entry: unknown): LimitReset[] => {
+    const credit = asObject(entry);
+    if (!credit || typeof credit.id !== "string" || !credit.id) return [];
+    if (credit.status !== "available") return [];
+    const expiresAt = parseReset(credit.expiresAt);
+    if (expiresAt !== undefined && expiresAt <= now) return [];
+    const title = typeof credit.title === "string" ? credit.title.trim() : "";
+    return [
+      {
+        id: credit.id,
+        label: title || "Limit reset",
+        left: 1,
+        ...(expiresAt === undefined ? {} : { expiresAt }),
+        usableNow: true,
+      },
+    ];
+  });
 }
 
 /**
@@ -168,13 +249,17 @@ function asObject(value: unknown): JsonObject | undefined {
  * the main thread. The bundler moves this module into out/main/chunks/ (main and the worker share it),
  * so the worker is looked up one level up as well; only unbundled test runs read in-process.
  */
-function readRateLimitsInWorker(binary: string, home: string): Promise<unknown> {
+function readRateLimitsInWorker(
+  binary: string,
+  home: string,
+  reset?: CodexResetRequest,
+): Promise<unknown> {
   const script = [__dirname, join(__dirname, "..")]
     .map((directory) => join(directory, "codex-limits-worker.js"))
     .find((candidate) => existsSync(candidate));
-  if (!script) return readRateLimits(binary, home);
+  if (!script) return readRateLimits(binary, home, reset);
   return new Promise((resolve, reject) => {
-    const worker = new Worker(script, { workerData: { binary, home } });
+    const worker = new Worker(script, { workerData: { binary, home, reset } });
     let replied = false;
     worker.once("message", (result: { readonly value?: unknown; readonly error?: string }) => {
       replied = true;
@@ -191,7 +276,11 @@ function readRateLimitsInWorker(binary: string, home: string): Promise<unknown> 
   });
 }
 
-export function readRateLimits(binary: string, home: string): Promise<unknown> {
+export function readRateLimits(
+  binary: string,
+  home: string,
+  reset?: CodexResetRequest,
+): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, ["app-server"], {
       cwd: home,
@@ -207,7 +296,10 @@ export function readRateLimits(binary: string, home: string): Promise<unknown> {
     let receivedBytes = 0;
     let output = "";
     let finished = false;
-    const timeout = setTimeout(() => fail(new Error("timeout")), TIMEOUT_MS);
+    const timeout = setTimeout(
+      () => fail(new Error("timeout")),
+      reset ? RESET_TIMEOUT_MS : TIMEOUT_MS,
+    );
     timeout.unref?.();
 
     const stop = () => {
@@ -292,8 +384,10 @@ export function readRateLimits(binary: string, home: string): Promise<unknown> {
       const initialized = await request("initialize", { clientInfo: CLIENT_INFO });
       if (initialized.error) throw new Error("initialization rejected");
       child.stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);
-      const response = await request("account/rateLimits/read", {});
-      if (response.error) throw new Error("quota read rejected");
+      const response = reset
+        ? await request("account/rateLimitResetCredit/consume", { ...reset })
+        : await request("account/rateLimits/read", {});
+      if (response.error) throw new Error(reset ? "reset rejected" : "quota read rejected");
       finish(response.result);
     })().catch((error: unknown) => {
       fail(error instanceof Error ? error : new Error("quota read failed"));

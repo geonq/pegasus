@@ -22,7 +22,7 @@ import type {
 } from "@pi-gui/session-driver/types";
 import type { ClipboardImageRead } from "./composer-attachments";
 import type { SessionRef } from "@pi-gui/session-driver/types";
-import type { AccountLimits, AccountStatus, ClaudeSlot, SignInStatus, UsageReport } from "./usage";
+import type { UsageApi } from "./usage";
 import type { SaveTaskWorkbenchTemplateInput, TaskWorkbenchTemplate } from "./workbench";
 import type {
   TurnChangesInput,
@@ -267,6 +267,7 @@ export const desktopIpc = {
   getUsageReport: "pi-gui:get-usage-report",
   getAccountStates: "pi-gui:get-account-states",
   getAccountLimits: "pi-gui:get-account-limits",
+  redeemLimitReset: "pi-gui:redeem-limit-reset",
   getClaudeSlots: "pi-gui:get-claude-slots",
   getHostStatus: "pi-gui:get-host-status",
   getPhoneAccess: "pi-gui:get-phone-access",
@@ -782,7 +783,7 @@ export function isCloseFocusedSurfaceShortcut(input: {
   return input.key.toLowerCase() === "w" || input.code === "KeyW";
 }
 
-export interface PiDesktopApi extends VoiceInputApi, WindowChromeApi, RemoteClientApi {
+export interface PiDesktopApi extends VoiceInputApi, WindowChromeApi, RemoteClientApi, UsageApi {
   platform: NodeJS.Platform;
   versions: NodeJS.ProcessVersions;
   ping(): Promise<string>;
@@ -1016,14 +1017,6 @@ export interface PiDesktopApi extends VoiceInputApi, WindowChromeApi, RemoteClie
     options?: { readonly force?: boolean },
   ): Promise<string[]>;
   readWorkspaceFile(workspaceId: string, filePath: string): Promise<WorkspaceFilePreview>;
-  /** Token usage summed across every saved session, model and workspace. */
-  getUsageReport(): Promise<UsageReport>;
-  /** Claude account slots from the ecosystem's ledger: a file read, never a model call. */
-  getAccountStates(): Promise<readonly AccountStatus[]>;
-  /** Plan windows (5-hour, weekly) per signed-in account; re-read from the providers at most every 2 min. */
-  getAccountLimits(options?: { readonly cachedOnly?: boolean }): Promise<readonly AccountLimits[]>;
-  /** Who each Claude CLI slot is signed in as (a local file read, no network). */
-  getClaudeSlots(): Promise<readonly ClaudeSlot[]>;
   /** Whether this app reaches its Rust host (never starts one while attaching is cooling down). */
   getHostStatus(): Promise<HostConnectionStatus>;
   /** Settings › Phone: paired phones and this PC's Tailscale address. */
@@ -1038,8 +1031,6 @@ export interface PiDesktopApi extends VoiceInputApi, WindowChromeApi, RemoteClie
   sendPhoneTestNotification?(): Promise<PhoneNotificationTestResult>;
   /** Relaunch Pegasus (applies phone pairing changes). */
   restartApp?(): Promise<void>;
-  /** The latest hourly sign-in check for every provider (a memory read). */
-  getSignIns(): Promise<readonly SignInStatus[]>;
   revealWorkspaceFile(workspaceId: string, filePath: string): Promise<void>;
   getChangedFiles(workspaceId: string): Promise<ChangedFilesResult>;
   getFileDiff(workspaceId: string, filePath: string): Promise<string>;

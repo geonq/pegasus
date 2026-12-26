@@ -96,6 +96,35 @@ test("parses current Codex app-server quota windows and reset times", () => {
   });
 });
 
+test("reads saved Codex resets, with and without their details", () => {
+  const asOf = 1_798_000_000_000;
+  const resets = (rateLimitResetCredits: unknown) =>
+    parseCodexLiveLimits(
+      {
+        rateLimits: { primary: { usedPercent: 40, windowDurationMins: 300 } },
+        rateLimitResetCredits,
+      },
+      undefined,
+      asOf,
+    )?.resets;
+  const credit = { id: "c1", status: "available", expiresAt: 1_799_000_000, title: "Bonus" };
+  expect(
+    resets({
+      availableCount: 1,
+      credits: [
+        credit,
+        { ...credit, id: "c2", status: "redeemed" },
+        { ...credit, id: "c3", expiresAt: 1_797_000_000 },
+      ],
+    }),
+  ).toEqual([{ id: "c1", label: "Bonus", left: 1, expiresAt: 1_799_000_000_000, usableNow: true }]);
+  expect(resets({ availableCount: 2, credits: null })).toEqual([
+    { id: "next", label: "Limit reset", left: 2, usableNow: true },
+  ]);
+  expect(resets({ availableCount: 0, credits: null })).toEqual([]);
+  expect(resets(null)).toBeUndefined();
+});
+
 test("invalid live quota values do not become zero-percent windows", () => {
   expect(
     parseCodexLiveLimits({

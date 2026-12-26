@@ -88,6 +88,7 @@ const mainFrameChannels = [
   "persistComposerDraft",
   "pendingComposerDraftFlushed",
   "runExtensionAction",
+  "redeemLimitReset",
 ];
 
 function ipcViolations(filePath, source) {

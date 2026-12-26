@@ -9,6 +9,7 @@ import type {
 } from "../../../contracts/usage";
 import { ProviderIcon } from "../../ui/icons";
 import { OPENSCALE_GRADIENT, brandOf, providerColor } from "./brand-color";
+import { LimitResets } from "./limit-resets";
 
 const LABELS: Record<ProviderState, string> = {
   ready: "Ready",
@@ -244,10 +245,12 @@ export function AccountLimitsCard({
   limits,
   loading,
   error,
+  onRedeemed,
 }: {
   readonly limits: readonly AccountLimits[];
   readonly loading: boolean;
   readonly error: boolean;
+  readonly onRedeemed: () => void;
 }) {
   const hasLimits = limits.length > 0;
   return (
@@ -344,6 +347,7 @@ export function AccountLimitsCard({
                   </div>
                 );
               })}
+              <LimitResets account={account} onRedeemed={onRedeemed} />
             </div>
           ))
         : null}
