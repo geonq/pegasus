@@ -45,7 +45,8 @@ node apps/mobile/scripts/publish-update.mjs --rollback <id> [--json]  # republis
   native install.
 - `runtimeVersion` is a fixed name in `app.config.ts` (now `native-3`), and an update only reaches
   builds with the same name. Raise it with every native change (new module, version bump, config) and
-  install that build once from the Mac; until then the PC answers the old build with "no update".
+  install that build once from the Mac; until then the old build stays on the last update published
+  for its own name.
 - The app checks on launch and on returning to the foreground; a downloaded update starts on the next
   launch, or at once from the "Update ready" prompt.
 

@@ -1,7 +1,7 @@
 # CI baseline
 
 > GitHub Actions is disabled on `geonq/pegasus`. Changes are gated by the [local CI](../scripts/local-ci/README.md)
-> and the [PR flow](../scripts/pr/README.md). The workflow jobs described here come from pi-gui and do not run.
+> and the [PR flow](../scripts/pr/README.md). The workflow jobs described here do not run.
 
 The current design is renderer → narrow preload API → main-process app store →
 Pi SDK driver → Pi runtime. Desktop UI state and Pi session state have separate
@@ -31,14 +31,16 @@ Run `pnpm check` locally. It runs:
 3. `pnpm check:architecture`: checks renderer runtime imports and reachable local
    helpers. It rejects Node, Electron, Pi runtime, and main/preload implementation
    dependencies. Explicit type-only imports and pure shared helpers remain valid.
-4. `pnpm typecheck`: builds shared declarations, then checks every workspace,
+4. `pnpm check:protocol`: runs the Rust tests of `pegasus-core` and `pegasus-host`,
+   including the check that the generated TypeScript protocol types are current.
+5. `pnpm typecheck`: builds shared declarations, then checks every workspace,
    including the website, video source, and extension helper. It also checks both
    desktop extension examples. First, `check:workspaces` asks pnpm for
    its workspace list and rejects missing or empty typecheck scripts, so a new
    workspace cannot silently skip checking. This checks script presence, not
    whether a deliberately misleading script performs a real typecheck. Existing strict TypeScript settings
    remain in place.
-5. `pnpm test:baseline`: guard tests, driver and extension-helper tests, both
+6. `pnpm test:baseline`: guard tests, driver and extension-helper tests, both
    desktop extension examples and browser-bundle freshness, release-helper tests,
    and desktop unit tests (including failed-action state preservation).
 

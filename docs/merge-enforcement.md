@@ -1,7 +1,7 @@
 # Required CI results
 
 > GitHub Actions is disabled on `geonq/pegasus`. Changes are gated by the [local CI](../scripts/local-ci/README.md)
-> and the [PR flow](../scripts/pr/README.md). The workflow jobs described here come from pi-gui and do not run.
+> and the [PR flow](../scripts/pr/README.md). The workflow jobs described here do not run.
 
 The `CI required` job in `.github/workflows/ci.yml` waits for every top-level required job and
 uses `always()` so a failed or skipped dependency does not skip the aggregate.

@@ -1,6 +1,6 @@
 # Custom desktop extension views with Chord
 
-Status: **implemented and verified within the documented macOS scope**, September 22, 2026. The host, private local helper, PR Review and Test Runs examples use installed Pi Coding Agent and Chord 0.87.0. Baseline, Core security/lifecycle, real-provider execution, external local-package loading and local packaged-app gates passed; [Verification scope](#verification-scope) lists what each one covered. The helper is not published, and the packaged app was not notarized or released. See the [author workflow](../examples/desktop-extensions/README.md) for local use.
+Status: **implemented and verified within the documented macOS scope**, September 22, 2026. That verification used Pi Coding Agent and Chord 0.87.0; the current versions are in the package manifests. It covered the host, the private local helper, and the PR Review and Test Runs examples. Baseline, Core security/lifecycle, real-provider execution, external local-package loading and local packaged-app gates passed; [Verification scope](#verification-scope) lists what each one covered. The helper is not published, and the packaged app was not notarized or released. See the [author workflow](../examples/desktop-extensions/README.md) for local use.
 
 ## Decision
 

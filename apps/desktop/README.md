@@ -2,7 +2,7 @@
 
 Codex-style Electron shell for `pi`, with Playwright E2E coverage organized by test lane.
 
-macOS is the primary desktop UI verification target. Changes are gated by the [local CI](../../scripts/local-ci/README.md) on Windows, which runs the unit specs and the checker smoke, not the Core suite. The GitHub workflows (Core on Linux and macOS, packaging) are kept from pi-gui but disabled, so run the Core specs your change touches yourself.
+macOS is the primary desktop UI verification target. Changes are gated by the [local CI](../../scripts/local-ci/README.md) on Windows, which runs the unit specs and the checker smoke, not the Core suite. The GitHub workflows (Core, packaging) are in the repo but disabled, so run the Core specs your change touches yourself.
 
 ## Setup
 
@@ -130,20 +130,20 @@ credentials and retains its profile, workspaces and raw recording under
 Showcase capture writes an empty auth file, does not copy ambient credentials, and retains its
 synthetic profiles and frames under `.artifacts/marketing/showcase-captures/`.
 
-For the macOS Core run on `main`, use:
+To run the Core suite on macOS the way the disabled workflow does, use:
 
 ```bash
 pnpm --filter @pi-gui/desktop run test:e2e:ci:mac
 ```
 
-Linux CI also validates packaging via:
+To check Linux packaging, run:
 
 ```bash
 pnpm --filter @pi-gui/desktop run package:linux
 pnpm --dir apps/desktop run verify:packaged-runtime-deps:linux
 ```
 
-Windows release CI validates packaging via:
+To check Windows packaging, run:
 
 ```bash
 pnpm --filter @pi-gui/desktop run package:win:dir
