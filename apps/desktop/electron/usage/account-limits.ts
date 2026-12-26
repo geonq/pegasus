@@ -64,7 +64,7 @@ export function readAccountLimits(
 const redeeming = new Map<string, Promise<LimitResetResult>>();
 const unconfirmedRequests = new Map<string, string>();
 
-// why: sharing a running call and repeating an unconfirmed request id keep one click from spending two resets.
+// why: an unconfirmed request may have spent a reset, so its id is repeated until the provider settles it; a refusal does not.
 export function redeemLimitReset(
   claudeDir: string,
   accountId: string,
@@ -77,7 +77,7 @@ export function redeemLimitReset(
   const attempt = redeemOnce(claudeDir, accountId, resetId, requestId)
     .then((result) => {
       if (result.outcome === "unconfirmed") unconfirmedRequests.set(key, requestId);
-      else unconfirmedRequests.delete(key);
+      else if (result.outcome !== "refused") unconfirmedRequests.delete(key);
       return result;
     })
     .finally(() => {
