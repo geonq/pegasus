@@ -1,8 +1,8 @@
 import { open, readdir, readFile } from "node:fs/promises";
 import { readAntigravityLimits } from "./antigravity-limits";
-import { randomUUID } from "node:crypto";
 import { parseClaudeExtraUsage, parseClaudeResets, redeemClaudeReset } from "./claude-resets";
 import { readCodexLiveLimits, redeemCodexReset } from "./codex-limits";
+import { openResetRequest, settleResetRequest, type ResetRequest } from "./reset-requests";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AccountLimits, LimitResetResult, UsageLimitWindow } from "../../contracts/usage";
@@ -62,9 +62,7 @@ export function readAccountLimits(
 }
 
 const redeeming = new Map<string, Promise<LimitResetResult>>();
-const unconfirmedRequests = new Map<string, string>();
 
-// why: an unconfirmed request may have spent a reset, so its id is repeated until the provider settles it; a refusal does not.
 export function redeemLimitReset(
   claudeDir: string,
   accountId: string,
@@ -73,26 +71,47 @@ export function redeemLimitReset(
   const key = `${accountId}:${resetId}`;
   const running = redeeming.get(key);
   if (running) return running;
-  const requestId = unconfirmedRequests.get(key) ?? randomUUID();
-  const attempt = redeemOnce(claudeDir, accountId, resetId, requestId)
-    .then((result) => {
-      if (result.outcome === "unconfirmed") unconfirmedRequests.set(key, requestId);
-      else if (result.outcome !== "refused") unconfirmedRequests.delete(key);
-      return result;
-    })
-    .finally(() => {
-      redeeming.delete(key);
-      cached = undefined;
-    });
+  const attempt = redeemSaved(claudeDir, accountId, resetId).finally(() => {
+    redeeming.delete(key);
+    cached = undefined;
+  });
   redeeming.set(key, attempt);
   return attempt;
 }
 
-async function redeemOnce(
+async function redeemSaved(
   claudeDir: string,
   accountId: string,
   resetId: string,
-  requestId: string,
+): Promise<LimitResetResult> {
+  let opened: Awaited<ReturnType<typeof openResetRequest>>;
+  try {
+    opened = await openResetRequest(claudeDir, accountId, resetId);
+  } catch (error) {
+    console.error("[account-limits] reset request not saved", error);
+    return {
+      outcome: "refused",
+      message: "Pegasus could not save this request, so no reset was sent.",
+    };
+  }
+  const { request, repeated } = opened;
+  let outcome: LimitResetResult["outcome"] = "refused";
+  try {
+    const result = await sendReset(claudeDir, request);
+    outcome = result.outcome;
+    return result;
+  } finally {
+    // why: a refused retry says nothing about the earlier unconfirmed attempt, so its id stays.
+    if (outcome !== "unconfirmed" && !(repeated && outcome === "refused"))
+      await settleResetRequest(claudeDir, request).catch((error: unknown) => {
+        console.error("[account-limits] settled reset request not removed", error);
+      });
+  }
+}
+
+async function sendReset(
+  claudeDir: string,
+  { accountId, resetId, requestId }: ResetRequest,
 ): Promise<LimitResetResult> {
   if (accountId === "openai") return redeemCodexReset(resetId, requestId);
   const slot = /^claude-code-account-([1-5])$/.exec(accountId)?.[1];

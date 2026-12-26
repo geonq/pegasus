@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { redeemLimitReset } from "../../electron/usage/account-limits";
 import { parseCodexResetOutcome } from "../../electron/usage/codex-limits";
+import { openResetRequest, settleResetRequest } from "../../electron/usage/reset-requests";
 
 const realFetch = globalThis.fetch;
 let claudeDir = "";
@@ -97,6 +98,57 @@ test("a reset reported as already used settles its request id", async () => {
   expect(calls[1]?.body.request_id).toBe(calls[0]?.body.request_id);
   expect(calls[2]?.body.request_id).not.toBe(calls[0]?.body.request_id);
   expect(parseCodexResetOutcome({ outcome: "alreadyRedeemed" }).outcome).toBe("used");
+});
+
+const requestsFile = () => join(claudeDir, "limit-reset-requests.json");
+const savedRequests = async () =>
+  (JSON.parse(await readFile(requestsFile(), "utf8")) as { requests: unknown[] }).requests;
+
+test("the request id is on disk before the request goes out, and gone once settled", async () => {
+  let during: unknown[] = [];
+  const ids: string[] = [];
+  globalThis.fetch = async (_url, init) => {
+    during = await savedRequests();
+    ids.push((JSON.parse(String(init?.body)) as { request_id: string }).request_id);
+    return Response.json({ result: "reset" });
+  };
+  await redeemLimitReset(claudeDir, "claude-code-account-1", "grant-g");
+  expect(during).toEqual([
+    { accountId: "claude-code-account-1", resetId: "grant-g", requestId: ids[0] },
+  ]);
+  expect(await savedRequests()).toEqual([]);
+});
+
+test("a request id saved by an earlier run of the app is repeated", async () => {
+  const requests = [
+    { accountId: "claude-code-account-1", resetId: "grant-h", requestId: "earlier-run" },
+    { accountId: "claude-code-account-2", resetId: "grant-h", requestId: "other-account" },
+  ];
+  await writeFile(requestsFile(), JSON.stringify({ version: 1, requests }));
+  const calls = stubFetch(() => Response.json({ result: "reset" }));
+  await redeemLimitReset(claudeDir, "claude-code-account-1", "grant-h");
+  expect(calls[0]?.body.request_id).toBe("earlier-run");
+  expect(await savedRequests()).toEqual([requests[1]]);
+});
+
+test("nothing is sent when the request id cannot be saved", async () => {
+  await writeFile(requestsFile(), "not json");
+  const calls = stubFetch(() => Response.json({ result: "reset" }));
+  const result = await redeemLimitReset(claudeDir, "claude-code-account-1", "grant-i");
+  expect(result.outcome).toBe("refused");
+  expect(calls).toHaveLength(0);
+});
+
+test("Codex repeats the open request when it switches between a count and a list", async () => {
+  const first = await openResetRequest(claudeDir, "openai", "next");
+  const listed = await openResetRequest(claudeDir, "openai", "credit-a");
+  expect(listed).toEqual({ request: first.request, repeated: true });
+  await settleResetRequest(claudeDir, first.request);
+
+  const named = await openResetRequest(claudeDir, "openai", "credit-a");
+  expect(named.repeated).toBe(false);
+  expect((await openResetRequest(claudeDir, "openai", "credit-b")).repeated).toBe(false);
+  expect((await openResetRequest(claudeDir, "openai", "next")).request).toEqual(named.request);
 });
 
 test("a refusal says the reset was kept", async () => {
