@@ -42,13 +42,7 @@ import type { ExtensionActionEffect, ExtensionActionRequest } from "../contracts
 import type { ClipboardImageRead } from "../contracts/composer-attachments";
 import type { SessionPermission } from "../contracts/session-permission";
 import type { UpdateStatus } from "../contracts/updates";
-import type {
-  AccountLimits,
-  AccountStatus,
-  ClaudeSlot,
-  SignInStatus,
-  UsageReport,
-} from "../contracts/usage";
+import { usageApi } from "./usage/usage-preload";
 import type { SaveTaskWorkbenchTemplateInput, TaskWorkbenchTemplate } from "../contracts/workbench";
 import type {
   DraftGitTextInput,
@@ -732,13 +726,11 @@ const localPiDesktopApi = {
     }>,
   listWorkspaceFiles: (workspaceId: string, options?: { readonly force?: boolean }) =>
     ipcRenderer.invoke(desktopIpc.listWorkspaceFiles, workspaceId, options) as Promise<string[]>,
-  getUsageReport: () => ipcRenderer.invoke(desktopIpc.getUsageReport) as Promise<UsageReport>,
-  getAccountStates: () =>
-    ipcRenderer.invoke(desktopIpc.getAccountStates) as Promise<readonly AccountStatus[]>,
-  getAccountLimits: (options?: { readonly cachedOnly?: boolean }) =>
-    ipcRenderer.invoke(desktopIpc.getAccountLimits, options) as Promise<readonly AccountLimits[]>,
-  getClaudeSlots: () =>
-    ipcRenderer.invoke(desktopIpc.getClaudeSlots) as Promise<readonly ClaudeSlot[]>,
+  getUsageReport: usageApi.getUsageReport,
+  getAccountStates: usageApi.getAccountStates,
+  getAccountLimits: usageApi.getAccountLimits,
+  redeemLimitReset: usageApi.redeemLimitReset,
+  getClaudeSlots: usageApi.getClaudeSlots,
   getHostStatus: () =>
     ipcRenderer.invoke(desktopIpc.getHostStatus) as Promise<HostConnectionStatus>,
   getPhoneAccess: () => ipcRenderer.invoke(desktopIpc.getPhoneAccess) as Promise<PhoneAccessState>,
@@ -760,7 +752,7 @@ const localPiDesktopApi = {
       desktopIpc.sendPhoneTestNotification,
     ) as Promise<PhoneNotificationTestResult>,
   restartApp: () => ipcRenderer.invoke(desktopIpc.restartApp) as Promise<void>,
-  getSignIns: () => ipcRenderer.invoke(desktopIpc.getSignIns) as Promise<readonly SignInStatus[]>,
+  getSignIns: usageApi.getSignIns,
   readWorkspaceFile: (workspaceId: string, filePath: string) =>
     ipcRenderer.invoke(
       desktopIpc.readWorkspaceFile,

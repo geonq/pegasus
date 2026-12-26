@@ -27,13 +27,7 @@ import {
   type CustomProviderProbeResult,
   type HostConnectionStatus,
 } from "../../contracts/ipc";
-import type {
-  AccountLimits,
-  ClaudeSlot,
-  AccountStatus,
-  SignInStatus,
-  UsageReport,
-} from "../../contracts/usage";
+import type { UsageOwner } from "../usage/usage-owner";
 import type { DesktopAppStore } from "../application/app-store";
 import { logEvent } from "../diagnostics/event-log";
 import type { NotificationPermissionService } from "../platform/notification-permission";
@@ -45,7 +39,8 @@ import { WorkbenchRequests, type WorkbenchOwner } from "./workbench-requests";
 import type { DesktopExtensionViewOwner } from "../extensions/extension-view-owner";
 import { registerExtensionViewRequests } from "./extension-view-requests";
 import { registerReviewRequests, type ReviewRequestsOwner } from "./review-requests";
-import { mainFrameHandler } from "./main-frame-ipc";
+import { mainFrameArgsHandler, mainFrameHandler } from "./main-frame-ipc";
+import { registerUsageRequests } from "./usage-requests";
 import { assertComposerAttachmentPixels } from "./composer-attachment-pixels";
 import { readComposerFolderAttachments } from "../platform/files/composer-folders";
 import {
@@ -210,6 +205,7 @@ export interface DesktopIpcOwners {
 }
 
 export interface DesktopIpcCapabilities {
+  readonly usage: UsageOwner;
   readonly ping: () => string;
   readonly theme: ThemeManager;
   readonly openExternal: (url: string) => Promise<void>;
@@ -240,10 +236,6 @@ export interface DesktopIpcCapabilities {
     options?: { readonly force?: boolean },
   ) => Promise<readonly unknown[]>;
   readonly readWorkspaceFile: (workspacePath: string, filePath: string) => Promise<unknown>;
-  readonly getUsageReport: () => Promise<UsageReport>;
-  readonly getAccountStates: () => Promise<readonly AccountStatus[]>;
-  readonly getAccountLimits: (cachedOnly: boolean) => Promise<readonly AccountLimits[]>;
-  readonly getClaudeSlots: () => Promise<readonly ClaudeSlot[]>;
   readonly getHostStatus: () => Promise<HostConnectionStatus>;
   readonly getPhoneAccess: () => Promise<PhoneAccessState>;
   readonly pairPhone: (label: string) => Promise<PhonePairing>;
@@ -254,7 +246,6 @@ export interface DesktopIpcCapabilities {
   ) => Promise<PhoneNotificationSettingsView>;
   readonly sendPhoneTestNotification: () => Promise<PhoneNotificationTestResult>;
   readonly restartApp: () => void;
-  readonly getSignIns: () => readonly SignInStatus[];
   readonly revealWorkspaceFile: (workspacePath: string, filePath: string) => Promise<void>;
   readonly getChangedFiles: (workspacePath: string) => Promise<ChangedFilesResult>;
   readonly getFileDiff: (workspacePath: string, filePath: string) => Promise<string>;
@@ -283,6 +274,7 @@ export function registerDesktopIpc({
 }: RegisterDesktopIpcOptions): void {
   const handleMainFrame = mainFrameHandler(windows);
   registerReviewRequests(handleMainFrame, owners.review);
+  registerUsageRequests(mainFrameArgsHandler(windows), capabilities.usage);
   registerExtensionViewRequests(handleMainFrame, windows, owners.extensionViews);
   const workbench = new WorkbenchRequests(owners.workbench);
   const workbenchSenders = new WeakSet<Electron.WebContents>();
@@ -1296,22 +1288,6 @@ function registerWorkspaceFileIpc(
       return capabilities.listWorkspaceFiles(workspacePath, options);
     },
   );
-  ipcMain.handle(desktopIpc.getUsageReport, async (event) => {
-    windows.windowForSender(event.sender);
-    return capabilities.getUsageReport();
-  });
-  ipcMain.handle(desktopIpc.getAccountStates, async (event) => {
-    windows.windowForSender(event.sender);
-    return capabilities.getAccountStates();
-  });
-  ipcMain.handle(desktopIpc.getAccountLimits, async (event, options?: { cachedOnly?: unknown }) => {
-    windows.windowForSender(event.sender);
-    return capabilities.getAccountLimits(options?.cachedOnly === true);
-  });
-  ipcMain.handle(desktopIpc.getClaudeSlots, async (event) => {
-    windows.windowForSender(event.sender);
-    return capabilities.getClaudeSlots();
-  });
   ipcMain.handle(desktopIpc.getHostStatus, async (event) => {
     windows.windowForSender(event.sender);
     return capabilities.getHostStatus();
@@ -1349,10 +1325,6 @@ function registerWorkspaceFileIpc(
   ipcMain.handle(desktopIpc.restartApp, (event) => {
     windows.windowForSender(event.sender);
     capabilities.restartApp();
-  });
-  ipcMain.handle(desktopIpc.getSignIns, async (event) => {
-    windows.windowForSender(event.sender);
-    return capabilities.getSignIns();
   });
   ipcMain.handle(
     desktopIpc.readWorkspaceFile,

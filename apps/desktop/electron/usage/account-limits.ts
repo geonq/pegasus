@@ -1,9 +1,11 @@
 import { open, readdir, readFile } from "node:fs/promises";
 import { readAntigravityLimits } from "./antigravity-limits";
-import { readCodexLiveLimits } from "./codex-limits";
+import { randomUUID } from "node:crypto";
+import { parseClaudeExtraUsage, parseClaudeResets, redeemClaudeReset } from "./claude-resets";
+import { readCodexLiveLimits, redeemCodexReset } from "./codex-limits";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { AccountLimits, UsageLimitWindow } from "../../contracts/usage";
+import type { AccountLimits, LimitResetResult, UsageLimitWindow } from "../../contracts/usage";
 
 // One provider call per account at most every 5 minutes, and only while Usage is open or refreshed.
 const CACHE_MS = 300_000;
@@ -59,6 +61,64 @@ export function readAccountLimits(
   return cached.value;
 }
 
+const redeeming = new Map<string, Promise<LimitResetResult>>();
+const unconfirmedRequests = new Map<string, string>();
+
+// why: sharing a running call and repeating an unconfirmed request id keep one click from spending two resets.
+export function redeemLimitReset(
+  claudeDir: string,
+  accountId: string,
+  resetId: string,
+): Promise<LimitResetResult> {
+  const key = `${accountId}:${resetId}`;
+  const running = redeeming.get(key);
+  if (running) return running;
+  const requestId = unconfirmedRequests.get(key) ?? randomUUID();
+  const attempt = redeemOnce(claudeDir, accountId, resetId, requestId)
+    .then((result) => {
+      if (result.outcome === "unconfirmed") unconfirmedRequests.set(key, requestId);
+      else unconfirmedRequests.delete(key);
+      return result;
+    })
+    .finally(() => {
+      redeeming.delete(key);
+      cached = undefined;
+    });
+  redeeming.set(key, attempt);
+  return attempt;
+}
+
+async function redeemOnce(
+  claudeDir: string,
+  accountId: string,
+  resetId: string,
+  requestId: string,
+): Promise<LimitResetResult> {
+  if (accountId === "openai") return redeemCodexReset(resetId, requestId);
+  const slot = /^claude-code-account-([1-5])$/.exec(accountId)?.[1];
+  if (!slot) throw new TypeError("This account has no limit resets.");
+  const directory = join(claudeDir, `account-${slot}`);
+  const [credentials, profile] = await Promise.all([
+    readJson<{ claudeAiOauth?: { accessToken?: string; expiresAt?: number } }>(
+      join(directory, ".credentials.json"),
+    ),
+    readJson<{ oauthAccount?: { organizationUuid?: string } }>(join(directory, ".claude.json")),
+  ]);
+  const auth = credentials?.claudeAiOauth;
+  const organizationUuid = profile?.oauthAccount?.organizationUuid;
+  if (!auth?.accessToken || !organizationUuid || (auth.expiresAt ?? 0) < Date.now() + 60_000)
+    return {
+      outcome: "refused",
+      message: "Send one message with this account first, then try again.",
+    };
+  return redeemClaudeReset({
+    accessToken: auth.accessToken,
+    organizationUuid,
+    grantId: resetId,
+    requestId,
+  });
+}
+
 /** Each Claude slot the owner signed into: its profile name, and the windows the CLI's own `/usage` reads. */
 export async function readClaudeLimits(claudeDir: string): Promise<AccountLimits[]> {
   const slots = (await readdir(claudeDir).catch(() => [] as string[]))
@@ -95,7 +155,7 @@ async function readClaudeSlot(directory: string, slot: string): Promise<AccountL
       note: "Refreshes after the next Claude request",
     };
   }
-  const usage = await fetch(`${ANTHROPIC}/api/oauth/usage`, {
+  const usage = await fetch(`${ANTHROPIC}/api/oauth/usage?cedar_ember=1`, {
     headers: { Authorization: `Bearer ${auth.accessToken}`, "anthropic-beta": OAUTH_BETA },
     signal: AbortSignal.timeout(8_000),
   })
@@ -112,7 +172,15 @@ async function readClaudeSlot(directory: string, slot: string): Promise<AccountL
     if (typeof window?.utilization !== "number") continue;
     windows.push({ label, usedPercent: window.utilization, resetsAt: parseTime(window.resets_at) });
   }
-  return { ...base, windows, asOf: Date.now() };
+  const resets = parseClaudeResets(usage);
+  const extraUsage = parseClaudeExtraUsage(usage);
+  return {
+    ...base,
+    windows,
+    ...(resets ? { resets } : {}),
+    ...(extraUsage ? { extraUsage } : {}),
+    asOf: Date.now(),
+  };
 }
 
 /** Prefer current account metadata; fall back to the timestamped saved-session snapshot. */

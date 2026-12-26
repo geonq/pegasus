@@ -33,7 +33,8 @@ export const REMOTE_UNAVAILABLE = new Set(
   getNotificationPermissionStatus requestNotificationPermission openSystemNotificationSettings
   onNotificationPermissionStatusChanged attachComposerFolders getSessionTree navigateSessionTree
   getHostStatus getPhoneAccess pairPhone revokePhone getPhoneNotifications setPhoneNotifications
-  sendPhoneTestNotification restartApp revealWorkspaceFile getChangedFiles getFileDiff stageFile`
+  sendPhoneTestNotification restartApp revealWorkspaceFile getChangedFiles getFileDiff stageFile
+  redeemLimitReset`
     .split(/\s+/)
     .filter(Boolean),
 );
