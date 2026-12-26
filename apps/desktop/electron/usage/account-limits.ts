@@ -1,9 +1,11 @@
 import { open, readdir, readFile } from "node:fs/promises";
 import { readAntigravityLimits } from "./antigravity-limits";
-import { readCodexLiveLimits } from "./codex-limits";
+import { parseClaudeExtraUsage, parseClaudeResets, redeemClaudeReset } from "./claude-resets";
+import { readCodexLiveLimits, redeemCodexReset } from "./codex-limits";
+import { openResetRequest, settleResetRequest, type ResetRequest } from "./reset-requests";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { AccountLimits, UsageLimitWindow } from "../../contracts/usage";
+import type { AccountLimits, LimitResetResult, UsageLimitWindow } from "../../contracts/usage";
 
 // One provider call per account at most every 5 minutes, and only while Usage is open or refreshed.
 const CACHE_MS = 300_000;
@@ -59,6 +61,99 @@ export function readAccountLimits(
   return cached.value;
 }
 
+const redeeming = new Map<string, Promise<LimitResetResult>>();
+
+export function redeemLimitReset(
+  claudeDir: string,
+  accountId: string,
+  resetId: string,
+): Promise<LimitResetResult> {
+  const key = `${accountId}:${resetId}`;
+  const running = redeeming.get(key);
+  if (running) return running;
+  const attempt = redeemSaved(claudeDir, accountId, resetId).finally(() => {
+    redeeming.delete(key);
+    cached = undefined;
+  });
+  redeeming.set(key, attempt);
+  return attempt;
+}
+
+interface ResetTarget {
+  readonly owner: string;
+  readonly send: (request: ResetRequest) => Promise<LimitResetResult>;
+}
+
+async function redeemSaved(
+  claudeDir: string,
+  accountId: string,
+  resetId: string,
+): Promise<LimitResetResult> {
+  const target =
+    accountId === "openai" ? await codexTarget() : await claudeTarget(claudeDir, accountId);
+  if (!target)
+    return {
+      outcome: "refused",
+      message: "Send one message with this account first, then try again.",
+    };
+  let opened: Awaited<ReturnType<typeof openResetRequest>>;
+  try {
+    opened = await openResetRequest(claudeDir, { accountId, owner: target.owner, resetId });
+  } catch (error) {
+    console.error("[account-limits] reset request not saved", error);
+    return {
+      outcome: "refused",
+      message: "Pegasus could not save this request, so no reset was sent.",
+    };
+  }
+  const { request, repeated } = opened;
+  let outcome: LimitResetResult["outcome"] = "refused";
+  try {
+    const result = await target.send(request);
+    outcome = result.outcome;
+    return result;
+  } finally {
+    // why: a refused retry says nothing about the earlier unconfirmed attempt, so its id stays.
+    if (outcome !== "unconfirmed" && !(repeated && outcome === "refused"))
+      await settleResetRequest(claudeDir, request).catch((error: unknown) => {
+        console.error("[account-limits] settled reset request not removed", error);
+      });
+  }
+}
+
+async function codexTarget(): Promise<ResetTarget> {
+  const home = process.env.CODEX_HOME || join(homedir(), ".codex");
+  const auth = await readJson<{ tokens?: { account_id?: string } }>(join(home, "auth.json"));
+  return {
+    owner: auth?.tokens?.account_id ?? "",
+    send: ({ resetId, requestId }) => redeemCodexReset(resetId, requestId),
+  };
+}
+
+async function claudeTarget(
+  claudeDir: string,
+  accountId: string,
+): Promise<ResetTarget | undefined> {
+  const slot = /^claude-code-account-([1-5])$/.exec(accountId)?.[1];
+  if (!slot) throw new TypeError("This account has no limit resets.");
+  const directory = join(claudeDir, `account-${slot}`);
+  const [credentials, profile] = await Promise.all([
+    readJson<{ claudeAiOauth?: { accessToken?: string; expiresAt?: number } }>(
+      join(directory, ".credentials.json"),
+    ),
+    readJson<{ oauthAccount?: { organizationUuid?: string } }>(join(directory, ".claude.json")),
+  ]);
+  const auth = credentials?.claudeAiOauth;
+  const accessToken = auth?.accessToken;
+  const organizationUuid = profile?.oauthAccount?.organizationUuid;
+  if (!accessToken || !organizationUuid || (auth.expiresAt ?? 0) < Date.now() + 60_000)
+    return undefined;
+  return {
+    owner: organizationUuid,
+    send: ({ resetId, requestId }) =>
+      redeemClaudeReset({ accessToken, organizationUuid, grantId: resetId, requestId }),
+  };
+}
 /** Each Claude slot the owner signed into: its profile name, and the windows the CLI's own `/usage` reads. */
 export async function readClaudeLimits(claudeDir: string): Promise<AccountLimits[]> {
   const slots = (await readdir(claudeDir).catch(() => [] as string[]))
@@ -95,7 +190,7 @@ async function readClaudeSlot(directory: string, slot: string): Promise<AccountL
       note: "Refreshes after the next Claude request",
     };
   }
-  const usage = await fetch(`${ANTHROPIC}/api/oauth/usage`, {
+  const usage = await fetch(`${ANTHROPIC}/api/oauth/usage?cedar_ember=1`, {
     headers: { Authorization: `Bearer ${auth.accessToken}`, "anthropic-beta": OAUTH_BETA },
     signal: AbortSignal.timeout(8_000),
   })
@@ -112,7 +207,15 @@ async function readClaudeSlot(directory: string, slot: string): Promise<AccountL
     if (typeof window?.utilization !== "number") continue;
     windows.push({ label, usedPercent: window.utilization, resetsAt: parseTime(window.resets_at) });
   }
-  return { ...base, windows, asOf: Date.now() };
+  const resets = parseClaudeResets(usage);
+  const extraUsage = parseClaudeExtraUsage(usage);
+  return {
+    ...base,
+    windows,
+    ...(resets ? { resets } : {}),
+    ...(extraUsage ? { extraUsage } : {}),
+    asOf: Date.now(),
+  };
 }
 
 /** Prefer current account metadata; fall back to the timestamped saved-session snapshot. */

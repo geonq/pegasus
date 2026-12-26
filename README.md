@@ -72,6 +72,8 @@ models, sign-ins and tools behave exactly as they do in the pi CLI.
 - **Snooze.** Put a chat away for an hour or until tomorrow; it comes back unread.
 - **Usage that counts everything.** Every saved session is read, however large, and plan limits
   are sorted tightest first with a warning at 80 %.
+- **Limit resets.** The Usage page shows each account's saved limit resets and extra usage, and
+  uses a reset after you confirm it. Resets are used on the PC; the Mac app only shows them.
 
 Everything pi-gui does is still here: parallel threads with optional git worktrees, the
 review tab, a real terminal and file editor, scheduled tasks, extensions, the command palette,

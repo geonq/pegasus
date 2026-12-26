@@ -110,6 +110,29 @@ export interface ClaudeSlot {
   readonly accountUuid?: string;
 }
 
+export interface LimitReset {
+  readonly id: string;
+  readonly label: string;
+  readonly left: number;
+  readonly expiresAt?: number;
+  readonly usableNow: boolean;
+  readonly blockedReason?: string;
+}
+
+// why: `unconfirmed` means the provider may already have used the reset.
+export interface LimitResetResult {
+  readonly outcome: "reset" | "used" | "refused" | "unconfirmed";
+  readonly message: string;
+}
+
+// why: the provider reports amounts in minor units of `currency` (cents for USD).
+export interface ExtraUsage {
+  readonly enabled: boolean;
+  readonly used?: number;
+  readonly monthlyLimit?: number;
+  readonly currency?: string;
+}
+
 /** How much of each plan window one signed-in account has used. Only windows the plan has appear. */
 export interface AccountLimits {
   /** Provider id, e.g. `claude-code-account-1` or `openai`. */
@@ -117,10 +140,22 @@ export interface AccountLimits {
   /** The name people know the account by, e.g. "Claude · work". */
   readonly name: string;
   readonly windows: readonly UsageLimitWindow[];
+  // why: absent means the provider did not report resets; empty means the account has none.
+  readonly resets?: readonly LimitReset[];
+  readonly extraUsage?: ExtraUsage;
   /** When the provider reported these numbers (epoch ms). */
   readonly asOf: number;
   /** Where the numbers come from, or why there are none. */
   readonly note?: string;
+}
+
+export interface UsageApi {
+  getUsageReport(): Promise<UsageReport>;
+  getAccountStates(): Promise<readonly AccountStatus[]>;
+  getAccountLimits(options?: { readonly cachedOnly?: boolean }): Promise<readonly AccountLimits[]>;
+  redeemLimitReset?(accountId: string, resetId: string): Promise<LimitResetResult>;
+  getClaudeSlots(): Promise<readonly ClaudeSlot[]>;
+  getSignIns(): Promise<readonly SignInStatus[]>;
 }
 
 /** App-wide usage across every saved pi session, all models and workspaces. */

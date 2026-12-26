@@ -151,6 +151,7 @@ export function UsageView({ workspaces }: { readonly workspaces: readonly Worksp
             )
       }
       loading={limitsLoading}
+      onRedeemed={reloadLimits}
     />
   );
 

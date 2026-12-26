@@ -90,12 +90,11 @@ import { buildAtlas } from "./platform/files/atlas";
 import { watchAtlasRuns } from "./platform/files/atlas-auto-open";
 import { listWorkspaceFiles, readWorkspaceFile } from "./platform/files/app-store-files";
 import { readAccountLimits } from "./usage/account-limits";
-import { readClaudeSlots } from "./usage/claude-slots";
+import { createUsageOwner } from "./usage/usage-owner";
 import { readAccountStates } from "./usage/account-states";
 import { limitResumeAt } from "./usage/limit-resume";
 import { startSignInMonitor } from "./usage/sign-ins";
 import { loadWindowState, trackWindowState } from "./platform/window-state";
-import { collectUsage } from "./usage/collect-usage";
 import { mapActiveRuns } from "./usage/active-runs";
 import { resolveExistingWorkspacePath } from "./platform/files/workspace-paths";
 import { MAIN_DEV_RELOAD_MARKER } from "./dev-reload-main-probe";
@@ -1966,11 +1965,10 @@ app
           attachments.flatMap(validateComposerAttachmentPayload),
         listWorkspaceFiles,
         readWorkspaceFile,
-        getUsageReport: () => collectUsage(),
-        getAccountStates: () => readAccountStates(),
-        getAccountLimits: (cachedOnly) =>
-          readAccountLimits(path.join(path.dirname(resolveAgentDir()), "claude"), { cachedOnly }),
-        getClaudeSlots: () => readClaudeSlots(path.join(path.dirname(resolveAgentDir()), "claude")),
+        usage: createUsageOwner(
+          path.join(path.dirname(resolveAgentDir()), "claude"),
+          () => signIns?.current() ?? [],
+        ),
         getHostStatus: async () => {
           if (process.env.PEGASUS_HOST === "0") return { state: "off" };
           const status = await (await sharedHost())?.call("status", {}).catch(() => undefined);
@@ -1988,7 +1986,6 @@ app
           app.relaunch();
           app.quit();
         },
-        getSignIns: () => signIns?.current() ?? [],
         revealWorkspaceFile: async (workspacePath, filePath) => {
           const resolved = await resolveExistingWorkspacePath(workspacePath, filePath);
           shell.showItemInFolder(resolved);
