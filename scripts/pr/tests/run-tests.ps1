@@ -28,6 +28,11 @@ Check 'text-only evidence blocks' ((Test-EvidenceAllowsMerge -Artifacts (Ev 'evi
 Check 'image evidence for the head allows' ($null -eq (Test-EvidenceAllowsMerge -Artifacts (Ev 'evidence' $a $img) -HeadSha $a))
 Check 'video evidence for the head allows' ($null -eq (Test-EvidenceAllowsMerge -Artifacts (Ev 'evidence' $a '<video src="x.mp4"></video>') -HeadSha $a))
 
+Check 'changed docs are listed' ((Get-DocsNote -Changed @('README.md', 'docs/a.md') -Reason '') -eq 'Updated: README.md, docs/a.md')
+Check 'no docs with a reason is noted' ((Get-DocsNote -Changed @() -Reason 'test only') -eq 'None affected: test only')
+$out = try { Get-DocsNote -Changed @() -Reason ' ' } catch { "$_" }
+Check 'no docs and no reason is refused' ($out -match 'changes no docs')
+
 function gh { $global:LASTEXITCODE = 0; if ($args -contains 'pr-artifact' -and $args -contains 'list') { $global:ghArtifacts } else { $global:ghPr } }
 $global:ghPr = '{"headRefName":"task/x","headRefOid":"' + $a + '","state":"OPEN","comments":[{"body":"Verdict for ' + $a + ': PASS"}]}'
 $global:ghArtifacts = '[{"name":"notes","commitOid":"' + $a + '","body":"![x](y.png)"}]'

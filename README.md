@@ -67,6 +67,8 @@ models, sign-ins and tools behave exactly as they do in the pi CLI.
   once per model, each in its own worktree.
 - **Pull request feedback.** The Review header shows the open PR's checks and comments; one click
   sends the failing checks and review comments to the chat.
+- **Self-update from inside.** A Pegasus agent can change, rebuild and restart Pegasus, then
+  pick its own chat back up.
 - **Snooze.** Put a chat away for an hour or until tomorrow; it comes back unread.
 - **Usage that counts everything.** Every saved session is read, however large, and plan limits
   are sorted tightest first with a warning at 80 %.
@@ -134,9 +136,7 @@ files stay the source of truth. `crates/pegasus-host` is the Rust host; its prot
 - **More of the backend in Rust.** The agent runtime as a worker process under the host, so
   runs survive an app quit or update, and per-chat updates instead of whole-state pushes. The
   React UI stays.
-- **iPhone app in TestFlight**, with push notifications and the usage and approval screens.
-- **Self-update from inside.** A Pegasus agent can change, rebuild and restart Pegasus, then
-  pick its own chat back up.
+- **iPhone app in TestFlight**, with push notifications.
 
 ## Credits
 

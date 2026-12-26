@@ -4,10 +4,11 @@ These rules apply for the full session.
 
 ## Workflow
 
-- Read [CODEMAP.md](CODEMAP.md) first to find where a feature lives and how to verify it; update it in the same PR when files move (`node scripts/check-codemap.mjs` fails on stale paths).
+- Read [CODEMAP.md](CODEMAP.md) first to find where a feature lives and how to verify it; update it in the same PR when files move (`node scripts/check-codemap.mjs` fails on stale paths and on dead links in any Markdown file).
 - Define success criteria before coding; if unclear, stop and clarify.
 - For non-trivial work, plan verification before editing: name the affected user flow, observable result, failure cases, and existing commands that prove them. Start with the checked-in [desktop verification skill](.agents/skills/verify-pi-gui/SKILL.md) for desktop flows and [baseline checks](docs/ci-baseline.md) for repository checks.
 - Every change lands through a PR checked by a fresh agent: work in your own worktree on `task/<slug>`, open with `scripts/pr/open.ps1`, land with `scripts/pr/merge.ps1` ([PR flow](scripts/pr/README.md)). Never commit to `main` in `D:\Pi\pi-gui` directly; never switch branches in another agent's worktree.
+- Keep the docs true: every PR updates each doc its change makes wrong (README, CODEMAP, `AGENTS.md`, `docs/`, nested READMEs) or states why none is affected. Docs describe the current state; delete finished plans and old reports, git history keeps them.
 - Commit in small focused checkpoints; don’t batch unrelated changes.
 - Before closing non-trivial implementation work, review the diff for unnecessary abstractions, duplicate paths, unsafe escapes, and obsolete code; simplify within scope and rerun affected checks.
 

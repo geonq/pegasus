@@ -12,16 +12,23 @@ param(
     [Parameter(Mandatory)][string]$Why,
     [Parameter(Mandatory)][string[]]$Acceptance,
     [string]$Evidence = '',
+    [string]$Docs = '',
     [string]$StateDir = 'D:\Pi\ci\local-ci',
     # The runner takes pnpm from the main checkout's install; it still checks the exact SHA in its own worktree.
     [string]$Repo = 'D:\Pi\pi-gui'
 )
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'PrFlow.psm1') -Force
 $Acceptance = @($Acceptance | ForEach-Object { $_ -split '\s*\|\s*' } | Where-Object { $_ })
 $branch = (git branch --show-current).Trim()
 if ($branch -notlike 'task/*') { throw "Run this on a task/<slug> branch in its own worktree, not '$branch'." }
 if (git status --porcelain) { throw 'Commit your changes first; the PR is opened for the committed HEAD only.' }
 $head = (git rev-parse HEAD).Trim()
+git fetch -q geonq main
+if ($LASTEXITCODE -ne 0) { throw 'git fetch from geonq failed' }
+$changedDocs = @(git diff --name-only 'geonq/main...HEAD' -- '*.md')
+if ($LASTEXITCODE -ne 0) { throw 'git diff against geonq/main failed' }
+$docsSection = "## Docs`n$(Get-DocsNote -Changed $changedDocs -Reason $Docs)"
 
 & (Join-Path $Repo 'scripts/local-ci/run-ci.ps1') -Sha $head -Repo $Repo -SkipIos -WaitSeconds 1800 -StateDir $StateDir
 if ($LASTEXITCODE -ne 0) { throw "Local CI failed for $($head.Substring(0, 10)) (exit $LASTEXITCODE); fix it before opening a PR." }
@@ -38,6 +45,8 @@ $Why
 
 ## Acceptance
 $(($Acceptance | ForEach-Object { "- [ ] $_" }) -join "`n")
+
+$docsSection
 
 ## Evidence
 - Local CI passed for ``$head`` (state: $StateDir\status.json)

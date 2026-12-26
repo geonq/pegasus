@@ -14,7 +14,7 @@ The app is not part of the desktop pnpm workspace; it installs on its own:
 ```sh
 pnpm install --ignore-workspace        # hoisted node_modules (.npmrc), as Metro needs
 npx tsc --noEmit                       # typecheck
-node --test --experimental-strip-types src/api/logic.test.ts
+pnpm test                              # node --test over src/**/*.test.ts
 npx expo prebuild --clean --platform ios   # needs CocoaPods (brew install cocoapods)
 ```
 
@@ -43,9 +43,9 @@ node apps/mobile/scripts/publish-update.mjs --rollback <id> [--json]  # republis
 - Signing: the app embeds `updates/certificate.pem` and accepts only manifests signed by
   `.state\mobile-updates\keys\private-key.pem` (never in the repo). A new key pair means a new
   native install.
-- `runtimeVersion` uses the fingerprint policy, so an update only reaches builds with identical
-  native code. A native change (new module, version bump, config) needs one install from the Mac;
-  until then the PC answers that build with "no update".
+- `runtimeVersion` is a fixed name in `app.config.ts` (now `native-3`), and an update only reaches
+  builds with the same name. Raise it with every native change (new module, version bump, config) and
+  install that build once from the Mac; until then the PC answers the old build with "no update".
 - The app checks on launch and on returning to the foreground; a downloaded update starts on the next
   launch, or at once from the "Update ready" prompt.
 

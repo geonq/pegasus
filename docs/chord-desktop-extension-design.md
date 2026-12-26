@@ -1,6 +1,6 @@
 # Custom desktop extension views with Chord
 
-Status: **implemented and verified within the documented macOS scope**, September 22, 2026. The host, private local helper, PR Review and Test Runs examples use installed Pi Coding Agent and Chord 0.87.0. Baseline, Core security/lifecycle, real-provider execution, external local-package loading and local packaged-app gates passed; see the [verification report](workspace-redesign-verification.md) for their distinct evidence and limits. The helper is not published, and the packaged app was not notarized or released. See the [author workflow](../examples/desktop-extensions/README.md) for local use.
+Status: **implemented and verified within the documented macOS scope**, September 22, 2026. The host, private local helper, PR Review and Test Runs examples use installed Pi Coding Agent and Chord 0.87.0. Baseline, Core security/lifecycle, real-provider execution, external local-package loading and local packaged-app gates passed; [Verification scope](#verification-scope) lists what each one covered. The helper is not published, and the packaged app was not notarized or released. See the [author workflow](../examples/desktop-extensions/README.md) for local use.
 
 ## Decision
 
@@ -107,7 +107,7 @@ The implemented author workflow is local edit, checks, browser rebuild and expli
 
 ## Verification scope
 
-The [final report](workspace-redesign-verification.md) records the passed gates and retained artifacts:
+These gates passed in September 2026:
 
 1. Actual example files and bundles ran in Electron. PR Review used a real configured provider, Pi tools and Git with fixture GitHub metadata; findings, an existing file and an unsent fix draft were inspected. Draft preservation and Stop during preparation passed separately.
 2. Core and focused owner/transport tests covered task/window isolation, stale connections, malformed inputs, reload/close, failure recovery and contained browser capabilities. The packaged app loaded the frame bridge from ASAR and exchanged/reloaded Chord state.

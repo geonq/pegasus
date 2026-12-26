@@ -1,4 +1,7 @@
-# CI baseline and adoption plan
+# CI baseline
+
+> GitHub Actions is disabled on `geonq/pegasus`. Changes are gated by the [local CI](../scripts/local-ci/README.md)
+> and the [PR flow](../scripts/pr/README.md). The workflow jobs described here come from pi-gui and do not run.
 
 The current design is renderer → narrow preload API → main-process app store →
 Pi SDK driver → Pi runtime. Desktop UI state and Pi session state have separate
@@ -7,7 +10,7 @@ it does not change those boundaries.
 
 ## Shared baseline
 
-Run `pnpm check` locally and in the existing CI typecheck job. It runs:
+Run `pnpm check` locally. It runs:
 
 1. `pnpm format:check`: pinned Prettier checks source, tests, scripts, styles,
    configuration, and Markdown. `pnpm format` fixes formatting locally. Generated

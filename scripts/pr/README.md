@@ -5,6 +5,7 @@ Every change lands through a PR on geonq/pegasus, checked by a fresh agent that 
 1. **Work** in your own worktree: `git -C D:\Pi\pi-gui worktree add D:\Pi\worktrees\task-<slug> -b task/<slug> main`.
 2. **Open**: commit, then `pwsh -File scripts/pr/open.ps1 -What ... -Why ... -Acceptance "first | second"`
    (criteria separated by `|`).
+   When the branch changes no Markdown file, also pass `-Docs "<why no doc is affected>"`; it refuses otherwise.
    It runs the local CI on the exact HEAD, pushes the branch and opens (or updates) the PR.
 3. **Evidence**: `pwsh -File scripts/pr/evidence.ps1 -Pr <n> -Dir <folder>` publishes `<folder>/evidence.md` plus every
    png/jpg/gif/mp4/mov/webm there as the PR artifact `evidence`, pinned to the exact head sha. Show the change working,
@@ -37,6 +38,8 @@ Do not read the implementer's chat. Steps:
    and visibly show every acceptance criterion working. If it does not, the verdict is FAIL.
    Publish your own artifact: put checker-evidence.md (what you exercised, per criterion) and your screenshots in a folder, then
    gh pr-artifact publish <n> -R geonq/pegasus --name checker-evidence --body-file <folder>\checker-evidence.md --commit <sha> --attach <folder>\<shot>.png ...
+   Check the docs: if the change makes README, CODEMAP, AGENTS.md, docs/ or a nested README wrong and the PR does not fix it,
+   or the PR's Docs reason is false, the verdict is FAIL.
 4. gh pr comment <n> -R geonq/pegasus --body-file <file>, first line exactly:
    Verdict for <full 40-char sha>: PASS   (or FAIL)
    then per criterion: observed result + evidence path; then CI exit code.

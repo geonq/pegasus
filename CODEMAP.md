@@ -4,18 +4,17 @@ Pegasus (pi-gui) is a Codex-style Electron desktop app for the `pi` coding agent
 
 ## Layout
 
-| Dir         | Purpose                                                                                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/`     | `apps/desktop/` Electron app, `apps/mobile/` Expo phone client, `apps/website/` Next.js site, `apps/pegasus-rs/` native Rust UI spike                |
-| `packages/` | Shared TS packages: `packages/host-protocol/`, `packages/session-driver/`, `packages/catalogs/`, `packages/pi-sdk-driver/`, `packages/extension-ui/` |
-| `crates/`   | Rust: `crates/pegasus-core/` (protocol schema), `crates/pegasus-host/` (long-lived backend host)                                                     |
-| `scripts/`  | Repo guards, release, local CI (`scripts/local-ci/`), PR flow (`scripts/pr/`), checker smoke (`scripts/verify/`)                                     |
-| `tools/`    | One-off benches and equivalence checks                                                                                                               |
-| `examples/` | Desktop extension examples (`examples/desktop-extensions/`)                                                                                          |
-| `docs/`     | Architecture, CI baseline, release notes                                                                                                             |
-| `plans/`    | Historical plans; not evidence of current behaviour                                                                                                  |
-| `video/`    | Remotion marketing video                                                                                                                             |
-| `patches/`  | pnpm patches for upstream deps                                                                                                                       |
+| Dir         | Purpose                                                                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/`     | `apps/desktop/` Electron app, `apps/mobile/` Expo phone client, `apps/website/` Next.js site, `apps/pegasus-rs/` native Rust UI spike                                   |
+| `packages/` | Shared TS packages: `packages/host-protocol/`, `packages/session-driver/`, `packages/catalogs/`, `packages/pi-sdk-driver/`, `packages/extension-ui/`                    |
+| `crates/`   | Rust: `crates/pegasus-core/` (protocol schema), `crates/pegasus-host/` (long-lived backend host), `crates/pegasus-agent/` (Rust agent library, not used by the app yet) |
+| `scripts/`  | Repo guards, release, local CI (`scripts/local-ci/`), PR flow (`scripts/pr/`), checker smoke (`scripts/verify/`)                                                        |
+| `tools/`    | One-off benches and equivalence checks                                                                                                                                  |
+| `examples/` | Desktop extension examples (`examples/desktop-extensions/`)                                                                                                             |
+| `docs/`     | Architecture, checks, Rust migration                                                                                                                                    |
+| `video/`    | Remotion marketing video                                                                                                                                                |
+| `patches/`  | pnpm patches for upstream deps                                                                                                                                          |
 
 ## Features
 
