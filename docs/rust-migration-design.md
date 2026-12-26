@@ -246,7 +246,9 @@ process runs.
 insertion order, no spaces, `\n`, non-ASCII unescaped, `/` unescaped, numbers in JS shortest
 round-trip form (use `serde_json` with `preserve_order` + `ryu`-js formatting; integers stay
 integers; `-0` → `0`). A golden test diffs Rust re-serialization of every line of the 55 fixture
-sessions (`D:\pf\fixture`, 256 MB) against the original bytes.
+sessions (`D:\pf\fixture`, 256 MB) against the original bytes. Those sessions are real chats and stay
+on the PC (`PEGASUS_SESSION_FIXTURE`); the repo holds only made-up sessions, written by
+`crates/pegasus-agent/tests/fixtures/make-sessions.mjs`. Never commit a real session, even redacted.
 
 **Flag and parity.** `PEGASUS_AGENT=pi|rust` per session (default `pi`). Parity lane: faux
 provider record/replay — the same recorded provider stream drives both loops; require identical
