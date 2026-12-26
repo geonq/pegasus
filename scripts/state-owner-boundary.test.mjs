@@ -35,6 +35,7 @@ const durableStateOwners = [
       "apps/desktop/electron/remote/remote-desktop-client-preferences.ts",
       // Owns the phone notification settings file (ntfy server, topic, rules).
       "apps/desktop/electron/remote/phone-notifier.ts",
+      "apps/desktop/electron/usage/reset-requests.ts",
       reviewedStore,
       checkpointStore,
     ],
