@@ -1,17 +1,19 @@
-# Contributing to pi-gui
+# Contributing to Pegasus
 
-Thanks for your interest in improving pi-gui. This guide covers local setup, the
+Thanks for your interest in improving Pegasus. This guide covers local setup, the
 test lanes, and what "done" means for a change.
 
 ## Prerequisites
 
-- Node 20+
+- Node 22.19 or newer
+- A stable [Rust](https://rustup.rs) toolchain for the backend host (on Windows with the MSVC build tools)
 - [pnpm](https://pnpm.io), managed through `corepack`; `pnpm-lock.yaml` is the
   authoritative lockfile
 
 ```bash
 corepack enable
 pnpm install
+(cd crates && cargo build -p pegasus-host)
 ```
 
 ## Development loop
@@ -61,7 +63,9 @@ symlink to it). Path-scoped guidance lives in nested `AGENTS.md` files.
 
 ## Pull requests
 
+- Follow the [PR flow](scripts/pr/README.md): local CI, visible evidence and an independent check.
 - Describe what changed and how you verified it.
+- Update every doc the change makes wrong, in the same PR.
 - Make sure `pnpm typecheck`, `pnpm lint`, and the relevant test lane pass.
 - Keep unrelated changes out of the PR.
 

@@ -47,6 +47,27 @@ function globExists(root, pattern) {
   return walk(root, 0);
 }
 
+export function deadLinks(root, files) {
+  const problems = [];
+  for (const file of files) {
+    const text = readFileSync(path.join(root, file), "utf8")
+      .replace(/^\s*(```|~~~)[\s\S]*?^\s*\1/gm, "")
+      .replace(/`[^`\n]*`/g, "");
+    for (const [, target] of text.matchAll(/\]\(([^)#\s]+)(?:#[^)\s]*)?\)/g)) {
+      if (/^([a-z]+:|<|\/)/i.test(target)) continue;
+      if (!existsSync(path.join(root, path.dirname(file), decodeURI(target))))
+        problems.push(`dead link in ${file}: ${target}`);
+    }
+  }
+  return problems;
+}
+
+function trackedMarkdown(root) {
+  return execFileSync("git", ["-C", root, "ls-files", "-z", "*.md"], { encoding: "utf8" })
+    .split("\0")
+    .filter((f) => f && existsSync(path.join(root, f)));
+}
+
 function topLevelDirs(root) {
   let names;
   try {
@@ -92,6 +113,11 @@ export function selfTest() {
       "listed path does not exist: docs/*.txt",
       "listed path does not exist: src/gone.ts",
     ]);
+    writeFileSync(
+      path.join(root, "docs", "x.md"),
+      "[a](../src/a.ts#top) [w](https://x.y) `[c](./no.png)` [b](gone.md)\n",
+    );
+    assert.deepEqual(deadLinks(root, ["docs/x.md"]), ["dead link in docs/x.md: gone.md"]);
     console.log("check-codemap self-test: ok");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -105,7 +131,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const root = path.resolve(
       process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), ".."),
     );
-    const problems = checkCodemap(root);
+    const problems = [...checkCodemap(root), ...deadLinks(root, trackedMarkdown(root))];
     for (const p of problems) console.log(`CODEMAP: ${p}`);
     console.log(
       `CODEMAP check: ${problems.length ? "FAIL" : "ok"} (${problems.length} problem(s))`,

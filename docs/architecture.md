@@ -2,8 +2,6 @@
 
 pi-gui keeps the desktop app, portable contracts, catalogs, and Pi adapter separate. Code is grouped by the component that owns behavior and mutable state. Folder placement alone is not an ownership boundary; types and repository guards enforce the important dependency rules.
 
-The review/capture and custom extension-view additions are **implemented and verified within the documented macOS scope** as of September 22, 2026. The [final verification report](workspace-redesign-verification.md) separates baseline checks, Core Electron, real-provider workflows, external local-package loading and local packaged-app proof from the older [workspace foundation evidence](workspace-redesign-plan.md). It does not claim Windows/Linux validation or a notarized/published release.
-
 ## Execution path
 
 The renderer calls the browser-safe `window.piApp` API exposed by preload. Electron main validates requests and routes them through [IPC registration](../apps/desktop/electron/ipc/register-desktop-ipc.ts). The [window owner](../apps/desktop/electron/windows/window-owner.ts) supplies the sender window's view and target session. Bounded desktop owners perform the operation, and the Pi SDK driver delegates agent execution to upstream Pi.
@@ -16,7 +14,7 @@ Start tracing in [main](../apps/desktop/electron/main.ts), [window owner](../app
 
 The host owns terminals (ConPTY/portable-pty, kept alive 30 s after their window leaves), Git review snapshots and tree diffs, the usage index (every session file read in one streaming pass, cached by size and mtime in `pegasus-usage-cache.json`), the session index, and the remote HTTP API (`POST /v1/invoke`, `GET /v1/events`) for the Mac client and paired phones, which it relays to Electron's per-device brokers. Agent runs, the pi SDK and application state stay in Electron main.
 
-One schema in [`crates/pegasus-core/src/protocol.rs`](../crates/pegasus-core/src/protocol.rs) defines every request, result and event; it generates [`packages/host-protocol/src/generated.ts`](../packages/host-protocol/src/generated.ts), and `pnpm check:protocol` fails when that file is stale. Unknown fields are rejected and every failure carries a typed error code.
+One schema in [`crates/pegasus-core/src/protocol.rs`](../crates/pegasus-core/src/protocol.rs) defines every request, result and event; it generates [`packages/host-protocol/src/generated.ts`](../packages/host-protocol/src/generated.ts), and `pnpm check:protocol` fails when that file is stale. Unknown fields are rejected and every failure carries a typed error code. Protocol 3 adds `state.get`, `state.subscribe` and `state.command` for the planned move of application state into the host ([migration design](rust-migration-design.md)); the desktop does not call them yet. `crates/pegasus-agent` (session writer and Anthropic client) is a library for the planned Rust agent, and nothing in the app uses it yet.
 
 ## Owners and boundaries
 
@@ -67,7 +65,7 @@ Workspace sync, rename, and removal share a per-workspace mutation queue. The qu
 
 [`packages/extension-ui`](../packages/extension-ui/README.md) is the local author helper and browser-safe Chord transport package. It owns registration, mount-context and narrow action types. The Pi adapter's [`desktop-extension-bridge.ts`](../packages/pi-sdk-driver/src/desktop-extension-bridge.ts) injects discovery before Pi loads extensions, matches against the final loaded catalog and sends runtime lifecycle notifications. It does not create frontend hosts or await authored desktop activation/cleanup on Pi's lifecycle path. The helper remains private and is not an npm release or an upstream Pi API.
 
-The Pi adapter stays thin over upstream behavior. Required access to private Pi 0.87.1 APIs is isolated in explicit compatibility seams under [`packages/pi-sdk-driver/src/compat`](../packages/pi-sdk-driver/src/compat): one forces the early session-file rewrite while maintaining Pi's flush bookkeeping, and one persists project-scoped settings. An upstream shape change should fail at these small seams instead of spreading private-runtime assumptions through the driver.
+The Pi adapter stays thin over upstream behavior. Required access to private Pi APIs is isolated in explicit compatibility seams under [`packages/pi-sdk-driver/src/compat`](../packages/pi-sdk-driver/src/compat): one forces the early session-file rewrite while maintaining Pi's flush bookkeeping, one persists project-scoped settings, and one persists a global setting that has no public setter. An upstream shape change should fail at these small seams instead of spreading private-runtime assumptions through the driver.
 
 Do not redeclare package-owned interfaces in ambient vendor files. Validate external data at the package or persistence boundary, then use the trusted contract internally.
 
@@ -91,7 +89,7 @@ The [view host](../apps/desktop/electron/extensions/extension-view-owner.ts) val
 
 Runtime invalidation revokes capabilities before asynchronous cleanup. Backend activation defaults to a 10-second timeout; late activation is disposed. The frame has a 10-second ready deadline and 128-message pre-mount buffers. The transport bounds messages at 2,000,000 encoded characters and pending calls/subscriptions/updates at 256; host actions have a separate 32-pending limit. Disconnect rejects browser waits, while explicit cancellation and backend lifetime remain separate. No unknown-outcome operation is automatically replayed.
 
-The [local author workflow](../examples/desktop-extensions/README.md) covers the file-based [PR Review](../examples/desktop-extensions/pr-review/README.md) and [Test Runs](../examples/desktop-extensions/test-runs/README.md) examples. Browser edits use a checked-in build and Reload view; backend edits use an idle Pi reload. These use Pi's ordinary discovery/trust path without a second installer or marketplace; independently installed local tarballs also passed actual Pi loading. npm publication and a dedicated extension-authoring task button are not implemented. See the [extension design](chord-desktop-extension-design.md) for example limits and the [verification report](workspace-redesign-verification.md) for completed proof.
+The [local author workflow](../examples/desktop-extensions/README.md) covers the file-based [PR Review](../examples/desktop-extensions/pr-review/README.md) and [Test Runs](../examples/desktop-extensions/test-runs/README.md) examples. Browser edits use a checked-in build and Reload view; backend edits use an idle Pi reload. These use Pi's ordinary discovery/trust path without a second installer or marketplace; independently installed local tarballs also passed actual Pi loading. npm publication and a dedicated extension-authoring task button are not implemented. See the [extension design](chord-desktop-extension-design.md) for example limits.
 
 ## Current placement
 

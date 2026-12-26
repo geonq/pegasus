@@ -2,7 +2,7 @@
 
 Codex-style Electron shell for `pi`, with Playwright E2E coverage organized by test lane.
 
-macOS is the primary desktop UI verification target. Pull-request CI runs the Core suite on Linux under Xvfb and pushes to `main` run it on macOS; Windows CI validates packaging only. The Linux run does not establish native macOS behavior.
+macOS is the primary desktop UI verification target. Changes are gated by the [local CI](../../scripts/local-ci/README.md) on Windows, which runs the unit specs and the checker smoke, not the Core suite. The GitHub workflows (Core on Linux and macOS, packaging) are kept from pi-gui but disabled, so run the Core specs your change touches yourself.
 
 ## Setup
 

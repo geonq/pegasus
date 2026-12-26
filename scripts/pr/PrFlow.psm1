@@ -34,4 +34,12 @@ function Test-EvidenceAllowsMerge {
     $null
 }
 
-Export-ModuleMember -Function Get-PrVerdict, Test-VerdictAllowsMerge, Test-EvidenceAllowsMerge
+function Get-DocsNote {
+    param([string[]]$Changed, [string]$Reason)
+    $files = @($Changed | Where-Object { $_ })
+    if ($files.Count) { return "Updated: $($files -join ', ')" }
+    if ([string]::IsNullOrWhiteSpace($Reason)) { throw 'This branch changes no docs. Update the docs it makes wrong, or pass -Docs "<why no doc is affected>".' }
+    "None affected: $($Reason.Trim())"
+}
+
+Export-ModuleMember -Function Get-PrVerdict, Test-VerdictAllowsMerge, Test-EvidenceAllowsMerge, Get-DocsNote
