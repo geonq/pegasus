@@ -79,14 +79,26 @@ export function redeemLimitReset(
   return attempt;
 }
 
+interface ResetTarget {
+  readonly owner: string;
+  readonly send: (request: ResetRequest) => Promise<LimitResetResult>;
+}
+
 async function redeemSaved(
   claudeDir: string,
   accountId: string,
   resetId: string,
 ): Promise<LimitResetResult> {
+  const target =
+    accountId === "openai" ? await codexTarget() : await claudeTarget(claudeDir, accountId);
+  if (!target)
+    return {
+      outcome: "refused",
+      message: "Send one message with this account first, then try again.",
+    };
   let opened: Awaited<ReturnType<typeof openResetRequest>>;
   try {
-    opened = await openResetRequest(claudeDir, accountId, resetId);
+    opened = await openResetRequest(claudeDir, { accountId, owner: target.owner, resetId });
   } catch (error) {
     console.error("[account-limits] reset request not saved", error);
     return {
@@ -97,7 +109,7 @@ async function redeemSaved(
   const { request, repeated } = opened;
   let outcome: LimitResetResult["outcome"] = "refused";
   try {
-    const result = await sendReset(claudeDir, request);
+    const result = await target.send(request);
     outcome = result.outcome;
     return result;
   } finally {
@@ -109,11 +121,19 @@ async function redeemSaved(
   }
 }
 
-async function sendReset(
+async function codexTarget(): Promise<ResetTarget> {
+  const home = process.env.CODEX_HOME || join(homedir(), ".codex");
+  const auth = await readJson<{ tokens?: { account_id?: string } }>(join(home, "auth.json"));
+  return {
+    owner: auth?.tokens?.account_id ?? "",
+    send: ({ resetId, requestId }) => redeemCodexReset(resetId, requestId),
+  };
+}
+
+async function claudeTarget(
   claudeDir: string,
-  { accountId, resetId, requestId }: ResetRequest,
-): Promise<LimitResetResult> {
-  if (accountId === "openai") return redeemCodexReset(resetId, requestId);
+  accountId: string,
+): Promise<ResetTarget | undefined> {
   const slot = /^claude-code-account-([1-5])$/.exec(accountId)?.[1];
   if (!slot) throw new TypeError("This account has no limit resets.");
   const directory = join(claudeDir, `account-${slot}`);
@@ -124,20 +144,16 @@ async function sendReset(
     readJson<{ oauthAccount?: { organizationUuid?: string } }>(join(directory, ".claude.json")),
   ]);
   const auth = credentials?.claudeAiOauth;
+  const accessToken = auth?.accessToken;
   const organizationUuid = profile?.oauthAccount?.organizationUuid;
-  if (!auth?.accessToken || !organizationUuid || (auth.expiresAt ?? 0) < Date.now() + 60_000)
-    return {
-      outcome: "refused",
-      message: "Send one message with this account first, then try again.",
-    };
-  return redeemClaudeReset({
-    accessToken: auth.accessToken,
-    organizationUuid,
-    grantId: resetId,
-    requestId,
-  });
+  if (!accessToken || !organizationUuid || (auth.expiresAt ?? 0) < Date.now() + 60_000)
+    return undefined;
+  return {
+    owner: organizationUuid,
+    send: ({ resetId, requestId }) =>
+      redeemClaudeReset({ accessToken, organizationUuid, grantId: resetId, requestId }),
+  };
 }
-
 /** Each Claude slot the owner signed into: its profile name, and the windows the CLI's own `/usage` reads. */
 export async function readClaudeLimits(claudeDir: string): Promise<AccountLimits[]> {
   const slots = (await readdir(claudeDir).catch(() => [] as string[]))
