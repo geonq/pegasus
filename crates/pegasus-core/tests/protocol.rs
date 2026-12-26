@@ -24,10 +24,19 @@ fn ts_bindings_are_current() {
 
 #[test]
 fn state_command_kinds_equal_the_ipc_handlers() {
-    let path = repo_file("apps/desktop/electron/ipc/register-desktop-ipc.ts");
-    let ts = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
+    let read = |name: &str| {
+        let path = repo_file(&format!("apps/desktop/electron/ipc/{name}"));
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"))
+    };
+    let desktop = read("register-desktop-ipc.ts");
+    let usage = read("usage-requests.ts");
     let mut handled: Vec<String> = Vec::new();
-    for call in ["ipcMain.handle(", "ipcMain.on(", "ipcMain.once("] {
+    for (ts, call) in [
+        (&desktop, "ipcMain.handle("),
+        (&desktop, "ipcMain.on("),
+        (&desktop, "ipcMain.once("),
+        (&usage, "handle("),
+    ] {
         for (at, _) in ts.match_indices(call) {
             let rest = ts[at + call.len()..].trim_start();
             if let Some(key) = rest.strip_prefix("desktopIpc.") {
