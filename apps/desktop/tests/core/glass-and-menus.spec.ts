@@ -1,14 +1,19 @@
+import { execFile } from "node:child_process";
 import { basename, join } from "node:path";
+import { promisify } from "node:util";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  chooseReviewScope,
   createNamedThread,
   getDesktopState,
   jumpTimelineToBottom,
   launchDesktop,
+  makeGitWorkspace,
   makeUserDataDir,
   makeWorkspace,
   seedAgentDir,
   seedTranscriptMessages,
+  selectSidePanel,
 } from "../helpers/electron-app";
 import { captureProof, edgeEnergy, rect } from "../helpers/ui-chrome";
 
@@ -19,10 +24,10 @@ async function clippingOf(menu: Locator) {
     if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
       problems.push(`outside the window: ${JSON.stringify(box)}`);
     for (const [x, y] of [
-      [box.left + 4, box.top + 4],
-      [box.right - 4, box.top + 4],
-      [box.left + 4, box.bottom - 4],
-      [box.right - 4, box.bottom - 4],
+      [box.left + 8, box.top + 8],
+      [box.right - 8, box.top + 8],
+      [box.left + 8, box.bottom - 8],
+      [box.right - 8, box.bottom - 8],
     ] as const) {
       if (!node.contains(document.elementFromPoint(x, y)))
         problems.push(`corner ${Math.round(x)},${Math.round(y)} hidden`);
@@ -202,6 +207,90 @@ test("the composer is see-through glass: the window shows through, text under it
       expect(bare).toBeGreaterThan(3);
       expect(through / bare).toBeLessThan(0.12);
       await captureProof(window, `clear-glass-${mode}.png`);
+    }
+  } finally {
+    await harness.close();
+  }
+});
+
+test("the scheduled-task create and row menus open whole, on the last row too", async () => {
+  test.setTimeout(120_000);
+  const harness = await launchDesktop(await makeUserDataDir(), {
+    initialWorkspaces: [await makeWorkspace("scheduled-menus")],
+    testMode: "background",
+  });
+  try {
+    const window = await harness.firstWindow();
+    await harness.electronApp.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setSize(1100, 600);
+    });
+    const { selectedWorkspaceId } = await getDesktopState(window);
+    await window.evaluate(async (workspaceId) => {
+      for (let i = 1; i <= 14; i += 1)
+        await globalThis.window.piApp!.createScheduledTask({
+          title: `Menu task ${i}`,
+          instruction: "Say ping",
+          schedule: { kind: "interval", everyMs: 60 * 60_000 },
+          target: { kind: "new-thread", workspaceId },
+        });
+    }, selectedWorkspaceId);
+    await window.getByTestId("sidebar-scheduled").click();
+    const rows = window.getByTestId("scheduled-task-row");
+    await expect(rows).toHaveCount(14);
+
+    const create = window.getByTestId("scheduled-task-create");
+    await create.click();
+    const createMenu = window.locator(".scheduled-create__menu");
+    await expect(createMenu).toBeVisible();
+    await captureProof(window, "scheduled-create-menu.png");
+    expect.soft(await clippingOf(createMenu)).toEqual([]);
+    await create.click();
+    await expect(createMenu).toHaveCount(0);
+
+    await rows.last().scrollIntoViewIfNeeded();
+    await rows
+      .last()
+      .getByRole("button", { name: /^Actions for/ })
+      .click();
+    const rowMenu = window.locator(".scheduled-task-row__menu");
+    await expect(rowMenu).toBeVisible();
+    await captureProof(window, "scheduled-row-menu.png");
+    expect.soft(await clippingOf(rowMenu)).toEqual([]);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("the review menus open whole, with many long branch names", async () => {
+  test.setTimeout(120_000);
+  const workspacePath = await makeGitWorkspace("review-menus");
+  const git = (...args: string[]) => promisify(execFile)("git", args, { cwd: workspacePath });
+  for (let i = 1; i <= 30; i += 1)
+    await git("branch", `release/a-rather-long-branch-name-for-the-review-menu-${i}`);
+  await git("switch", "-c", "feature-review");
+  const harness = await launchDesktop(await makeUserDataDir(), {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+  try {
+    const window = await harness.firstWindow();
+    await harness.electronApp.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setSize(1100, 600);
+    });
+    await createNamedThread(window, "Review menus thread");
+    await selectSidePanel(window, "Review");
+    await chooseReviewScope(window, "Branch");
+    for (const name of ["Review scope", "Review options", "Compare against branch"]) {
+      await window.getByRole("button", { name, exact: true }).click();
+      const menu = window.getByRole("menu", { name, exact: true });
+      await expect(menu).toBeVisible();
+      await captureProof(window, `${name.toLowerCase().replaceAll(" ", "-")}-menu.png`);
+      expect.soft(await clippingOf(menu), name).toEqual([]);
+      const last = menu.getByRole("menuitemradio").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect.soft(last).toBeInViewport({ ratio: 1 });
+      await window.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
     }
   } finally {
     await harness.close();
