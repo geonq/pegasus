@@ -309,6 +309,32 @@ test("notify, dismiss, reset and editorText reach the session's extension UI", a
   }
 });
 
+test("editor text from an extension is saved without waiting for a progress save", async () => {
+  const ctx = await createStore();
+  try {
+    const { persistence } = ctx.store as unknown as {
+      persistence: { schedulePersistUiState(delayMs?: number): void };
+    };
+    const delays: (number | undefined)[] = [];
+    persistence.schedulePersistUiState = (delayMs) => {
+      delays.push(delayMs);
+    };
+    await ctx.store.initialize();
+    await expect.poll(() => delays.length, { message: "startup load saves once" }).toBe(1);
+    delays.length = 0;
+    await ctx.store.emitTestSessionEvent(
+      hostUi({ kind: "notify", requestId: "n1", message: "hello" }),
+    );
+    expect(delays).toEqual([]);
+    await ctx.store.emitTestSessionEvent(
+      hostUi({ kind: "editorText", requestId: "e1", text: "from extension" }),
+    );
+    expect(delays).toEqual([undefined]);
+  } finally {
+    await ctx.dispose();
+  }
+});
+
 test("session commands load on open and coalesce a burst of updates into one trailing refresh", async () => {
   const ctx = await createStore();
   try {

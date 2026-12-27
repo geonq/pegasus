@@ -2223,14 +2223,12 @@ export class DesktopAppStore {
           this.startSelectedSessionHydration(event.sessionRef);
         }
       }
-      if (
-        event.type === "runCompleted" ||
-        event.type === "runFailed" ||
-        event.type === "sessionClosed"
-      ) {
+      if (["runCompleted", "runFailed", "sessionClosed"].includes(event.type)) {
         await this.persistence.persistUiState();
       } else if (event.type !== "hostUiRequest") {
         this.persistence.schedulePersistProgress();
+      } else if (event.request.kind === "editorText") {
+        this.persistence.schedulePersistUiState();
       }
     } catch (error) {
       console.error(`[app-store] failed to apply session event ${event.type} for ${key}`, error);
