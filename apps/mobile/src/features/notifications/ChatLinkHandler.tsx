@@ -1,4 +1,9 @@
-import { useNavigation, type NavigationProp } from "@react-navigation/native";
+import {
+  CommonActions,
+  StackActions,
+  useNavigation,
+  type NavigationProp,
+} from "@react-navigation/native";
 import { useEffect, useRef } from "react";
 import { Linking } from "react-native";
 import { parseChatLink } from "../../api/deep-link";
@@ -39,7 +44,14 @@ export function ChatLinkHandler() {
       overlay.toast({ message: "That chat is no longer on your PC.", tone: "danger" });
       return;
     }
-    navigation.navigate("Chat", { ...target, title: session.title });
+    const params: RootStackParamList["Chat"] = { ...target, title: session.title };
+    navigation.dispatch((stack) => {
+      const top = stack.routes[stack.index];
+      const shown = top?.name === "Chat" ? (top.params as RootStackParamList["Chat"]) : null;
+      return shown?.workspaceId === target.workspaceId && shown.sessionId === target.sessionId
+        ? CommonActions.navigate("Chat", params)
+        : StackActions.push("Chat", params);
+    });
   };
   const openRef = useRef(open);
   openRef.current = open;
