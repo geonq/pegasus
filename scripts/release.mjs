@@ -22,6 +22,7 @@ const desktopDir = path.join(repoDir, "apps", "desktop");
 const REMOTE = "geonq";
 const REPO = "geonq/pegasus";
 const MAC_REPO = "Pi/pi-gui-release-1.0.21";
+const MAC_BUILD = "Pi/pegasus-release-build";
 const STEPS = [
   "preflight",
   "check",
@@ -281,13 +282,15 @@ const steps = {
     const zip = `Pegasus-${ctx.version}-arm64-mac.zip`;
     // Version and sha come from validated values; the script travels over stdin, not a shell argument.
     const script = `set -euo pipefail
-export PATH="$HOME/Pi/pi-gui-attachments/node_modules/.bin:$HOME/Pi/pi-gui-attachments/apps/desktop/node_modules/.bin:$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
-export CSC_IDENTITY_AUTO_DISCOVERY=false
-cd "$HOME/Pi/pi-gui-attachments"
-before=$(git rev-parse HEAD)
-git merge --ff-only windows-sync
+build="$HOME/${MAC_BUILD}"
+seed="$HOME/Pi/pi-gui-attachments"
+export PATH="$build/node_modules/.bin:$build/apps/desktop/node_modules/.bin:$HOME/.cargo/bin:/opt/homebrew/bin:$PATH:$seed/node_modules/.bin"
+export CI=1 CSC_IDENTITY_AUTO_DISCOVERY=false
+if [ -e "$build/.git" ]; then git -C "$build" checkout --force --detach ${sha}
+else git -C "$HOME/${MAC_REPO}" worktree add --detach "$build" ${sha}; fi
+cd "$build"
 test "$(git rev-parse HEAD)" = "${sha}"
-if ! git diff --quiet "$before" HEAD -- pnpm-lock.yaml; then pnpm install --frozen-lockfile; fi
+pnpm install --frozen-lockfile
 (cd crates && export PEGASUS_APP_VERSION=${ctx.version} && cargo test --release -p pegasus-core -p pegasus-host && cargo build --release -p pegasus-host && test "$(target/release/pegasus-host --version)" = "pegasus-host ${ctx.version}")
 cd apps/desktop
 rm -rf release/mac-arm64
