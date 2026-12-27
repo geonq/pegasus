@@ -22,6 +22,12 @@ pub struct Palette {
     pub overlay_subtle: Color,
     pub overlay_hover: Color,
     pub surface_overlay_muted: Color,
+    pub surface_muted: Color,
+    pub link: Color,
+    pub code_inline_bg: Color,
+    pub code_block_bg: Color,
+    pub code_ink: Color,
+    pub code_border: Color,
 }
 
 pub fn color(c: Rgba) -> Color {
@@ -68,6 +74,12 @@ impl Palette {
             overlay_subtle: strong.alpha(0.04),
             overlay_hover: strong.alpha(0.06),
             surface_overlay_muted: color(t.surface_overlay_muted),
+            surface_muted: glass(t.surface_muted, t.surface_muted_glass),
+            link: color(t.link),
+            code_inline_bg: color(t.code_inline_bg),
+            code_block_bg: color(t.code_block_bg),
+            code_ink: color(t.code_ink),
+            code_border: color(t.code_border),
         }
     }
 }

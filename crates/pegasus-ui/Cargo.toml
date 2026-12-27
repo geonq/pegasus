@@ -9,5 +9,6 @@ description = "Native Pegasus desktop UI."
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 pegasus-core = { path = "../pegasus-core" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "84c442d34776d0c3dd258e0d555aa613fba2e272" }
+rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "84c442d34776d0c3dd258e0d555aa613fba2e272", features = ["markdown"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
