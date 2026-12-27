@@ -67,25 +67,17 @@
 }
 
 .review-menu__popover {
-  top: calc(100% + 6px);
-  z-index: 20;
+  position: fixed;
+  right: auto;
+  z-index: 40;
   min-width: 200px;
-  /* A long folder or branch name wraps; it never pushes the menu out of the panel. */
   width: max-content;
   max-width: min(300px, 80vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: 0;
   padding: var(--space-1);
   border-radius: var(--radius-xl);
-}
-
-.review-menu__popover--start {
-  right: auto;
-  left: 0;
-}
-
-.review-menu__popover--end {
-  right: 0;
-  left: auto;
 }
 
 .review-menu__item {

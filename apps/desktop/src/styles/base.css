@@ -22,17 +22,19 @@
   /* Acrylic for everything floating over content (polish.css): a blur strong enough that text
      behind turns into a smear, a faint grain, and a light top edge. */
   --float-blur: url("#float-blur");
+  --clear-glass: url("#clear-glass");
   --float-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --float-highlight: rgb(255 255 255 / 0.1);
   --float-rim: rgb(255 255 255 / 0.08);
 }
 
 :root {
-  --composer-lift: rgb(255 255 255 / 0.08);
+  /* why: faint: over transparent window glass 6% white already read as a grey slab (owner). */
+  --composer-lift: rgb(255 255 255 / 0.015);
 }
 
 :root:not(.dark) {
-  --composer-lift: rgb(255 255 255 / 0.45);
+  --composer-lift: rgb(255 255 255 / 0.4);
   --float-highlight: rgb(255 255 255 / 0.7);
   --float-rim: rgb(0 0 0 / 0.08);
 }

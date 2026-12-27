@@ -8,6 +8,7 @@ import {
   filterScheduledTasks,
   formatScheduledTaskRowMeta,
 } from "../../../contracts/scheduled-tasks";
+import { useAnchoredDropdown } from "../../ui/anchored-dropdown";
 import { ErrorText } from "../../ui/error-text";
 import type { PiDesktopApi } from "../../../contracts/ipc";
 import type { Dispatch, SetStateAction } from "react";
@@ -47,6 +48,8 @@ export function ScheduledTasksView({
   const [filter, setFilter] = useState<ScheduledTaskFilter>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [menuTaskId, setMenuTaskId] = useState<string | undefined>();
+  const createMenuRef = useAnchoredDropdown<HTMLDivElement>(createOpen && "create", "below", "end");
+  const rowMenuRef = useAnchoredDropdown<HTMLDivElement>(menuTaskId ?? false, "below", "end");
   const visible = useMemo(() => filterScheduledTasks(tasks, filter, query), [tasks, filter, query]);
 
   return (
@@ -71,7 +74,11 @@ export function ScheduledTasksView({
               Create
             </button>
             {createOpen ? (
-              <div className="workspace-menu scheduled-create__menu" role="menu">
+              <div
+                className="workspace-menu scheduled-create__menu"
+                ref={createMenuRef}
+                role="menu"
+              >
                 <button
                   className="workspace-menu__item"
                   data-testid="scheduled-task-create-with-pi"
@@ -174,7 +181,11 @@ export function ScheduledTasksView({
                   <MoreIcon />
                 </button>
                 {menuTaskId === task.id ? (
-                  <div className="workspace-menu scheduled-task-row__menu" role="menu">
+                  <div
+                    className="workspace-menu scheduled-task-row__menu"
+                    ref={rowMenuRef}
+                    role="menu"
+                  >
                     {task.status === "paused" ? (
                       <button
                         className="workspace-menu__item"

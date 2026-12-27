@@ -24,6 +24,26 @@
         <feFlood style="flood-color: var(--main)" result="base" />
         <feComposite in="blur" in2="base" operator="over" />
       </filter>
+      <!--
+        Clear glass for the composer and the chrome docked with it (base.css --clear-glass): the
+        window shows through untouched, and only where something is drawn behind (text, cards,
+        alpha above ~0.6) does an opaque smear of it cover the sharp original.
+      -->
+      <filter id="clear-glass" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+        <feGaussianBlur edgeMode="duplicate" in="SourceGraphic" result="blur" stdDeviation="14" />
+        <feComponentTransfer in="blur" result="smear">
+          <feFuncA tableValues="1 1" type="table" />
+        </feComponentTransfer>
+        <feComponentTransfer in="SourceAlpha" result="ink">
+          <feFuncA tableValues="0 0 0 0 0 0 1 1 1 1" type="discrete" />
+        </feComponentTransfer>
+        <feMorphology in="ink" operator="dilate" radius="6" result="wide" />
+        <feGaussianBlur in="wide" result="soft" stdDeviation="6" />
+        <feComponentTransfer in="soft" result="mask">
+          <feFuncA slope="2" type="linear" />
+        </feComponentTransfer>
+        <feComposite in="smear" in2="mask" operator="in" />
+      </filter>
     </svg>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

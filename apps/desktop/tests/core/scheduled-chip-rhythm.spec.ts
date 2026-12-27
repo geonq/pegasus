@@ -13,7 +13,7 @@ import { captureProof, rect } from "../helpers/ui-chrome";
 
 const TIMELINE_GAP = 16;
 
-test("the scheduled-task chip keeps the timeline's row gap and the transcript column width", async () => {
+test("the scheduled-task chip docks above the composer at its width; transcript rows keep their gap", async () => {
   test.setTimeout(90_000);
   const userDataDir = await makeUserDataDir();
   const agentDir = join(userDataDir, "agent");
@@ -42,19 +42,16 @@ test("the scheduled-task chip keeps the timeline's row gap and the transcript co
     const chip = window.getByTestId("scheduled-task-chip");
     await expect(chip).toBeVisible();
 
-    const marginTop = await chip.evaluate((node) => getComputedStyle(node).marginTop);
-    expect(marginTop).toBe(`${TIMELINE_GAP}px`);
-    // Rows are spaced by the same gap.
     const rows = window.locator(".timeline__virtual-row");
     const first = await rect(rows.nth(0));
     const second = await rect(rows.nth(1));
     expect(Math.round(second.y - (first.y + first.height))).toBe(TIMELINE_GAP);
 
-    // Same column as the transcript.
-    const transcript = await rect(window.getByTestId("transcript"));
+    const composer = await rect(window.getByTestId("composer-surface"));
     const box = await rect(chip);
-    expect(Math.round(box.x)).toBe(Math.round(transcript.x));
-    expect(Math.round(box.width)).toBe(Math.round(transcript.width));
+    expect(Math.round(box.x)).toBe(Math.round(composer.x));
+    expect(Math.round(box.width)).toBe(Math.round(composer.width));
+    expect(box.y + box.height).toBeLessThanOrEqual(composer.y);
     await captureProof(window, "05-scheduled-chip.png");
   } finally {
     await harness.close();

@@ -1799,15 +1799,14 @@ export default function App() {
                 </div>
               </section>
 
-              {scheduledBinding ? (
-                <ScheduledTaskChip
-                  task={scheduledBinding}
-                  onOpen={() => setScheduledEditor({ mode: "edit", taskId: scheduledBinding.id })}
-                />
-              ) : null}
-
               <ComposerPanel
                 key={selectedSessionKey}
+                dockedAbove={
+                  <ScheduledTaskChip
+                    task={scheduledBinding}
+                    onOpen={(taskId) => setScheduledEditor({ mode: "edit", taskId })}
+                  />
+                }
                 chatKey={selectedSessionKey}
                 onParkedDraft={clearParkedDraft}
                 onRestoreParkedDraft={restoreParkedDraft}

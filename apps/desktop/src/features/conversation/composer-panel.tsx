@@ -48,6 +48,7 @@ import type { ExtensionDockModel } from "../extensions/extension-session-ui";
 
 interface ComposerPanelProps {
   readonly preparingTaskDraft?: boolean;
+  readonly dockedAbove?: ReactNode;
   /** Parked drafts are kept per chat under this key. */
   readonly chatKey: string;
   readonly onParkedDraft: () => void;
@@ -116,6 +117,7 @@ interface ComposerPanelProps {
 
 export function ComposerPanel({
   preparingTaskDraft = false,
+  dockedAbove,
   chatKey,
   onParkedDraft,
   onRestoreParkedDraft,
@@ -186,6 +188,7 @@ export function ComposerPanel({
     <footer className="composer" aria-busy={preparingTaskDraft} ref={footerRef}>
       <div className="conversation conversation--composer" inert={preparingTaskDraft}>
         <ExtensionNotices notices={extensionNotices} />
+        {dockedAbove}
         {/* The libraries.dev beam travels around the composer while a request or task runs. */}
         <ActivityBeam
           active={running || preparingTaskDraft}

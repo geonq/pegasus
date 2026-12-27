@@ -83,13 +83,17 @@ export function useAnchoredDropdown<T extends HTMLElement>(
       node.style.bottom = placed.side === "above" ? `${placed.offset}px` : "auto";
       node.style.maxHeight = `${Math.min(cssMax, placed.maxHeight)}px`;
     };
+    // why: a scrolled container moves the trigger; the dropdown follows it. Its own list scrolling
+    // moves nothing, and re-measuring would lift the height cap and snap that list to the top.
+    const follow = (event: Event) => {
+      if (!(event.target instanceof Node && node.contains(event.target))) place();
+    };
     place();
     window.addEventListener("resize", place);
-    // A scrolled container moves the trigger; the dropdown follows it.
-    window.addEventListener("scroll", place, true);
+    window.addEventListener("scroll", follow, true);
     return () => {
       window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("scroll", follow, true);
     };
   }, [openKey, prefer, align]);
   return ref;

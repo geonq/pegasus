@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useAnchoredDropdown } from "../../ui/anchored-dropdown";
 import { CheckIcon } from "../../ui/icons";
 
 export interface ReviewMenuOption {
@@ -41,6 +42,7 @@ export function ReviewMenu({
   const valueId = useId();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useAnchoredDropdown<HTMLDivElement>(open && "menu", "below", align);
 
   useEffect(() => {
     if (!open) return;
@@ -84,7 +86,8 @@ export function ReviewMenu({
       </button>
       {open ? (
         <div
-          className={`workspace-menu review-menu__popover review-menu__popover--${align} ${popoverClassName}`}
+          className={`workspace-menu review-menu__popover ${popoverClassName}`}
+          ref={popoverRef}
           role="menu"
           aria-label={label}
         >

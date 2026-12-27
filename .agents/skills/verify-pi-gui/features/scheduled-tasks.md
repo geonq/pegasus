@@ -8,7 +8,7 @@ Users create local on-device schedules from the Scheduled sidebar, a thread menu
 - `scheduled-interview`: Create with pi prefills the interview draft and does not send.
 - `scheduled-fire`: a due task sends its instruction and labels **Sent by scheduled task**.
 - `scheduled-tool`: `create_scheduled_task` / `list_scheduled_tasks` / `update_scheduled_task` mutate the same records. Settings > Skills and extensions > Extensions > pi-gui tools has an "Enable Scheduled tasks" switch; off, the agent has no scheduled-task tools. No spec turns it off.
-- `scheduled-chip`: a thread bound to a task that is not completed shows `scheduled-task-chip` with an Open button; only its visibility is covered, in `scheduled-tasks.spec.ts`.
+- `scheduled-chip`: a thread bound to a task that is not completed shows `scheduled-task-chip` with an Open button, docked above the composer in the same glass. Covered: visibility in `scheduled-tasks.spec.ts`, position and width in `scheduled-chip-rhythm.spec.ts`, material in `glass-and-menus.spec.ts`. The Open button is not covered.
 
 ## How to get to it (user POV)
 
