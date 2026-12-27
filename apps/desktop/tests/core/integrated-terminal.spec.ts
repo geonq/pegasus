@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { defaultTerminalCwd } from "../../electron/platform/terminal-cwd";
 import {
   createNamedThread,
   desktopShortcut,
@@ -44,9 +45,12 @@ test("opens task terminals with persistent output and independent shell tabs", a
     await expect(terminal.locator(".xterm-rows")).toContainText("PI_TERMINAL_OK", {
       timeout: 15_000,
     });
-    await expect(terminal.locator(".xterm-rows")).toContainText(basename(workspacePath), {
-      timeout: 15_000,
-    });
+    await expect(terminal.locator(".xterm-rows")).toContainText(
+      basename(defaultTerminalCwd(workspacePath)),
+      {
+        timeout: 15_000,
+      },
+    );
 
     await window.keyboard.press(desktopShortcut("J"));
     await expect(terminal).toHaveCount(0);
@@ -59,8 +63,6 @@ test("opens task terminals with persistent output and independent shell tabs", a
     );
 
     await createNamedThread(window, "Terminal other thread");
-    await expect(window.getByTestId("integrated-terminal")).toHaveCount(0);
-    await window.keyboard.press(desktopShortcut("J"));
     await expect(window.getByTestId("integrated-terminal")).toBeVisible();
     await expect(
       window.getByTestId("integrated-terminal").locator(".xterm-rows"),
@@ -152,7 +154,7 @@ test("pastes clipboard text into the integrated terminal once", async () => {
     await expect(terminal).toBeVisible();
     await terminal.locator(".xterm").click();
     await expect(terminal.locator(".xterm-rows")).toContainText(
-      new RegExp(`${escapeRegExp(basename(workspacePath))}|[#$%]\\s*$`),
+      new RegExp(`${escapeRegExp(basename(defaultTerminalCwd(workspacePath)))}|[#$%]\\s*$`),
       { timeout: 15_000 },
     );
 
@@ -194,7 +196,7 @@ test("writes an oversized terminal paste in chunks instead of dropping it", asyn
     await expect(terminal).toBeVisible();
     await terminal.locator(".xterm").click();
     await expect(terminal.locator(".xterm-rows")).toContainText(
-      new RegExp(`${escapeRegExp(basename(workspacePath))}|[#$%]\\s*$`),
+      new RegExp(`${escapeRegExp(basename(defaultTerminalCwd(workspacePath)))}|[#$%]\\s*$`),
       { timeout: 15_000 },
     );
 

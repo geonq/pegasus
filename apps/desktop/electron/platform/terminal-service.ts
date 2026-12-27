@@ -12,6 +12,7 @@ import type {
 } from "../../contracts/ipc";
 import { desktopIpc } from "../../contracts/ipc";
 import { appendTerminalReplay } from "../../contracts/terminal-model";
+import { defaultTerminalCwd } from "./terminal-cwd";
 
 /**
  * Integrated terminals. The processes live in the Rust host (crates/pegasus-host: ConPTY on
@@ -447,7 +448,7 @@ export class TerminalService {
       workspaceRootKey,
       workspaceId,
       terminalScopeId: normalizedScopeId,
-      cwd: workspaceRootKey,
+      cwd: defaultTerminalCwd(workspaceRootKey),
       activeSessionId: undefined,
       sessionIds: [],
     };

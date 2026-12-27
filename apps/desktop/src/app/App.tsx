@@ -87,6 +87,7 @@ import { UsageView } from "../features/usage/usage-view";
 import { StatusBar } from "../features/status-bar/status-bar";
 
 import { useWorkbenchWidth } from "../features/workbench/use-workbench-width";
+import { usePanelMotion } from "./use-panel-motion";
 
 import type { WorkspaceFileLine } from "../features/conversation/workspace-file-line";
 
@@ -439,6 +440,12 @@ export default function App() {
   const sidePanelAvailable = snapshot?.activeView === "threads" && Boolean(workbenchTarget);
 
   const sidePanelVisible = sidePanelAvailable && workbench.view.visibility === "visible";
+  const panels = usePanelMotion({
+    sidePanelVisible,
+    sidePanelAvailable,
+    sidebarOpen: !snapshot?.sidebarCollapsed,
+    ready: Boolean(snapshot),
+  });
 
   // Where no thread workbench applies (New thread, or no thread selected), the panel shows only Agents.
 
@@ -1295,17 +1302,10 @@ export default function App() {
     }
   };
 
-  const mainClassName = [
-    "main",
-
-    sidePanelVisible || agentsAsideVisible || projectFilesVisible ? "main--with-side-panel" : "",
-
-    snapshot.startupDiagnostics.length > 0 ? "main--with-startup-diagnostics" : "",
-  ]
-
-    .filter(Boolean)
-
-    .join(" ");
+  const mainClassName = panels.mainClassName(
+    agentsAsideVisible || projectFilesVisible,
+    snapshot.startupDiagnostics.length > 0,
+  );
 
   const handleSetSessionModel = (provider: string, modelId: string) => {
     if (!selectedWorkspace || !selectedSession) {
@@ -1519,11 +1519,9 @@ export default function App() {
     );
   }
 
-  const shellClassName = `shell${snapshot.sidebarCollapsed ? " shell--sidebar-collapsed" : ""}`;
-
   return (
-    <div className={shellClassName}>
-      {!snapshot.sidebarCollapsed ? (
+    <div className={panels.shellClassName}>
+      {panels.sidebarMounted ? (
         <Sidebar
           activeView={snapshot.activeView}
           selectedWorkspace={selectedWorkspace}
@@ -2009,9 +2007,9 @@ export default function App() {
           </aside>
         ) : null}
 
-        {sidePanelVisible && selectedWorkspace && selectedSession ? (
+        {panels.sidePanelMounted && selectedWorkspace && selectedSession ? (
           <Workbench
-            view={workbench.view}
+            view={sidePanelVisible ? workbench.view : { ...workbench.view, visibility: "visible" }}
             platform={api?.platform ?? "linux"}
             tabHintsVisible={sidePanelTabHintsVisible}
             onResize={workbenchWidth.setWidth}

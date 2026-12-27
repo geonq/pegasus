@@ -182,7 +182,7 @@ test("adds singleton tool tabs, closes to a neighbor, and keeps an empty chooser
   }
 });
 
-test("restores each task's tabs and draft through Settings, switching, and restart", async () => {
+test("the panel stays as it is across tasks, Settings and restart; files and drafts stay per task", async () => {
   test.setTimeout(90_000);
   const fixture = await prepareWorkspace();
   const options = {
@@ -200,15 +200,8 @@ test("restores each task's tabs and draft through Settings, switching, and resta
     await window.getByTestId("composer").fill("Draft for task A");
 
     await selectSession(window, TASK_B);
-    await expect(window.getByTestId("workbench")).toHaveCount(0);
-    await openWorkbench(window);
-    await expectActiveTool(window, "Agents");
-    await window
-      .getByRole("tablist", { name: "Workspace tools" })
-      .getByRole("tab", { name: "Review", exact: true })
-      .click();
-    await expectActiveTool(window, "Review");
-    await expect(window.getByRole("tab", { name: "Files", exact: true })).toHaveCount(0);
+    await expectActiveTool(window, "Files");
+    await expect(window.getByTestId("file-workbench-tab")).toHaveCount(0);
     await addTool(window, "Terminal");
     await window.getByTestId("composer").fill("Draft for task B");
     await window.keyboard.press(desktopShortcut(","));
@@ -224,12 +217,18 @@ test("restores each task's tabs and draft through Settings, switching, and resta
     await expectActiveTool(window, "Terminal");
 
     await selectSession(window, TASK_A);
-    await expectActiveTool(window, "Files");
+    await expectActiveTool(window, "Terminal");
     await expect(window.getByTestId("composer")).toHaveValue("Draft for task A");
+    await window
+      .getByRole("tablist", { name: "Workspace tools" })
+      .getByRole("tab", { name: "Files", exact: true })
+      .click();
     await expect(window.getByTestId("file-workbench-preview")).toContainText("Alpha target line");
     await window.getByTestId("toggle-side-panel").click();
+    await expect(window.getByTestId("workbench")).toHaveCount(0);
     await selectSession(window, TASK_B);
-    await expectActiveTool(window, "Terminal");
+    await expect(window.getByTestId("composer")).toHaveValue("Draft for task B");
+    await expect(window.getByTestId("workbench")).toHaveCount(0);
     await selectSession(window, TASK_A);
     await expect(window.getByTestId("workbench")).toHaveCount(0);
 
@@ -243,7 +242,7 @@ test("restores each task's tabs and draft through Settings, switching, and resta
     await expectActiveTool(window, "Files");
     await expect(window.getByTestId("file-workbench-preview")).toContainText("Alpha target line");
     await selectSession(window, TASK_B);
-    await expectActiveTool(window, "Terminal");
+    await expectActiveTool(window, "Files");
     await expect(window.getByTestId("composer")).toHaveValue("Draft for task B");
   } finally {
     await harness.close();
@@ -302,11 +301,14 @@ test("an invalid or orphaned task layout does not block other saved UI state", a
     await expectActiveTool(window, "Terminal");
     await expect(
       window.getByRole("tablist", { name: "Workspace tools" }).getByRole("tab"),
-    ).toHaveText(["Agents", "Review", "Terminal"]);
+    ).toHaveText(["Agents", "Review", "Files", "Terminal"]);
     await expect(window.getByTestId("composer")).toHaveValue("Draft for task B");
     await expect.poll(async () => Object.keys(await savedLayouts())).toEqual([layoutB]);
     await selectSession(window, TASK_A);
-    await addTool(window, "Terminal");
+    await window
+      .getByRole("tablist", { name: "Workspace tools" })
+      .getByRole("tab", { name: "Review", exact: true })
+      .click();
     await expect
       .poll(async () => Object.keys(await savedLayouts()).sort())
       .toEqual([layoutA, layoutB].sort());

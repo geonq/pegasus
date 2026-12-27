@@ -257,7 +257,7 @@ button.window-controls__button:not(:disabled):active {
 .sidebar-toggle {
   -webkit-app-region: no-drag;
   position: absolute;
-  top: 11px;
+  top: calc(var(--float-gap, 8px) + (var(--chrome-bar-height) - var(--titlebar-toggle-size)) / 2);
   left: var(--titlebar-toggle-left);
   z-index: 80;
 }
@@ -265,7 +265,7 @@ button.window-controls__button:not(:disabled):active {
 .sidebar-toggle__button {
   width: var(--titlebar-toggle-size);
   height: var(--titlebar-toggle-size);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   color: var(--fg-soft);
   background: var(--surface-overlay-muted);
 }
