@@ -257,7 +257,6 @@ test("the scheduled-task create and row menus open whole, on the last row too", 
     await captureProof(window, "scheduled-row-menu.png");
     expect.soft(await clippingOf(rowMenu)).toEqual([]);
 
-    // The menus sit above the editor's backdrop, so opening the editor must close them.
     const editor = window.getByTestId("scheduled-task-editor");
     await rows.last().locator(".scheduled-task-row__body").click();
     await expect(editor).toBeVisible();

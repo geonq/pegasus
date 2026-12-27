@@ -124,7 +124,6 @@
   gap: var(--space-4);
 }
 
-/* The window's own buttons sit over this corner; keep Close below them. */
 :is([data-platform="win32"], [data-pane]) .scheduled-editor {
   padding-top: calc(var(--chrome-bar-height) + var(--space-2));
 }
