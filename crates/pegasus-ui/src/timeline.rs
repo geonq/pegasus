@@ -1,6 +1,6 @@
 //! The chat transcript. Port of `timeline-item.tsx`; sizes come from `timeline.css`.
 
-use rune::{Color, El, TextStyle, col, row, text};
+use rune::{Color, Cx, El, TextStyle, col, row, text};
 use rune_kit_core::{Kit, Markdown, MarkdownStyle};
 
 use crate::palette::Palette;
@@ -37,6 +37,7 @@ pub fn markdown_style(p: &Palette, kit: &Kit, dark: bool) -> MarkdownStyle {
         .link_underline(Color::TRANSPARENT)
         .link_hover(p.link)
         .inline_code_font(0.92, 400.0)
+        .inline_code_pad(BASE * 0.92 * 0.38)
         .inline_code_bg(p.code_inline_bg)
         .inline_code_text(p.code_ink)
         .shortcut_keycaps(false)
@@ -57,7 +58,8 @@ pub fn markdown_style(p: &Palette, kit: &Kit, dark: bool) -> MarkdownStyle {
         .table_column_rules(Some(p.line))
         .table_radius(0.0)
         .table_tabular_figures(false)
-        .table_cell_padding(10.0, 6.0)
+        // Rune's rules are half a point; the padding makes up the rest of the 1px collapsed borders.
+        .table_cell_padding(10.5, 6.25)
         .table_margin(0.0, GAP);
     (1..=6u8).zip(HEADINGS).fold(style, |style, (level, (size, margin))| {
         let size = BASE * size;
@@ -122,7 +124,18 @@ impl<'a> Look<'a> {
         Some(el.key(r.id().to_owned()))
     }
 
-    pub fn view(&self, rows: &[Row]) -> El {
-        col().key("timeline").w_full().max_w(MEASURE).gap(16.0).children(rows.iter().filter_map(|r| self.row(r)))
+    /// Row heights round up to whole points, as `measureRow` does in `use-timeline-viewport.ts`.
+    pub fn view<S>(&self, cx: &Cx<S>, rows: &[Row]) -> El {
+        let rows = rows.iter().filter_map(|r| {
+            let slot = format!("slot:{}", r.id());
+            let content = self.row(r)?;
+            let height = cx.layout_size(r.id()).map(|[_, h]| (h - 0.01).ceil().max(1.0));
+            let el = col().key(slot).w_full().min_w(0.0).child(content);
+            Some(match height {
+                Some(h) => el.h(h),
+                None => el,
+            })
+        });
+        col().key("timeline").w_full().max_w(MEASURE).gap(16.0).children(rows)
     }
 }

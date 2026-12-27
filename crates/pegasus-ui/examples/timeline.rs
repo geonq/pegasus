@@ -18,10 +18,10 @@ fn init() -> Chat {
     Chat { state: DesktopAppState::default(), items }
 }
 
-fn view(s: &Chat, _: &mut Cx<Chat>) -> El {
+fn view(s: &Chat, cx: &mut Cx<Chat>) -> El {
     let p = Palette::new(&s.state, true);
     let rows = timeline_model::build(&s.items, &Options::default());
-    col().w_full().h_full().fill(p.main).child(Look::new(&p, true).view(&rows))
+    col().w_full().h_full().fill(p.main).child(Look::new(&p, true).view(cx, &rows))
 }
 
 fn main() {
