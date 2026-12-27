@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { defaultTerminalCwd } from "../../electron/platform/terminal-cwd";
@@ -215,13 +215,16 @@ test("writes an oversized terminal paste in chunks instead of dropping it", asyn
     // about the paste arriving whole, not about EOF.
     const receiverReady = "PI_TERMINAL_RECEIVER_READY";
     const receiverDone = "PI_TERMINAL_RECEIVER_DONE";
+    const payloadPath = join(workspacePath, "payload.txt");
+    const receiverPath = join(workspacePath, "receiver.cjs");
     const receiverScript = [
       'const fs = require("node:fs")',
       'let tail = ""',
-      'process.stdin.on("data", (d) => { fs.appendFileSync("payload.txt", d); tail = (tail + d).slice(-32); if (tail.includes("ENDMARKER")) process.exit(0); })',
-      'process.stdout.write("PI_TERMINAL_RECEIVER_" + "READY\\n")',
-    ].join(";");
-    await window.keyboard.type(`node -e '${receiverScript}'; echo PI_TERMINAL_RECEIVER_""DONE`);
+      `process.stdin.on("data", (d) => { fs.appendFileSync(${JSON.stringify(payloadPath)}, d); tail = (tail + d).slice(-32); if (tail.includes("ENDMARKER")) { process.stdout.write("${receiverDone}\\n"); process.exit(0); } })`,
+      `process.stdout.write("${receiverReady}\\n")`,
+    ].join(";\n");
+    await writeFile(receiverPath, receiverScript);
+    await window.keyboard.type(`node "${receiverPath.replaceAll("\\", "/")}"`);
     await window.keyboard.press("Enter");
     await expect(terminal.locator(".xterm-rows")).toContainText(receiverReady, { timeout: 15_000 });
 
@@ -231,7 +234,6 @@ test("writes an oversized terminal paste in chunks instead of dropping it", asyn
     await window.keyboard.press(TERMINAL_PASTE_SHORTCUT);
     // Check the receiver's file, not the terminal: drawing 192 KB of echo lags far behind
     // the PTY when several test apps share the machine.
-    const payloadPath = join(workspacePath, "payload.txt");
     await expect
       .poll(() => readFile(payloadPath, "utf8").catch(() => ""), { timeout: 60_000 })
       .toContain("ENDMARKER");

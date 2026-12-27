@@ -12,7 +12,7 @@ import type {
 } from "../../contracts/ipc";
 import { desktopIpc } from "../../contracts/ipc";
 import { appendTerminalReplay } from "../../contracts/terminal-model";
-import { defaultTerminalCwd } from "./terminal-cwd";
+import { changeDirectoryLine, defaultTerminalCwd } from "./terminal-cwd";
 
 /**
  * Integrated terminals. The processes live in the Rust host (crates/pegasus-host: ConPTY on
@@ -174,7 +174,6 @@ export class TerminalService {
       .commands;
   }
 
-  /** The host types the saved command into this window's terminal and presses Enter. */
   async runQuickCommand(
     webContents: WebContents,
     workspaceId: string,
@@ -185,6 +184,13 @@ export class TerminalService {
     const hostId = session.hostId;
     if (!hostId || session.status !== "running") throw new Error("This terminal is not running.");
     const host = await this.requireHost();
+    const projectRoot = this.requireRoot(session.rootKey).workspaceRootKey;
+    if (session.cwd !== projectRoot) {
+      const line = changeDirectoryLine(session.shell, projectRoot);
+      if (!line)
+        throw new Error("Quick commands cannot switch to the project folder in this shell.");
+      await host.call("terminal.write", { id: hostId, data: `${line}\r` });
+    }
     await host.call("quickCommands.run", {
       project: this.projectKey(workspaceId),
       id,

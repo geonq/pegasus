@@ -4,7 +4,6 @@ import {
 } from "../../../contracts/workbench";
 import { initialWorkbenchView } from "./workbench-state";
 
-/** The side panel's own state: open or closed and which tabs. The same for every chat in a window. */
 export type WorkbenchShell = Pick<TaskWorkbenchTemplate, "visibility" | "tools" | "selection">;
 
 const STORAGE_KEY = "pi-gui.workbench-shell";
@@ -13,7 +12,6 @@ export function shellOf(view: TaskWorkbenchTemplate): WorkbenchShell {
   return { visibility: view.visibility, tools: view.tools, selection: view.selection };
 }
 
-/** Per-chat content (files, review) keeps its own values; the shell comes from the window. */
 export function withShell(
   view: TaskWorkbenchTemplate,
   shell: WorkbenchShell,

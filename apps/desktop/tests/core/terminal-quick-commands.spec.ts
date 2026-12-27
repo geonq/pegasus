@@ -39,7 +39,9 @@ test("saves quick commands per project in the host and runs one in the terminal"
     // Edit renames it and changes the command.
     await strip.getByRole("button", { name: "Edit", exact: true }).click();
     await strip.getByLabel("Name", { exact: true }).fill("Greet");
-    await strip.getByLabel("Command", { exact: true }).fill("echo QUICK_CMD_EDITED");
+    await strip
+      .getByLabel("Command", { exact: true })
+      .fill("echo QUICK_CMD_EDITED> quick-proof.txt");
     await strip.getByRole("button", { name: "Save", exact: true }).click();
     await expect(strip.getByTestId("quick-command")).toHaveText(["Greet"]);
 
@@ -48,7 +50,12 @@ test("saves quick commands per project in the host and runs one in the terminal"
       await readFile(join(userDataDir, "agent", "pegasus-quick-commands.json"), "utf8"),
     ) as { projects: Record<string, { name: string; command: string }[]> };
     expect(Object.values(saved.projects)).toEqual([
-      [expect.objectContaining({ name: "Greet", command: "echo QUICK_CMD_EDITED" })],
+      [
+        expect.objectContaining({
+          name: "Greet",
+          command: "echo QUICK_CMD_EDITED> quick-proof.txt",
+        }),
+      ],
     ]);
 
     // One click: the host types it into the shell and presses Enter.
@@ -56,6 +63,11 @@ test("saves quick commands per project in the host and runs one in the terminal"
     await expect(terminal.locator(".xterm-rows")).toContainText("QUICK_CMD_EDITED", {
       timeout: 15_000,
     });
+    await expect
+      .poll(() => readFile(join(workspacePath, "quick-proof.txt"), "utf8").catch(() => ""), {
+        timeout: 15_000,
+      })
+      .toContain("QUICK_CMD_EDITED");
     if (proofDir) {
       await mkdir(proofDir, { recursive: true });
       await window.screenshot({ path: join(proofDir, "terminal-quick-commands.png") });

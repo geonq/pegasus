@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 export type ExitPhase = "idle" | "opening" | "closing";
 
-/** Keeps a panel mounted while its closing animation runs. Changes made while not enabled are instant. */
 export function useExitTransition(open: boolean, enabled: boolean, durationMs: number) {
   const [state, setState] = useState<{ open: boolean; enabled: boolean; phase: ExitPhase }>({
     open,
