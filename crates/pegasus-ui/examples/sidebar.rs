@@ -2,7 +2,7 @@
 //! `-- --snap out.png` draws it to a file without a window.
 
 use pegasus_core::state::DesktopAppState;
-use pegasus_ui::{palette::Palette, sidebar};
+use pegasus_ui::{fonts, palette::Palette, sidebar};
 use rune::{App, AppSpec, Cx, El, FontSmoothing, row};
 
 fn init() -> sidebar::Sidebar {
@@ -20,14 +20,17 @@ fn view(s: &sidebar::Sidebar, cx: &mut Cx<sidebar::Sidebar>) -> El {
 }
 
 fn main() {
-    let family = match std::env::var("PEGASUS_UI_FAMILY") {
-        Ok(name) => &*name.leak(),
-        Err(_) => "SF Pro Text, SF Pro Display, SF Pro, Segoe UI Variable Text, Segoe UI",
+    let (files, family) = match std::env::var("PEGASUS_UI_FAMILY") {
+        Ok(name) => (&[][..], &*name.leak()),
+        Err(_) => fonts::interface(),
     };
     let app = App::new(AppSpec {
+        fonts: files,
         families: (family, "SF Mono, Cascadia Code, Consolas"),
         ..AppSpec::new("Pegasus", (520.0, 900.0), init, view)
     });
+    // Uncapped, one spinning ring redraws at the display's rate: 21% of a core at 143 Hz against 7% at 60.
+    let app = app.ambient_fps(60.0).unfocused_fps(30.0);
     // Draws text as the browser does on Windows.
     let app = if cfg!(windows) { app.font_smoothing(FontSmoothing::DirectWrite) } else { app };
     // Rune looks up SF Pro's size-dependent spacing by device pixels, so text narrows as the display scale grows.

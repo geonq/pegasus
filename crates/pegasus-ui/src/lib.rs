@@ -1,3 +1,4 @@
+pub mod fonts;
 pub mod icons;
 pub mod palette;
 pub mod sidebar;
