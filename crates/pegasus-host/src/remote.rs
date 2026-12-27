@@ -651,7 +651,7 @@ impl Remote {
         let value = |raw: Option<Box<serde_json::value::RawValue>>| raw.and_then(|r| serde_json::from_str::<serde_json::Value>(r.get()).ok()).unwrap_or(serde_json::Value::Null);
         let ok = |v: &serde_json::Value| serde_json::to_vec(&serde_json::json!({ "version": 1, "result": v })).unwrap_or_default();
         match (method.as_str(), path) {
-            ("POST", "/v1/phone/upload") => upload::handle(&host.phone_uploads_dir(), headers, body, origin).await,
+            ("POST", "/v1/phone/upload") => upload::handle(&host.phone_uploads_dir(), client_id, headers, body, origin).await,
             ("GET", "/v1/phone/chats") => {
                 if headers.contains_key("transfer-encoding") || header(headers, "content-length").is_some_and(|l| l != "0") {
                     return Routed::Drain(body, error(400, "unexpected_body", "This route has no body.", Some(origin)));

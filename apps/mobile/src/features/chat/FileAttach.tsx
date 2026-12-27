@@ -181,7 +181,7 @@ export function FileChips({
               accessibilityLabel={chip.state === "uploading" ? `Cancel ${name}` : `Remove ${name}`}
               accessibilityRole="button"
               disabled={disabled}
-              hitSlop={10}
+              hitSlop={16}
               onPress={() => onRemove(chip.id)}
             >
               <Icon color={palette.textSoft} name="xmark" size={10} weight="bold" />

@@ -47,7 +47,7 @@ node apps/mobile/scripts/publish-update.mjs --rollback <id> [--json]  # republis
 - Signing: the app embeds `updates/certificate.pem` and accepts only manifests signed by
   `.state\mobile-updates\keys\private-key.pem` (never in the repo). A new key pair means a new
   native install.
-- `runtimeVersion` is a fixed name in `app.config.ts` (now `native-3`), and an update only reaches
+- `runtimeVersion` is a fixed name in `app.config.ts` (now `native-4`), and an update only reaches
   builds with the same name. Raise it with every native change (new module, version bump, config) and
   install that build once from the Mac; until then the old build stays on the last update published
   for its own name.
@@ -61,6 +61,10 @@ node apps/mobile/scripts/publish-update.mjs --rollback <id> [--json]  # republis
 - API: one WebSocket, `GET /v1/ws` (crates/pegasus-host/src/remote-phone.md), carrying the event
   stream and every call (`src/api/link.ts`); the state lives in `src/state/store.ts` and screens read
   it through `usePegasus(selector)`. The Mac client keeps `POST /v1/invoke` and `GET /v1/events`.
+- Files: **+ › Attach file** in a chat uploads each picked file (at most 8 per message, 100 MB each)
+  to `POST /v1/phone/upload` (`src/features/chat/file-upload.ts`); the message then names the path the
+  PC stored it at. New chats take photos only. The file picker (`expo-document-picker`) is a native
+  module, first in `native-4` builds.
 - Connection harness: `node --experimental-transform-types scripts/link-harness.ts both` runs the
   real host behind a fault proxy (drop, offline 5/30/120 s, half-open, host restart, drop during a
   send) against the old SSE client and the new link.

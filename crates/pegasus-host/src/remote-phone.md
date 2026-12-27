@@ -1,6 +1,6 @@
 # Phone routes (`/v1/phone/*`)
 
-Read-only views for the iPhone app, served by `remote.rs` and computed in `phone.rs`. They relay the
+Views for the iPhone app, read-only except `POST /v1/phone/upload`, served by `remote.rs` and computed in `phone.rs`. They relay the
 same desktop reads as `/v1/invoke` (`getState`, `getSelectedTranscript`, `getReviewFile`) and cut them
 down in the host, so the phone downloads less and does no filtering or patch parsing in JS. The
 existing routes stay unchanged; the desktop and the Mac client keep using them.
@@ -106,7 +106,7 @@ Measured on D:\Pi\pi-gui (1,877 files, release build): first scan 8.6 s, unchang
 
 ## `POST /v1/phone/upload`
 
-Same gate. The body is the raw file (`Content-Length` required, at most 100 MB, else `413
+Same gate, and only for a paired phone (`phone-` client id, else `403 phone_only`). The body is the raw file (`Content-Length` required, at most 100 MB, else `413
 file_too_large` before a byte is read); headers `X-Pegasus-Workspace`, `X-Pegasus-Session` and
 `X-Pegasus-Name`, each percent-encoded UTF-8. The host stores it at
 `<.state>/phone-uploads/<sha256(workspace\nsession)[..32]>/<unique>/<name>` (name: last path segment,

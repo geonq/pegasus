@@ -12,7 +12,7 @@ appId: dev.geonq.pegasus
     visible: "phone-e2e"
     timeout: 20000
 - tapOn: "phone-e2e"
-- tapOn: "Attach a photo"
+- tapOn: "Attach a photo or file"
 - tapOn: "Photo library"
 - tapOn:
     id: "PXGGridLayout-Info"

@@ -9,12 +9,15 @@ use tokio::io::AsyncWriteExt;
 
 pub const MAX_UPLOAD_BYTES: u64 = 100 * 1024 * 1024;
 const NAME_MAX_CHARS: usize = 120;
-const RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+const RESERVED: [&str; 30] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³", "CONIN$", "CONOUT$",
 ];
 
-pub async fn handle(root: &Path, headers: &HeaderMap, mut body: Incoming, origin: &str) -> Routed {
+pub async fn handle(root: &Path, client_id: &str, headers: &HeaderMap, mut body: Incoming, origin: &str) -> Routed {
     let fail = |status: u16, code: &str, message: &str| error(status, code, message, Some(origin));
+    if !client_id.starts_with("phone-") {
+        return Routed::Drain(body, fail(403, "phone_only", "Only a paired phone can upload files."));
+    }
     let field = |name: &str| header(headers, name).and_then(percent_decode).filter(|v| !v.is_empty() && v.len() <= 1024 && !v.contains('\0'));
     let (Some(workspace), Some(session), Some(raw_name)) = (field("x-pegasus-workspace"), field("x-pegasus-session"), field("x-pegasus-name")) else {
         return Routed::Drain(body, fail(400, "invalid_request", "The upload needs the chat and the file name."));
@@ -128,6 +131,10 @@ mod tests {
         assert_eq!(sanitize_name(" . "), "file");
         assert_eq!(sanitize_name("CON.txt"), "_CON.txt");
         assert_eq!(sanitize_name("nul"), "_nul");
+        assert_eq!(sanitize_name("com¹.log"), "_com¹.log");
+        assert_eq!(sanitize_name("CONIN$"), "_CONIN$");
+        assert_eq!(sanitize_name("aux .txt"), "_aux .txt");
+        assert_eq!(sanitize_name("notes.txt:hidden"), "notes.txt_hidden");
         assert_eq!(sanitize_name("a<b>:c\"|?*\u{7}.pdf"), "a_b__c_____.pdf");
         assert_eq!(sanitize_name("Résumé 2026.pdf"), "Résumé 2026.pdf");
         assert_eq!(sanitize_name(".env."), "env");

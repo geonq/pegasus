@@ -14,7 +14,7 @@ export function appendQueuedDraft(
   const queuedImages: ImageAttachment[] = [];
   for (const attachment of attachments) {
     if (attachment.kind !== "image") {
-      return { ok: false, error: "Files from the PC can't be edited on this phone." };
+      return { ok: false, error: "Messages with files can't be edited on this phone." };
     }
     const problem = attachmentProblem([...images, ...queuedImages], attachment);
     if (problem) return { ok: false, error: problem };

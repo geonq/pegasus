@@ -12,7 +12,7 @@ async fn phone_upload_stores_one_file_per_chat_behind_the_gate_and_refuses_overs
     let port = { let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); l.local_addr().unwrap().port() };
     let token = "u".repeat(40);
     let ok = call(&mut c, 1, "remote.serve", json!({"port": port, "allowedOrigins": ["file://"],
-        "clients": [{"id": "phone-1", "tokenSha256": sha256_hex(&token)}]})).await;
+        "clients": [{"id": "phone-1", "tokenSha256": sha256_hex(&token)}, {"id": "mac-1", "tokenSha256": sha256_hex(&"m".repeat(40))}]})).await;
     assert!(ok.get("result").is_some(), "{ok}");
     let auth = format!("Host: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\n");
     let chat = "X-Pegasus-Workspace: w1\r\nX-Pegasus-Session: s1\r\n";
@@ -49,6 +49,21 @@ async fn phone_upload_stores_one_file_per_chat_behind_the_gate_and_refuses_overs
     assert_eq!(http(port, &none, "x").await.0, 401);
     let origin = format!("POST /v1/phone/upload HTTP/1.1\r\n{auth}Origin: https://evil.example\r\n{chat}X-Pegasus-Name: a.txt\r\n");
     assert_eq!(http(port, &origin, "x").await.0, 403);
-    assert_eq!(std::fs::read_dir(&chat_dir).unwrap().count(), 2, "refused uploads leave nothing behind");
+    let mac = post("a.txt").replace(&token, &"m".repeat(40));
+    assert_eq!(http(port, &mac, "x").await.0, 403, "only a paired phone uploads");
+    let stored = || std::fs::read_dir(&chat_dir).unwrap().count();
+    assert_eq!(stored(), 2, "refused uploads leave nothing behind");
+
+    {
+        use tokio::io::AsyncWriteExt;
+        let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        s.write_all(format!("{}Content-Length: 1000\r\n\r\npartial", post("cut.bin")).as_bytes()).await.unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while stored() < 3 && Instant::now() < deadline { tokio::time::sleep(Duration::from_millis(20)).await; }
+        assert_eq!(stored(), 3, "the upload started");
+    }
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while stored() > 2 && Instant::now() < deadline { tokio::time::sleep(Duration::from_millis(20)).await; }
+    assert_eq!(stored(), 2, "a cut connection leaves nothing behind");
     let _ = std::fs::remove_dir_all(&state);
 }

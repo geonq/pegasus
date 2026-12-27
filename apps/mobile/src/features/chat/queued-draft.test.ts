@@ -63,6 +63,6 @@ test("queued edit leaves over-limit or PC-file messages in the queue", () => {
         },
       ]),
     ),
-    { ok: false, error: "Files from the PC can't be edited on this phone." },
+    { ok: false, error: "Messages with files can't be edited on this phone." },
   );
 });
