@@ -71,7 +71,7 @@
      "chatgpt-account-id": "acct_fake_1",
      "originator": "pi"
     },
-    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"instructions\":\"You are a helpful assistant.\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"x\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"reasoning\":{\"effort\":\"none\"}}"
+    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"x\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"reasoning\":{\"effort\":\"none\"}}"
    },
    {
     "kind": "request",
@@ -86,7 +86,7 @@
      "chatgpt-account-id": "acct_fake_1",
      "originator": "pi"
     },
-    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"instructions\":\"You are a helpful assistant.\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"x\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"reasoning\":{\"effort\":\"none\"}}"
+    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"x\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"reasoning\":{\"effort\":\"none\"}}"
    }
   ],
   "events": [
@@ -131,7 +131,7 @@
       "totalTokens": 150,
       "cost": {
        "input": 0.00019999999999999998,
-       "output": 0.00023999999999999998,
+       "output": 0.00024,
        "cacheRead": 0.000009999999999999999,
        "cacheWrite": 0,
        "total": 0.00045,

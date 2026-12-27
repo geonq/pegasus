@@ -1,5 +1,6 @@
 mod codex;
 mod completions;
+mod completions_reasoning;
 mod completions_stream;
 mod http;
 mod responses;
@@ -247,7 +248,7 @@ pub(super) fn put_header(merged: &mut Vec<(String, String)>, name: &str, value: 
 
 pub(super) fn base_headers(model: &Value) -> Vec<(String, String)> {
     let mut merged = Vec::new();
-    put_header(&mut merged, "user-agent", Some(concat!("pi/1.5.2 (rust; pegasus-agent/", env!("CARGO_PKG_VERSION"), ")")));
+    put_header(&mut merged, "user-agent", Some(concat!("pi/1.10.0 (rust; pegasus-agent/", env!("CARGO_PKG_VERSION"), ")")));
     if let Some(Value::Object(fields)) = model.get("headers") {
         for (k, v) in fields {
             put_header(&mut merged, k, v.as_str());
@@ -299,6 +300,15 @@ pub(super) fn unported_compat(model: &Value, keys: &[&str]) -> Option<String> {
     keys.iter()
         .find(|k| compat_value(model, k).is_some_and(Value::truthy))
         .map(|k| format!("Model compat option {k} is not ported to the Rust OpenAI clients yet"))
+}
+
+pub(super) fn calculate_cost(model: &Value, usage: &mut Value) {
+    let rates = model.get("cost").cloned().unwrap_or(Value::Null);
+    let image_rate = rates.get("imageOutput").and_then(Value::as_f64);
+    super::calculate_cost_with(&rates, usage, |rate, output| match image_rate {
+        Some(image) => image * output / 1_000_000.0,
+        None => rate * output / 1_000_000.0,
+    });
 }
 
 pub(super) fn new_obj() -> Value {

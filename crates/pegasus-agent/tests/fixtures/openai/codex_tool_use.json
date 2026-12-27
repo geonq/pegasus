@@ -133,7 +133,7 @@
      "chatgpt-account-id": "acct_fake_1",
      "originator": "pi"
     },
-    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"instructions\":\"sys\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"go\"}]},{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"call_1\",\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"a\\\"}\"},{\"type\":\"function_call_output\",\"call_id\":\"call_1\",\"output\":\"r\"},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"again\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"service_tier\":\"priority\",\"tools\":[{\"type\":\"function\",\"name\":\"read\",\"description\":\"Read a file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]},\"strict\":null}],\"reasoning\":{\"effort\":\"none\"}}"
+    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"developer\",\"content\":\"sys\"},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"go\"}]},{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"call_1\",\"name\":\"read\",\"status\":\"completed\",\"arguments\":\"{\\\"path\\\":\\\"a\\\"}\"},{\"type\":\"function_call_output\",\"call_id\":\"call_1\",\"output\":\"r\"},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"again\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"service_tier\":\"priority\",\"tools\":[{\"type\":\"function\",\"name\":\"read\",\"description\":\"Read a file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]},\"strict\":null}],\"reasoning\":{\"effort\":\"none\"}}"
    }
   ],
   "events": [
@@ -193,7 +193,7 @@
       "totalTokens": 150,
       "cost": {
        "input": 0.00039999999999999996,
-       "output": 0.00047999999999999996,
+       "output": 0.00048,
        "cacheRead": 0.000019999999999999998,
        "cacheWrite": 0,
        "total": 0.0009,

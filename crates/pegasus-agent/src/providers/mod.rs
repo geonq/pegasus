@@ -41,6 +41,10 @@ pub(crate) fn or_zero(v: Option<&Value>) -> f64 {
 }
 
 pub(crate) fn calculate_cost(rates: &Value, usage: &mut Value) {
+    calculate_cost_with(rates, usage, |rate, output| (rate / 1_000_000.0) * output);
+}
+
+pub(crate) fn calculate_cost_with(rates: &Value, usage: &mut Value, output_cost: impl Fn(f64, f64) -> f64) {
     let field = |u: &Value, k: &str| u.get(k).and_then(Value::as_f64).unwrap_or(0.0);
     let (input, output) = (field(usage, "input"), field(usage, "output"));
     let (cache_read, cache_write) = (field(usage, "cacheRead"), field(usage, "cacheWrite"));
@@ -60,7 +64,7 @@ pub(crate) fn calculate_cost(rates: &Value, usage: &mut Value) {
     let long_write = field(usage, "cacheWrite1h");
     let short_write = cache_write - long_write;
     let cost_input = (rate("input") / 1_000_000.0) * input;
-    let cost_output = (rate("output") / 1_000_000.0) * output;
+    let cost_output = output_cost(rate("output"), output);
     let cost_cache_read = (rate("cacheRead") / 1_000_000.0) * cache_read;
     let cost_cache_write = (rate("cacheWrite") * short_write + rate("input") * 2.0 * long_write) / 1_000_000.0;
     let total = cost_input + cost_output + cost_cache_read + cost_cache_write;

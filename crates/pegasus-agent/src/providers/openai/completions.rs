@@ -1,5 +1,6 @@
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::completions_reasoning::{Replay, resolve_replay};
 use super::completions_stream::Completions;
 use super::http::{self, Failure};
 use super::{Context, OpenAiOptions, Out, assign_sampling, base_headers, clamp_prompt_cache_key, client_api_key, compat_bool, compat_value, finish_event, join_url, merge_sampling, put_header, resolve_cache_retention, sanitize_id_units, sdk_headers, short_hash, text_or, thinking_level, thinking_string};
@@ -42,7 +43,6 @@ fn is_openrouter(model: &Value) -> bool {
 
 fn detect(model: &Value) -> Compat {
     let base_lower = str_at(model, "baseUrl").unwrap_or("").to_lowercase();
-    let id = str_at(model, "id").unwrap_or("");
     let zai = is_provider(model, &["zai", "zai-coding-cn"]) || host_has(model, "api.z.ai") || host_has(model, "open.bigmodel.cn");
     let together = is_provider(model, &["together"]) || host_has(model, "api.together.ai") || host_has(model, "api.together.xyz");
     let moonshot = is_provider(model, &["moonshotai", "moonshotai-cn"]) || host_has(model, "api.moonshot.");
@@ -68,15 +68,12 @@ fn detect(model: &Value) -> Compat {
         || cloudflare_gateway
         || ant_ling;
     let use_max_tokens = host_has(model, "chutes.ai") || deepseek || moonshot || cloudflare_gateway || together || nvidia || ant_ling || zai;
-    let openrouter_developer = openrouter && (id.starts_with("anthropic/") || id.starts_with("openai/"));
-    let thinking_format = if deepseek {
+    let thinking_format = if deepseek || ant_ling {
         "deepseek"
     } else if zai {
         "zai"
     } else if together {
         "together"
-    } else if ant_ling {
-        "ant-ling"
     } else if openrouter {
         "openrouter"
     } else {
@@ -84,7 +81,7 @@ fn detect(model: &Value) -> Compat {
     };
     Compat {
         supports_store: !non_standard,
-        supports_developer_role: openrouter_developer || (!non_standard && !openrouter),
+        supports_developer_role: is_provider(model, &["openai"]) || host_has(model, "api.openai.com"),
         supports_reasoning_effort: !grok && !zai && !moonshot && !together && !cloudflare_gateway && !nvidia && !ant_ling,
         supports_usage_in_streaming: true,
         supports_finish_reason: true,
@@ -119,7 +116,10 @@ pub(super) fn compat(model: &Value) -> Compat {
         requires_tools_with_tool_history: compat_bool(model, "requiresToolsWithToolHistory", d.requires_tools_with_tool_history),
         requires_thinking_as_text: compat_bool(model, "requiresThinkingAsText", d.requires_thinking_as_text),
         requires_reasoning_content: compat_bool(model, "requiresReasoningContentOnAssistantMessages", d.requires_reasoning_content),
-        thinking_format: text("thinkingFormat", d.thinking_format),
+        thinking_format: match text("thinkingFormat", d.thinking_format).as_str() {
+            "ant-ling" => "deepseek".to_owned(),
+            other => other.to_owned(),
+        },
         supports_strict_mode: compat_bool(model, "supportsStrictMode", d.supports_strict_mode),
         send_session_affinity_headers: compat_bool(model, "sendSessionAffinityHeaders", d.send_session_affinity_headers),
         session_affinity_format: text("sessionAffinityFormat", d.session_affinity_format),
@@ -171,37 +171,6 @@ fn normalize_tool_call_id(model: &Value, id: &str) -> String {
     if str_at(model, "provider") == Some("openai") { utf16_prefix(id, 40) } else { id.to_owned() }
 }
 
-fn valid_common(d: &Value) -> bool {
-    let ok = |k: &str, f: fn(&Value) -> bool| d.get(k).is_none_or(f);
-    ok("id", |v| matches!(v, Value::Null | Value::String(_))) && ok("format", |v| matches!(v, Value::String(_))) && ok("index", |v| matches!(v, Value::Number(_)))
-}
-
-pub(super) fn is_reasoning_detail(d: &Value) -> bool {
-    if !matches!(d, Value::Object(_)) || !valid_common(d) {
-        return false;
-    }
-    let is_str = |k: &str| matches!(d.get(k), Some(Value::String(_)));
-    match str_at(d, "type") {
-        Some("reasoning.summary") => is_str("summary"),
-        Some("reasoning.encrypted") => is_str("data"),
-        Some("reasoning.text") => is_str("text") && d.get("signature").is_none_or(|v| matches!(v, Value::Null | Value::String(_))),
-        _ => false,
-    }
-}
-
-fn parse_reasoning_details(signature: Option<&str>) -> Option<Vec<Value>> {
-    let parsed = Value::parse(signature.filter(|t| !t.is_empty())?).ok()?;
-    let items = parsed.as_array()?;
-    (!items.is_empty() && items.iter().all(is_reasoning_detail)).then(|| items.clone())
-}
-
-fn parse_legacy_encrypted(signature: Option<&str>) -> Option<Value> {
-    let parsed = Value::parse(signature.filter(|t| !t.is_empty())?).ok()?;
-    let id_ok = str_at(&parsed, "id").is_some_and(|i| !i.is_empty());
-    let data_ok = str_at(&parsed, "data").is_some_and(|d| !d.is_empty());
-    (is_reasoning_detail(&parsed) && str_at(&parsed, "type") == Some("reasoning.encrypted") && id_ok && data_ok).then_some(parsed)
-}
-
 fn blocks_of<'a>(msg: &'a Value, kind: &str) -> Vec<&'a Value> {
     msg.get("content").and_then(Value::as_array).map_or_else(Vec::new, |c| c.iter().filter(|b| str_at(b, "type") == Some(kind)).collect())
 }
@@ -222,9 +191,7 @@ fn convert_assistant(model: &Value, msg: &Value, c: &Compat) -> Option<Value> {
     let text: String = text_parts.iter().map(|p| text_or(p.get("text"))).collect();
     let thinking = blocks_of(msg, "thinking");
     let calls = blocks_of(msg, "toolCall");
-    let signed = thinking.iter().find_map(|b| parse_reasoning_details(str_at(b, "thinkingSignature")));
-    let legacy: Vec<Value> = calls.iter().filter_map(|c| parse_legacy_encrypted(str_at(c, "thoughtSignature"))).collect();
-    let preserved = signed.or_else(|| (!legacy.is_empty()).then_some(legacy));
+    let replay = resolve_replay(&thinking, &calls);
     let non_empty: Vec<&&Value> = thinking.iter().filter(|b| !crate::providers::js_trim(text_or(b.get("thinking"))).is_empty()).collect();
     if !non_empty.is_empty() {
         if c.requires_thinking_as_text {
@@ -236,14 +203,14 @@ fn convert_assistant(model: &Value, msg: &Value, c: &Compat) -> Option<Value> {
             if !text.is_empty() {
                 assistant.set("content", s(text.as_str()));
             }
-            if preserved.is_none() {
-                let mut signature = str_at(non_empty[0], "thinkingSignature").map(str::to_owned);
-                if str_at(model, "provider") == Some("opencode-go") && signature.as_deref() == Some("reasoning") {
-                    signature = Some("reasoning_content".to_owned());
-                }
-                if let Some(field) = signature.filter(|f| matches!(f.as_str(), "reasoning" | "reasoning_content" | "reasoning_text")) {
-                    assistant.set(&field, s(non_empty.iter().map(|b| text_or(b.get("thinking"))).collect::<Vec<_>>().join("\n")));
-                }
+            let field = match &replay {
+                Some(Replay::Field(field)) => Some(*field),
+                Some(Replay::Opaque { field, .. }) => *field,
+                _ => None,
+            };
+            if let Some(field) = field {
+                let field = if str_at(model, "provider") == Some("opencode-go") && field == "reasoning" { "reasoning_content" } else { field };
+                assistant.set(field, s(non_empty.iter().map(|b| text_or(b.get("thinking"))).collect::<Vec<_>>().join("\n")));
             }
         }
     } else if !text.is_empty() {
@@ -262,8 +229,10 @@ fn convert_assistant(model: &Value, msg: &Value, c: &Compat) -> Option<Value> {
             .collect();
         assistant.set("tool_calls", Value::Array(list));
     }
-    if let Some(details) = preserved {
-        assistant.set("reasoning_details", Value::Array(details));
+    match replay {
+        Some(Replay::Details(details)) => assistant.set("reasoning_details", Value::Array(details)),
+        Some(Replay::Opaque { opaque, .. }) => assistant.set("reasoning_opaque", s(opaque)),
+        _ => {}
     }
     if c.requires_reasoning_content && model.get("reasoning").is_some_and(Value::truthy) && assistant.get("reasoning_content").is_none() {
         assistant.set("reasoning_content", s(""));
@@ -437,11 +406,6 @@ fn apply_thinking(params: &mut Value, model: &Value, opts: &OpenAiOptions, c: &C
                 params.set("reasoning", obj([("effort", mapped_effort(model, e))]));
             } else if off_allowed {
                 params.set("reasoning", obj([("effort", thinking_string(model, "off").map_or_else(|| s("none"), s))]));
-            }
-        }
-        ("ant-ling", Some(e)) => {
-            if let Some(v) = thinking_string(model, e) {
-                params.set("reasoning", obj([("effort", s(v))]));
             }
         }
         ("together", _) => {

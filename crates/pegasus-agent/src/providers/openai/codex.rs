@@ -4,8 +4,9 @@ use futures_util::StreamExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::http::{self, ABORTED, Failure, header_map};
-use super::responses::{UNPORTED_COMPAT, convert_messages, convert_tools, request_tools};
+use super::responses::{MIN_OUTPUT_TOKENS, UNPORTED_COMPAT, convert_messages, convert_tools, request_tools};
 use super::responses_stream::Responses;
+use super::sse::{Message, SdkSse};
 use super::{Context, OpenAiOptions, Out, clamp_prompt_cache_key, compat_bool, finish_event, put_header, thinking_level, tools_fail_closed, unported_compat};
 use crate::providers::anthropic::Event;
 use crate::providers::v8json::v8_json_error;
@@ -73,13 +74,11 @@ pub(super) fn resolve_url(base: &str) -> String {
 
 fn build_body(model: &Value, ctx: &Context, opts: &OpenAiOptions, session: Option<&str>) -> Result<Value, Failure> {
     let supports_strict = compat_bool(model, "supportsStrictMode", true);
-    let input = convert_messages(model, ctx, false).map_err(Failure::plain)?;
-    let instructions = ctx.system_prompt.clone().filter(|p| !p.is_empty()).unwrap_or_else(|| "You are a helpful assistant.".to_owned());
+    let input = convert_messages(model, ctx).map_err(Failure::plain)?;
     let mut body = obj([
         ("model", model.get("id").cloned().unwrap_or(Value::Null)),
         ("store", Value::Bool(false)),
         ("stream", Value::Bool(true)),
-        ("instructions", s(instructions)),
         ("input", Value::Array(input)),
         ("text", obj([("verbosity", s(opts.text_verbosity.clone().filter(|v| !v.is_empty()).unwrap_or_else(|| "low".to_owned())))])),
         ("include", Value::Array(vec![s("reasoning.encrypted_content")])),
@@ -89,6 +88,11 @@ fn build_body(model: &Value, ctx: &Context, opts: &OpenAiOptions, session: Optio
     }
     body.set("tool_choice", opts.tool_choice.clone().unwrap_or_else(|| s("auto")));
     body.set("parallel_tool_calls", Value::Bool(true));
+    if let Some(max) = opts.max_tokens.filter(|m| *m != 0.0 && !m.is_nan())
+        && compat_bool(model, "supportsMaxOutputTokens", true)
+    {
+        body.set("max_output_tokens", num(max.max(MIN_OUTPUT_TOKENS)));
+    }
     if let Some(t) = opts.temperature {
         body.set("temperature", num(t));
     }
@@ -127,7 +131,7 @@ fn build_body(model: &Value, ctx: &Context, opts: &OpenAiOptions, session: Optio
 fn request_headers(model: &Value, opts: &OpenAiOptions, token: &str, account: &str, session: Option<&str>) -> Vec<(String, String)> {
     let mut headers = Vec::new();
     put_header(&mut headers, "originator", Some("pi"));
-    put_header(&mut headers, "user-agent", Some(concat!("pi/1.5.2 (rust; pegasus-agent/", env!("CARGO_PKG_VERSION"), ")")));
+    put_header(&mut headers, "user-agent", Some(concat!("pi/1.10.0 (rust; pegasus-agent/", env!("CARGO_PKG_VERSION"), ")")));
     if let Some(Value::Object(fields)) = model.get("headers") {
         for (k, v) in fields {
             put_header(&mut headers, k, v.as_str());
@@ -280,24 +284,15 @@ async fn post(http: &reqwest::Client, url: &str, headers: &[(String, String)], b
     }
 }
 
-fn parse_chunk(chunk: &[u8]) -> Result<Option<Value>, Failure> {
-    let text = String::from_utf8_lossy(chunk);
-    let data: Vec<&str> = text.split('\n').filter(|l| l.starts_with("data:")).map(|l| js_trim(&l[5..])).collect();
-    if data.is_empty() {
+fn parse_message(message: &Message) -> Result<Option<Value>, Failure> {
+    let data = js_trim(&message.data);
+    if data.is_empty() || data == "[DONE]" {
         return Ok(None);
     }
-    let joined = js_trim(&data.join("\n")).to_owned();
-    if joined.is_empty() || joined == "[DONE]" {
-        return Ok(None);
-    }
-    match Value::parse(&joined) {
+    match Value::parse(data) {
         Ok(v) => Ok(Some(v)),
-        Err(_) => Err(Failure::plain(format!("Invalid Codex SSE JSON: {}", v8_json_error(&joined).unwrap_or_else(|| "Unexpected token in JSON".to_owned())))),
+        Err(_) => Err(Failure::plain(format!("Invalid Codex SSE JSON: {}", v8_json_error(data).unwrap_or_else(|| "Unexpected token in JSON".to_owned())))),
     }
-}
-
-fn find_double_lf(buffer: &[u8]) -> Option<usize> {
-    buffer.windows(2).position(|w| w == b"\n\n")
 }
 
 fn event_error(event: &Value) -> (Option<String>, Option<String>) {
@@ -347,28 +342,19 @@ fn map_event(event: &Value, out: &mut Out) -> Result<Option<(Value, bool)>, Fail
 
 async fn read_events(response: reqwest::Response, opts: &OpenAiOptions, out: &mut Out, state: &mut Responses) -> Result<(), Failure> {
     let mut body = response.bytes_stream();
-    let mut buffer: Vec<u8> = Vec::new();
+    let mut decoder = SdkSse::default();
     loop {
         let chunk = match &opts.cancel {
             Some(c) => tokio::select! { next = body.next() => next, () = c.cancelled() => return Err(Failure::plain(ABORTED)) },
             None => body.next().await,
         };
-        let ended = match chunk {
-            Some(Ok(bytes)) => {
-                buffer.extend_from_slice(&bytes);
-                false
-            }
+        let (messages, ended) = match chunk {
+            Some(Ok(bytes)) => (decoder.push(&bytes), false),
             Some(Err(e)) => return Err(Failure::plain(e.to_string())),
-            None => {
-                if !String::from_utf8_lossy(&buffer).trim().is_empty() {
-                    buffer.extend_from_slice(b"\n\n");
-                }
-                true
-            }
+            None => (decoder.finish(), true),
         };
-        while let Some(at) = find_double_lf(&buffer) {
-            let frame: Vec<u8> = buffer.drain(..at + 2).take(at).collect();
-            let Some(event) = parse_chunk(&frame)? else { continue };
+        for message in &messages {
+            let Some(event) = parse_message(message)? else { continue };
             if let Some((mapped, last)) = map_event(&event, out)? {
                 state.process(out, &mapped)?;
                 if last {
@@ -447,10 +433,10 @@ mod tests {
     }
 
     #[test]
-    fn sse_frames_split_on_double_lf_only() {
-        assert!(parse_chunk(b"event: x\ndata: {\"a\":1}\ndata: ").unwrap().is_some());
-        let frame = parse_chunk(b"data: {not json").unwrap_err();
-        assert!(frame.message.starts_with("Invalid Codex SSE JSON:"));
-        assert!(parse_chunk(b": c").unwrap().is_none() && parse_chunk(b"data: [DONE]").unwrap().is_none());
+    fn sse_data_is_json_or_skipped() {
+        let parse = |data: &str| parse_message(&Message { event: None, data: data.to_owned() });
+        assert!(parse("{\"a\":1}\n").unwrap().is_some());
+        assert!(parse("{not json").unwrap_err().message.starts_with("Invalid Codex SSE JSON:"));
+        assert!(parse("").unwrap().is_none() && parse(" [DONE]").unwrap().is_none());
     }
 }

@@ -162,10 +162,10 @@
       "totalTokens": 120,
       "cost": {
        "input": 0.00014,
-       "output": 0.00015999999999999999,
+       "output": 0.00016,
        "cacheRead": 0.000014999999999999999,
        "cacheWrite": 0,
-       "total": 0.00031499999999999996,
+       "total": 0.000315,
        "totalFromProvider": false
       }
      },

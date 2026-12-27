@@ -70,7 +70,7 @@
      "x-client-request-id": "sess-c1",
      "originator": "pi"
     },
-    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"instructions\":\"You are helpful.\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"hello\"}]}],\"text\":{\"verbosity\":\"high\"},\"include\":[\"reasoning.encrypted_content\"],\"prompt_cache_key\":\"sess-c1\",\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"temperature\":0.1,\"reasoning\":{\"effort\":\"medium\",\"summary\":\"auto\"}}"
+    "bodyText": "{\"model\":\"gpt-5-codex\",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"developer\",\"content\":\"You are helpful.\"},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"hello\"}]}],\"text\":{\"verbosity\":\"high\"},\"include\":[\"reasoning.encrypted_content\"],\"prompt_cache_key\":\"sess-c1\",\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"temperature\":0.1,\"reasoning\":{\"effort\":\"medium\",\"summary\":\"auto\"}}"
    }
   ],
   "events": [
@@ -115,7 +115,7 @@
       "totalTokens": 150,
       "cost": {
        "input": 0.00019999999999999998,
-       "output": 0.00023999999999999998,
+       "output": 0.00024,
        "cacheRead": 0.000009999999999999999,
        "cacheWrite": 0,
        "total": 0.00045,

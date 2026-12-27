@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use super::http::Failure;
-use super::{Out, js_text, text_or};
+use super::{Out, calculate_cost, js_text, text_or};
 use crate::providers::anthropic::Event;
 use crate::providers::jsonrepair::parse_tool_call_arguments;
-use crate::providers::{calculate_cost, num, obj, or_zero, s, str_at};
+use crate::providers::{now_ms, num, obj, or_zero, s, str_at};
 use crate::session::Value;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -56,6 +56,27 @@ fn tier_multiplier(model: &Value, codex: bool, tier: Option<&str>) -> f64 {
         Some("fast") if !codex => expensive,
         _ => 1.0,
     }
+}
+
+fn append_reasoning_removals(out: &mut Out, transformations: Option<&Value>) {
+    let removals: Vec<Value> = transformations
+        .and_then(Value::as_array)
+        .map_or(&[][..], |a| a.as_slice())
+        .iter()
+        .filter(|t| str_at(t, "type") == Some("reasoning") && str_at(t, "action") == Some("removed") && str_at(t, "reason") != Some("turn_boundary"))
+        .map(|t| Value::Object(["type", "id", "action", "reason"].iter().filter_map(|k| t.get(k).map(|v| ((*k).to_owned(), v.clone()))).collect()))
+        .collect();
+    if removals.is_empty() {
+        return;
+    }
+    let diagnostic = obj([
+        ("type", s("openai_input_transformations")),
+        ("timestamp", num(now_ms())),
+        ("details", obj([("transformations", Value::Array(removals))])),
+    ]);
+    let mut diagnostics = out.output.get("diagnostics").and_then(Value::as_array).cloned().unwrap_or_default();
+    diagnostics.push(diagnostic);
+    out.output.set("diagnostics", Value::Array(diagnostics));
 }
 
 impl Responses {
@@ -265,6 +286,7 @@ impl Responses {
         self.saw_terminal = true;
         let response = response.filter(|r| r.truthy());
         self.backfill_reasoning(out, response);
+        append_reasoning_removals(out, response.and_then(|r| r.get("input_transformations")));
         if let Some(id) = response.and_then(|r| r.get("id")).filter(|v| v.truthy()) {
             out.output.set("responseId", id.clone());
         }
@@ -286,9 +308,8 @@ impl Responses {
                 ]),
             );
         }
-        let rates = self.model.get("cost").cloned().unwrap_or(Value::Null);
         if let Some(usage) = out.output.get_mut("usage") {
-            calculate_cost(&rates, usage);
+            calculate_cost(&self.model, usage);
         }
         let response_tier = response.and_then(|r| r.get("service_tier")).and_then(Value::as_str);
         let tier = if self.codex {
@@ -371,5 +392,25 @@ impl Responses {
             )));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn withheld_reasoning_is_recorded_except_at_turn_boundaries() {
+        let model = Value::parse(r#"{"id":"gpt-6.2","provider":"openai","api":"openai-responses"}"#).unwrap();
+        let mut out = Out::new(&model, tokio::sync::mpsc::unbounded_channel().0);
+        append_reasoning_removals(&mut out, Some(&Value::parse(r#"[null,{"type":"reasoning","id":"rs_1","action":"removed","reason":"turn_boundary"}]"#).unwrap()));
+        assert!(out.output.get("diagnostics").is_none());
+        append_reasoning_removals(&mut out, Some(&Value::parse(r#"[{"reason":"prefix_mismatch","action":"removed","id":"rs_2","type":"reasoning","x":1}]"#).unwrap()));
+        let diagnostic = &out.output.get("diagnostics").and_then(Value::as_array).unwrap()[0];
+        assert_eq!(str_at(diagnostic, "type"), Some("openai_input_transformations"));
+        assert_eq!(
+            diagnostic.get("details").unwrap().to_js_string(),
+            r#"{"transformations":[{"type":"reasoning","id":"rs_2","action":"removed","reason":"prefix_mismatch"}]}"#
+        );
     }
 }

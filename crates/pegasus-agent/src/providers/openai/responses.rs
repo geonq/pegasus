@@ -10,7 +10,7 @@ use crate::providers::{num, obj, s, str_at};
 use crate::session::Value;
 
 const TOOL_CALL_PROVIDERS: [&str; 3] = ["openai", "openai-codex", "opencode"];
-const MIN_OUTPUT_TOKENS: f64 = 16.0;
+pub(super) const MIN_OUTPUT_TOKENS: f64 = 16.0;
 const CHATGPT_USAGE_URL: &str = "https://chatgpt.com/settings/usage";
 const CHATGPT_WORKSPACE_LIMIT_HINT: &str = "You've reached your ChatGPT workspace's usage limit. Ask your workspace admin to increase it at admin.openai.com \u{2192} Workspace \u{2192} Usage limits.";
 
@@ -96,7 +96,7 @@ pub(super) fn convert_tools(tools: &[Value], strict: &Value, supports_strict: bo
         .collect()
 }
 
-pub(super) fn convert_messages(model: &Value, ctx: &Context, include_system: bool) -> Result<Vec<Value>, String> {
+pub(super) fn convert_messages(model: &Value, ctx: &Context) -> Result<Vec<Value>, String> {
     let provider = str_at(model, "provider").unwrap_or("");
     let api = str_at(model, "api").unwrap_or("");
     let model_id = str_at(model, "id").unwrap_or("");
@@ -129,7 +129,7 @@ pub(super) fn convert_messages(model: &Value, ctx: &Context, include_system: boo
         "system"
     };
     let mut messages = Vec::new();
-    if include_system && let Some(prompt) = ctx.system_prompt.as_deref().filter(|p| !p.is_empty()) {
+    if let Some(prompt) = ctx.system_prompt.as_deref().filter(|p| !p.is_empty()) {
         messages.push(obj([("role", s(instruction_role)), ("content", s(prompt))]));
     }
     let mut msg_index = 0usize;
@@ -208,11 +208,12 @@ pub(super) fn convert_messages(model: &Value, ctx: &Context, include_system: boo
                             }
                             call.set("call_id", s(call_id));
                             call.set("name", block.get("name").cloned().unwrap_or(Value::Null));
-                            if let Some(args) = block.get("arguments") {
-                                call.set("arguments", s(args.to_js_string()));
-                            }
+                            call.set("status", s("completed"));
                             if same_model && let Some(ns) = block.get("namespace") {
                                 call.set("namespace", ns.clone());
+                            }
+                            if let Some(args) = block.get("arguments") {
+                                call.set("arguments", s(args.to_js_string()));
                             }
                             output.push(call);
                         }
@@ -250,7 +251,7 @@ fn guard(model: &Value, ctx: &Context) -> Option<String> {
 fn build_params(model: &Value, ctx: &Context, opts: &OpenAiOptions) -> Result<Value, String> {
     let tools = request_tools(ctx);
     let supports_strict = compat_bool(model, "supportsStrictMode", false);
-    let input = convert_messages(model, ctx, true)?;
+    let input = convert_messages(model, ctx)?;
     let retention = resolve_cache_retention(opts);
     let send_key = retention != "none" && compat_value(model, "promptCacheKeyMode").and_then(Value::as_str) != Some("disabled");
     let omit = is_chatgpt_sign_in(model, opts.api_key.as_deref());

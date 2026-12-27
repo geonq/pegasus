@@ -111,7 +111,7 @@
      "accept": "application/json",
      "content-type": "application/json"
     },
-    "bodyText": "{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"(image omitted: model does not support images)\"},{\"type\":\"input_text\",\"text\":\"what\"}]},{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"c\",\"name\":\"read\",\"arguments\":\"{}\"},{\"type\":\"function_call_output\",\"call_id\":\"c\",\"output\":\"(tool image omitted: model does not support images)\"}],\"stream\":true,\"store\":false,\"reasoning\":{\"effort\":\"none\"}}"
+    "bodyText": "{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"(image omitted: model does not support images)\"},{\"type\":\"input_text\",\"text\":\"what\"}]},{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"c\",\"name\":\"read\",\"status\":\"completed\",\"arguments\":\"{}\"},{\"type\":\"function_call_output\",\"call_id\":\"c\",\"output\":\"(tool image omitted: model does not support images)\"}],\"stream\":true,\"store\":false,\"reasoning\":{\"effort\":\"none\"}}"
    }
   ],
   "events": [
@@ -156,7 +156,7 @@
       "totalTokens": 150,
       "cost": {
        "input": 0.00019999999999999998,
-       "output": 0.00023999999999999998,
+       "output": 0.00024,
        "cacheRead": 0.000009999999999999999,
        "cacheWrite": 0,
        "total": 0.00045,

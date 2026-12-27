@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use super::completions::is_reasoning_detail;
+use super::completions_reasoning::{REASONING_FIELDS, append_detail, parse_detail};
 use super::http::Failure;
-use super::{Out, js_text};
+use super::{Out, calculate_cost, js_text};
 use crate::providers::anthropic::Event;
 use crate::providers::jsonrepair::parse_tool_call_arguments;
-use crate::providers::{calculate_cost, num, obj, or_zero, s, str_at};
+use crate::providers::{num, obj, or_zero, s, str_at};
 use crate::session::Value;
 
 pub(super) struct Completions {
@@ -17,6 +17,8 @@ pub(super) struct Completions {
     by_id: HashMap<String, usize>,
     args: HashMap<usize, String>,
     details: Option<Vec<Value>>,
+    reasoning_field: Option<&'static str>,
+    opaque: Option<String>,
     has_finish_reason: bool,
 }
 
@@ -38,16 +40,17 @@ fn parse_usage(raw: &Value, model: &Value) -> Value {
     let cache_write = or_zero(nested(raw, "prompt_tokens_details", "cache_write_tokens"));
     let input = (prompt - cache_read - cache_write).max(0.0);
     let output = or_zero(raw.get("completion_tokens"));
+    let reasoning = or_zero(nested(raw, "completion_tokens_details", "reasoning_tokens"));
     let mut usage = obj([
         ("input", num(input)),
         ("output", num(output)),
         ("cacheRead", num(cache_read)),
         ("cacheWrite", num(cache_write)),
-        ("reasoning", num(or_zero(nested(raw, "completion_tokens_details", "reasoning_tokens")))),
+        ("reasoning", num(if reasoning == 0.0 { or_zero(raw.get("reasoning_tokens")) } else { reasoning })),
         ("totalTokens", num(input + output + cache_read + cache_write)),
         ("cost", obj([("input", num(0.0)), ("output", num(0.0)), ("cacheRead", num(0.0)), ("cacheWrite", num(0.0)), ("total", num(0.0))])),
     ]);
-    calculate_cost(&model.get("cost").cloned().unwrap_or(Value::Null), &mut usage);
+    calculate_cost(model, &mut usage);
     usage
 }
 
@@ -60,40 +63,24 @@ fn map_stop(reason: &Value) -> (&'static str, Option<String>) {
     }
 }
 
-fn append_detail(details: &mut Vec<Value>, detail: &Value) {
-    let kind = str_at(detail, "type");
-    if let Some(last) = details.last_mut()
-        && kind == str_at(last, "type")
-        && matches!(kind, Some("reasoning.text" | "reasoning.summary"))
-    {
-        let key = if kind == Some("reasoning.text") { "text" } else { "summary" };
-        let joined = format!("{}{}", js_text(last.get(key)), js_text(detail.get(key)));
-        last.set(key, s(joined));
-        if kind == Some("reasoning.text") && !last.get("signature").is_some_and(Value::truthy) && let Some(sig) = detail.get("signature") {
-            last.set("signature", sig.clone());
-        }
-        if present(last.get("id")).is_none() && let Some(id) = detail.get("id") {
-            last.set("id", id.clone());
-        }
-        if !last.get("format").is_some_and(Value::truthy) && let Some(f) = detail.get("format") {
-            last.set("format", f.clone());
-        }
-        if present(last.get("index")).is_none() && let Some(i) = detail.get("index") {
-            last.set("index", i.clone());
-        }
-        return;
-    }
-    details.push(detail.clone());
-}
-
 impl Completions {
     pub fn new(model: &Value) -> Completions {
-        Completions { model: model.clone(), supports_finish_reason: true, text: None, thinking: None, by_index: HashMap::new(), by_id: HashMap::new(), args: HashMap::new(), details: None, has_finish_reason: false }
+        Completions { model: model.clone(), supports_finish_reason: true, text: None, thinking: None, by_index: HashMap::new(), by_id: HashMap::new(), args: HashMap::new(), details: None, reasoning_field: None, opaque: None, has_finish_reason: false }
     }
 
     pub fn apply_details(&self, out: &mut Out) {
-        let Some(details) = &self.details else { return };
-        let signature = Value::Array(details.clone()).to_js_string();
+        let signature = match (&self.details, &self.opaque) {
+            (Some(details), _) => Value::Array(details.clone()).to_js_string(),
+            (None, Some(opaque)) => {
+                let mut signature = obj([]);
+                if let Some(field) = self.reasoning_field {
+                    signature.set("field", s(field));
+                }
+                signature.set("reasoning_opaque", s(opaque.as_str()));
+                signature.to_js_string()
+            }
+            (None, None) => return,
+        };
         for block in out.content().iter_mut().filter(|b| str_at(b, "type") == Some("thinking")) {
             block.set("thinkingSignature", s(signature.as_str()));
         }
@@ -168,18 +155,24 @@ impl Completions {
     }
 
     fn delta(&mut self, out: &mut Out, delta: &Value) -> Result<(), Failure> {
-        let field = ["reasoning_content", "reasoning", "reasoning_text"].into_iter().find(|f| delta.get(f).and_then(Value::as_str).is_some_and(|v| !v.is_empty()));
+        let field = REASONING_FIELDS.into_iter().find(|f| delta.get(f).and_then(Value::as_str).is_some_and(|v| !v.is_empty()));
         if let Some(field) = field {
             let text = delta.get(field).and_then(Value::as_str).unwrap_or("").to_owned();
             let opencode = str_at(&self.model, "provider") == Some("opencode-go") && field == "reasoning";
-            let index = self.ensure_thinking(out, if opencode { "reasoning_content" } else { field });
+            let signature = if opencode { "reasoning_content" } else { field };
+            self.reasoning_field = Some(signature);
+            let index = self.ensure_thinking(out, signature);
             let block = out.block(index);
             let joined = format!("{}{text}", js_text(block.get("thinking")));
             block.set("thinking", s(joined));
             out.emit(Event::ThinkingDelta { index, delta: text });
         }
+        if let Some(opaque) = delta.get("reasoning_opaque").and_then(Value::as_str).filter(|o| !o.is_empty()) {
+            self.ensure_thinking(out, "");
+            self.opaque = Some(opaque.to_owned());
+        }
         if let Some(details) = delta.get("reasoning_details").and_then(Value::as_array) {
-            for detail in details.iter().filter(|d| is_reasoning_detail(d)) {
+            for detail in details.iter().filter_map(parse_detail) {
                 self.ensure_thinking(out, "");
                 append_detail(self.details.get_or_insert_with(Vec::new), detail);
             }
