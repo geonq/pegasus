@@ -14,7 +14,7 @@ pub use stream::{Accumulator, Event, new_output};
 use super::auth::AnthropicAuth;
 use super::retry::{ApiError, is_retryable, retry_delay_ms};
 use super::sse::SseDecoder;
-use super::{num, str_at};
+use super::{num, or_cancelled, str_at};
 use crate::session::Value;
 use stream::EventFilter;
 
@@ -112,9 +112,10 @@ async fn send_with_retry(http: &reqwest::Client, url: &str, headers: &[(String, 
         if opts.cancel.as_ref().is_some_and(|c| c.is_cancelled()) {
             return Sent::Aborted;
         }
-        let error = match send_once(http, url, headers, body, opts).await {
-            Ok(r) => return Sent::Ok(r),
-            Err(e) => *e,
+        let error = match or_cancelled(opts.cancel.as_ref(), send_once(http, url, headers, body, opts)).await {
+            None => return Sent::Aborted,
+            Some(Ok(r)) => return Sent::Ok(r),
+            Some(Err(e)) => *e,
         };
         if opts.cancel.as_ref().is_some_and(|c| c.is_cancelled()) {
             return Sent::Aborted;

@@ -10,7 +10,7 @@ use super::sse::{Message, SdkSse};
 use super::{Context, OpenAiOptions, Out, clamp_prompt_cache_key, compat_bool, finish_event, put_header, thinking_level, tools_fail_closed, unported_compat};
 use crate::providers::anthropic::Event;
 use crate::providers::v8json::v8_json_error;
-use crate::providers::{js_trim, num, obj, s, str_at};
+use crate::providers::{js_trim, num, obj, or_cancelled, s, str_at};
 use crate::session::Value;
 
 const DEFAULT_BASE_URL: &str = "https://chatgpt.com/backend-api";
@@ -264,7 +264,10 @@ async fn post(http: &reqwest::Client, url: &str, headers: &[(String, String)], b
         if http::is_cancelled(opts) {
             return Err(Failure::plain(ABORTED));
         }
-        match attempt(http, url, headers, body, opts, n).await {
+        let Some(step) = or_cancelled(opts.cancel.as_ref(), attempt(http, url, headers, body, opts, n)).await else {
+            return Err(Failure::plain(ABORTED));
+        };
+        match step {
             Step::Done(response) => return Ok(response),
             Step::Retry => n += 1,
             Step::Fail(failure, delay_exceeded) => {

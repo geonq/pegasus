@@ -423,6 +423,32 @@ fn made_up_sessions_match_pi_context_tree_and_compaction() {
 }
 
 #[test]
+fn forking_an_old_session_keeps_its_history() {
+    let work = std::env::temp_dir().join(format!("pegasus-agent-fork-old-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let v1 = r#"{"type":"session","id":"v1","timestamp":"2025-01-01T00:00:00.000Z","cwd":"C:\\w"}
+{"type":"message","timestamp":"2025-01-01T00:00:01.000Z","message":{"role":"user","content":"a"}}
+{"type":"message","timestamp":"2025-01-01T00:00:02.000Z","message":{"role":"hookMessage","content":"h"}}
+{"type":"message","timestamp":"2025-01-01T00:00:03.000Z","message":{"role":"user","content":"b"}}
+"#;
+    let v2 = r#"{"type":"session","version":2,"id":"v2","timestamp":"2025-01-01T00:00:00.000Z","cwd":"C:\\w"}
+{"type":"message","id":"m1","parentId":null,"timestamp":"2025-01-01T00:00:01.000Z","message":{"role":"user","content":"a"}}
+{"type":"message","id":"m2","parentId":"m1","timestamp":"2025-01-01T00:00:02.000Z","message":{"role":"hookMessage","content":"h"}}
+{"type":"message","id":"m3","parentId":"m2","timestamp":"2025-01-01T00:00:03.000Z","message":{"role":"user","content":"b"}}
+"#;
+    for (name, text) in [("v1", v1), ("v2", v2)] {
+        let source = work.join(format!("{name}.jsonl"));
+        fs::write(&source, text).unwrap();
+        let fork = SessionManager::fork_from(&source, "C:\\other", &work.join(name), NewSessionOptions::default(), mock_env(false).0).unwrap();
+        let roles: Vec<&str> = fork.branch(None).into_iter().map(|e| s(e.get("message").unwrap(), "role")).collect();
+        assert_eq!(roles, ["user", "custom", "user"], "{name}");
+        assert_eq!(fs::read_to_string(&source).unwrap(), text, "{name}: source untouched");
+    }
+    let _ = fs::remove_dir_all(&work);
+}
+
+#[test]
 fn failed_append_keeps_the_leaf() {
     let work = std::env::temp_dir().join(format!("pegasus-agent-tree-rollback-{}", std::process::id()));
     let _ = fs::remove_dir_all(&work);

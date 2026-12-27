@@ -5,7 +5,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 
 use super::OpenAiOptions;
 use super::sse::SdkSse;
-use crate::providers::js_trim;
+use crate::providers::{js_trim, or_cancelled};
 use crate::providers::retry::{ApiError, is_retryable, retry_delay_ms};
 use crate::session::Value;
 
@@ -147,9 +147,10 @@ pub(super) async fn post(http: &reqwest::Client, url: &str, headers: &[(String, 
         if is_cancelled(opts) {
             return Err(Failure::plain(ABORTED));
         }
-        let failure = match send_once(http, url, headers, body, opts).await {
-            Ok(response) => return Ok(response),
-            Err(failure) => failure,
+        let failure = match or_cancelled(opts.cancel.as_ref(), send_once(http, url, headers, body, opts)).await {
+            None => return Err(Failure::plain(ABORTED)),
+            Some(Ok(response)) => return Ok(response),
+            Some(Err(failure)) => failure,
         };
         if is_cancelled(opts) {
             return Err(Failure::plain(ABORTED));

@@ -92,6 +92,52 @@ pub struct SessionManager {
     pub(super) env: Env,
 }
 
+fn migrate(entries: &mut [Value], env: &Env) -> bool {
+    let version = entries
+        .iter()
+        .find(|e| type_of(e) == "session")
+        .and_then(|h| h.get("version"))
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0);
+    if version >= f64::from(CURRENT_SESSION_VERSION) {
+        return false;
+    }
+    if version < 2.0 {
+        let mut ids = HashSet::new();
+        let mut prev: Option<String> = None;
+        let mut new_ids: Vec<Option<String>> = vec![None; entries.len()];
+        for i in 0..entries.len() {
+            if type_of(&entries[i]) == "session" {
+                entries[i].set("version", Value::Number(2.0));
+                continue;
+            }
+            let id = env.short_id(|id| ids.contains(id));
+            ids.insert(id.clone());
+            entries[i].set("id", Value::String(id.clone()));
+            entries[i].set("parentId", prev.clone().map_or(Value::Null, Value::String));
+            new_ids[i] = Some(id.clone());
+            prev = Some(id);
+            if type_of(&entries[i]) == "compaction"
+                && let Some(Value::Number(index)) = entries[i].get("firstKeptEntryIndex").cloned() {
+                    let target = (index >= 0.0 && index.fract() == 0.0).then_some(index as usize).filter(|t| *t < entries.len());
+                    if let Some(id) = target.filter(|t| type_of(&entries[*t]) != "session").and_then(|t| new_ids[t].clone()) {
+                        entries[i].set("firstKeptEntryId", Value::String(id));
+                    }
+                    entries[i].remove("firstKeptEntryIndex");
+                }
+        }
+    }
+    for entry in entries.iter_mut() {
+        if type_of(entry) == "session" {
+            entry.set("version", Value::Number(3.0));
+        } else if type_of(entry) == "message" && message_role(entry) == "hookMessage"
+            && let Some(message) = entry.get_mut("message") {
+                message.set("role", text("custom"));
+            }
+    }
+    true
+}
+
 impl SessionManager {
     fn blank(cwd: &str, session_dir: &Path, persist: bool, env: Env) -> io::Result<SessionManager> {
         if persist && !session_dir.as_os_str().is_empty() {
@@ -148,7 +194,7 @@ impl SessionManager {
         options: NewSessionOptions,
         env: Env,
     ) -> io::Result<SessionManager> {
-        let source_entries = load_entries(source)?;
+        let mut source_entries = load_entries(source)?;
         if source_entries.is_empty() {
             return Err(err(format!("Cannot fork: source session file is empty or invalid: {}", source.display())));
         }
@@ -166,6 +212,7 @@ impl SessionManager {
         let timestamp = env.iso_now();
         let file = session_dir.join(session_file_name(&timestamp, &id));
         let header = new_header(&id, &timestamp, target_cwd, Some(&source.display().to_string()));
+        migrate(&mut source_entries, &env);
         let mut bytes = header.to_js_string() + "\n";
         for entry in source_entries.iter().filter(|e| type_of(e) != "session") {
             bytes.push_str(&entry.to_js_string());
@@ -225,7 +272,7 @@ impl SessionManager {
         match header {
             Some(header) => {
                 self.session_id = header.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
-                let migrated = self.migrate(&mut entries);
+                let migrated = migrate(&mut entries, &self.env);
                 self.file = SessionFile::restore(self.file.path().to_owned(), entries, false, self.persist);
                 if migrated {
                     self.file.rewrite()?;
@@ -238,52 +285,6 @@ impl SessionManager {
         }
         self.build_index();
         Ok(())
-    }
-
-    fn migrate(&mut self, entries: &mut [Value]) -> bool {
-        let version = entries
-            .iter()
-            .find(|e| type_of(e) == "session")
-            .and_then(|h| h.get("version"))
-            .and_then(Value::as_f64)
-            .unwrap_or(1.0);
-        if version >= f64::from(CURRENT_SESSION_VERSION) {
-            return false;
-        }
-        if version < 2.0 {
-            let mut ids = HashSet::new();
-            let mut prev: Option<String> = None;
-            let mut new_ids: Vec<Option<String>> = vec![None; entries.len()];
-            for i in 0..entries.len() {
-                if type_of(&entries[i]) == "session" {
-                    entries[i].set("version", Value::Number(2.0));
-                    continue;
-                }
-                let id = self.env.short_id(|id| ids.contains(id));
-                ids.insert(id.clone());
-                entries[i].set("id", Value::String(id.clone()));
-                entries[i].set("parentId", prev.clone().map_or(Value::Null, Value::String));
-                new_ids[i] = Some(id.clone());
-                prev = Some(id);
-                if type_of(&entries[i]) == "compaction"
-                    && let Some(Value::Number(index)) = entries[i].get("firstKeptEntryIndex").cloned() {
-                        let target = (index >= 0.0 && index.fract() == 0.0).then_some(index as usize).filter(|t| *t < entries.len());
-                        if let Some(id) = target.filter(|t| type_of(&entries[*t]) != "session").and_then(|t| new_ids[t].clone()) {
-                            entries[i].set("firstKeptEntryId", Value::String(id));
-                        }
-                        entries[i].remove("firstKeptEntryIndex");
-                    }
-            }
-        }
-        for entry in entries.iter_mut() {
-            if type_of(entry) == "session" {
-                entry.set("version", Value::Number(3.0));
-            } else if type_of(entry) == "message" && message_role(entry) == "hookMessage"
-                && let Some(message) = entry.get_mut("message") {
-                    message.set("role", text("custom"));
-                }
-        }
-        true
     }
 
     pub(super) fn build_index(&mut self) {

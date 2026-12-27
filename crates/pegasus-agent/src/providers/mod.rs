@@ -8,6 +8,8 @@ pub mod sse;
 mod transform;
 mod v8json;
 
+use tokio_util::sync::CancellationToken;
+
 use crate::session::Value;
 
 pub(crate) fn obj<const N: usize>(pairs: [(&str, Value); N]) -> Value {
@@ -20,6 +22,13 @@ pub(crate) fn s(text: impl Into<String>) -> Value {
 
 pub(crate) fn num(n: f64) -> Value {
     Value::Number(n)
+}
+
+pub(crate) async fn or_cancelled<T>(cancel: Option<&CancellationToken>, work: impl Future<Output = T>) -> Option<T> {
+    match cancel {
+        Some(c) => tokio::select! { done = work => Some(done), () = c.cancelled() => None },
+        None => Some(work.await),
+    }
 }
 
 pub(crate) fn js_trim(text: &str) -> &str {
