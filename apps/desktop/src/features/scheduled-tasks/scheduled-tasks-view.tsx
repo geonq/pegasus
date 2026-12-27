@@ -51,6 +51,11 @@ export function ScheduledTasksView({
   const createMenuRef = useAnchoredDropdown<HTMLDivElement>(createOpen && "create", "below", "end");
   const rowMenuRef = useAnchoredDropdown<HTMLDivElement>(menuTaskId ?? false, "below", "end");
   const visible = useMemo(() => filterScheduledTasks(tasks, filter, query), [tasks, filter, query]);
+  const openEditor = (editor: ScheduledEditorState) => {
+    setCreateOpen(false);
+    setMenuTaskId(undefined);
+    onOpenEditor(editor);
+  };
 
   return (
     <section className="canvas scheduled-tasks-view" data-testid="scheduled-tasks-view">
@@ -94,10 +99,7 @@ export function ScheduledTasksView({
                   className="workspace-menu__item"
                   data-testid="scheduled-task-setup-manually"
                   type="button"
-                  onClick={() => {
-                    setCreateOpen(false);
-                    onOpenEditor({ mode: "create" });
-                  }}
+                  onClick={() => openEditor({ mode: "create" })}
                 >
                   Set up manually
                 </button>
@@ -161,7 +163,7 @@ export function ScheduledTasksView({
               <button
                 className="scheduled-task-row__body"
                 type="button"
-                onClick={() => onOpenEditor({ mode: "edit", taskId: task.id })}
+                onClick={() => openEditor({ mode: "edit", taskId: task.id })}
               >
                 <strong className="scheduled-task-row__title">{task.title}</strong>
                 <span className="scheduled-task-row__meta">{formatScheduledTaskRowMeta(task)}</span>
@@ -220,10 +222,7 @@ export function ScheduledTasksView({
                     <button
                       className="workspace-menu__item"
                       type="button"
-                      onClick={() => {
-                        setMenuTaskId(undefined);
-                        onOpenEditor({ mode: "edit", taskId: task.id });
-                      }}
+                      onClick={() => openEditor({ mode: "edit", taskId: task.id })}
                     >
                       Edit
                     </button>
