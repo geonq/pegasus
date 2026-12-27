@@ -52,6 +52,13 @@ export function uploading(chips: readonly FileChip[]): boolean {
   return chips.some((chip) => chip.state === "uploading");
 }
 
+export function uploadProgress(progress: {
+  readonly bytesSent: number | bigint;
+  readonly totalBytes: number | bigint;
+}): { readonly sent: number; readonly total: number } {
+  return { sent: Number(progress.bytesSent), total: Number(progress.totalBytes) };
+}
+
 export function progressLabel(sent: number, total: number): string {
   if (total <= 0) return "Uploading…";
   return `${Math.min(100, Math.floor((sent / total) * 100))}%`;

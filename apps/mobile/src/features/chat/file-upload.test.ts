@@ -8,6 +8,7 @@ import {
   parseUploadReply,
   progressLabel,
   readyFiles,
+  uploadProgress,
   uploadRequest,
   uploading,
   type FileChip,
@@ -51,6 +52,11 @@ test("only uploaded files are sent, and an upload in flight holds the send", () 
   assert.equal(formatBytes(512), "512 B");
   assert.equal(formatBytes(2048), "2 KB");
   assert.equal(formatBytes(5 * 1024 * 1024), "5.0 MB");
+});
+
+test("progress counts the iPhone sends as BigInt become a percentage", () => {
+  const { sent, total } = uploadProgress({ bytesSent: 750_000n, totalBytes: 3_000_000n });
+  assert.equal(progressLabel(sent, total), "25%");
 });
 
 test("the upload names its chat and file in encoded headers behind the bearer token", () => {

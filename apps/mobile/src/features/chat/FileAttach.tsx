@@ -11,6 +11,7 @@ import {
   parseUploadReply,
   progressLabel,
   readyFiles,
+  uploadProgress,
   uploadRequest,
   uploading,
   type FileChip,
@@ -49,14 +50,8 @@ export function useFileAttach(
         mimeType,
         sessionType: "foreground",
         signal: abort.signal,
-        onProgress: ({ bytesSent, totalBytes }) =>
-          update(id, {
-            id,
-            state: "uploading",
-            name: asset.name,
-            sent: bytesSent,
-            total: totalBytes,
-          }),
+        onProgress: (progress) =>
+          update(id, { id, state: "uploading", name: asset.name, ...uploadProgress(progress) }),
       }).uploadAsync();
       const reply = parseUploadReply(result.status, result.body, id, mimeType, pairing.hostName);
       update(
