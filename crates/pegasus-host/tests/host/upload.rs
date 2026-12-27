@@ -26,7 +26,7 @@ async fn phone_upload_stores_one_file_per_chat_behind_the_gate_and_refuses_overs
     assert_eq!(v["result"]["sizeBytes"], 14);
     assert_eq!(std::fs::read_to_string(&stored).unwrap(), "%PDF-1.7 bytes");
     let chat_dir = state.join("phone-uploads").join("0ad1c48e6e21887a17cbe05484b50b5a");
-    assert_eq!(stored.parent().unwrap().parent().unwrap(), chat_dir);
+    assert_eq!(stored.parent().unwrap().parent().unwrap().canonicalize().unwrap(), chat_dir.canonicalize().unwrap());
 
     let (_, again) = http(port, &post("R%C3%A9sum%C3%A9.pdf"), "second").await;
     let second: Value = serde_json::from_str(&again).unwrap();
