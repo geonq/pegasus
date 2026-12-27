@@ -6,3 +6,4 @@ pub mod sidebar_model;
 pub mod theme;
 pub mod timeline;
 pub mod timeline_model;
+pub mod tool_text;

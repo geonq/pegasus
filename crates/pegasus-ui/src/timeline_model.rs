@@ -230,6 +230,7 @@ pub struct TurnChanges {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[expect(clippy::large_enum_variant, reason = "nearly every row is an Item, so boxing it would only add an allocation per row")]
 pub enum Row<'a> {
     Item(Cow<'a, Item>),
     TurnMarker { id: String, duration_ms: i64 },
