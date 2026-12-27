@@ -24,8 +24,8 @@ fn base64_value(c: u8) -> Option<u32> {
         b'A'..=b'Z' => Some(u32::from(c - b'A')),
         b'a'..=b'z' => Some(u32::from(c - b'a') + 26),
         b'0'..=b'9' => Some(u32::from(c - b'0') + 52),
-        b'+' => Some(62),
-        b'/' => Some(63),
+        b'+' | b'-' => Some(62),
+        b'/' | b'_' => Some(63),
         _ => None,
     }
 }
@@ -413,6 +413,7 @@ mod tests {
         let encoded = "eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF8xIn19";
         assert_eq!(String::from_utf8(atob(encoded).unwrap()).unwrap(), payload);
         assert_eq!(extract_account_id(&format!("a.{encoded}.c")).unwrap(), "acct_1");
+        assert_eq!(extract_account_id("a.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiYWNjdF8xIn0sIm5hbWUiOiI_Pz8-Pj5-fn4ifQ.c").unwrap(), "acct_1");
         assert_eq!(extract_account_id("nope").unwrap_err().message, "Failed to extract accountId from token");
     }
 
