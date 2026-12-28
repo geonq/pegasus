@@ -75,3 +75,6 @@ target/
 # Recorded from pi and replayed byte for byte by crates/pegasus-agent tests; the recorders write them.
 /crates/pegasus-agent/tests/fixtures/openai/*.json
 /crates/pegasus-agent/tests/fixtures/session-tree/*.json
+
+# Written by the generators beside them from the TypeScript helpers; read by crates/pegasus-ui tests.
+/crates/pegasus-ui/tests/fixtures/*.json
