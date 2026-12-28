@@ -218,7 +218,7 @@ try {
     }
     if ($areas.rust) {
         $unit += New-CiStep -Name 'rust-test' -Stage unit -Kind test -Cwd $Work -TimeoutSec 900 -Command $cargoTest
-        # Two jobs: a cold build of the UI library otherwise takes the whole PC.
+        # why: a cold build of the UI library otherwise takes the whole PC.
         $unit += New-CiStep -Name 'rust-ui-test' -Stage unit -Kind test -Cwd $Work -TimeoutSec 2700 -Env @{ CARGO_BUILD_JOBS = '2' } -Command ($cargo + @('test', '--manifest-path', 'crates/Cargo.toml', '--locked', '-q', '-p', 'pegasus-ui'))
     }
     if ($areas.mobile -and $mobileTests) {

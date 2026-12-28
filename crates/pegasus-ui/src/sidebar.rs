@@ -1,5 +1,3 @@
-//! The left sidebar. Port of `sidebar.tsx`; sizes come from `sidebar.css`, `floating-panels.css` and `polish.css`.
-
 use std::collections::HashSet;
 use std::f32::consts::FRAC_PI_2;
 
@@ -12,10 +10,8 @@ use crate::palette::Palette;
 use crate::sidebar_model::{self, Environment, SidebarModel, Thread, history_preview, last_interacted_at, workspace_expansion_key};
 
 pub const WIDTH: f32 = 236.0;
-/// Longer lists only lay out the rows in view, as in `virtual-session-list.tsx`.
 const VIRTUAL_THRESHOLD: usize = 40;
 
-/// CSS `line-height: normal`: the font's own height, rounded per display scale. It replaces the style's `lh`.
 const NORMAL: LineHeightMode = LineHeightMode::FontMetrics;
 
 const BODY: TextStyle = TextStyle::new(13.0, 400.0).lh(16.0);
@@ -26,7 +22,6 @@ const TINY_MEDIUM: TextStyle = TextStyle::new(11.0, 500.0).lh(14.0);
 const TINY_SEMIBOLD: TextStyle = TextStyle::new(11.0, 600.0).lh(14.0);
 const TINY_COUNT: TextStyle = TextStyle::new(11.0, 600.0).lh(14.0).features("'tnum' 1");
 
-/// What the owner asked for; whoever owns the state carries it out.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     SelectChat { workspace_id: String, session_id: String },
@@ -47,7 +42,6 @@ pub enum Action {
 pub struct Sidebar {
     pub state: DesktopAppState,
     logo: Pixels,
-    /// A sign-in needs the owner: a red dot on Usage.
     pub sign_in_alert: bool,
     pub folded: HashSet<String>,
     pub expanded: HashSet<String>,
@@ -72,7 +66,6 @@ impl Sidebar {
         }
     }
 
-    /// Queues the action and shows its result at once where the sidebar itself shows it.
     fn send(&mut self, action: Action) {
         match &action {
             Action::SelectChat { workspace_id, session_id } => {
@@ -104,7 +97,6 @@ fn toggle(set: &mut HashSet<String>, key: &str) {
     }
 }
 
-/// `formatRelativeTime` of `string-utils.ts`.
 pub fn relative_time(iso: &str, now: DateTime<Utc>) -> String {
     let Ok(then) = DateTime::parse_from_rfc3339(iso) else { return iso.to_owned() };
     let minutes = (now.timestamp_millis() - then.timestamp_millis()).div_euclid(60_000).max(0);
@@ -120,13 +112,11 @@ pub fn relative_time(iso: &str, now: DateTime<Utc>) -> String {
     }
 }
 
-/// `public/pegasus.png` scaled to 128 px, enough for 32 points at 4x.
 fn logo() -> Pixels {
     let (w, h, rgba) = rune::image::png_rgba_bytes(include_bytes!("../assets/pegasus-128.png")).expect("the logo is a PNG");
     Pixels::from_rgba(w, h, rgba)
 }
 
-/// Shows or hides the sidebar. It belongs to the window, 12 points from the left and 9 from the top, and stays when the sidebar is hidden.
 pub fn toggle_button(p: &Palette) -> El {
     icon_button(&icons::SIDEBAR_TOGGLE, "Toggle sidebar", 30.0, 16.0, p.fg_soft, p)
         .key("sidebar-toggle")
@@ -136,7 +126,6 @@ pub fn toggle_button(p: &Palette) -> El {
         .on_press(|s: &mut Sidebar| s.send(Action::ToggleSidebar))
 }
 
-/// The sidebar card, without the gap around it.
 pub fn view(s: &Sidebar, p: &Palette, _: &mut Cx<Sidebar>) -> El {
     col()
         .key("sidebar")
@@ -288,7 +277,6 @@ fn section(s: &Sidebar, p: &Palette) -> El {
             .child(nav_item("Browse files", &icons::FOLDER, false, p).on_press(|s: &mut Sidebar| s.send(Action::BrowseFiles)))
     });
 
-    // The right side leaves 4 px beside the resize handle and the 10 px scrollbar lane.
     col()
         .key("section")
         .grow(1.0)
@@ -333,7 +321,6 @@ fn list(s: &Sidebar, p: &Palette) -> El {
     }
     groups.extend(rows.attention("Snoozed", &model.snoozed, Some((s.snoozed_folded, |s| s.snoozed_folded = !s.snoozed_folded))));
     groups.extend(rows.archived(&model));
-    // A key per tab, so a switch fades the new list in instead of moving rows.
     col().key(if by_time { "time" } else { "workspace" }).gap(8.0).children(groups)
 }
 
@@ -377,7 +364,6 @@ impl Rows<'_> {
     fn head(&self, label: &'static str, count: usize, ink: Color, fold: Fold) -> El {
         let p = self.p;
         let lead = match fold {
-            // The 16 point icon hangs over the box's right and bottom edges, and the box turns, as in the CSS.
             Some((folded, _)) => el()
                 .size(14.0, 14.0)
                 .rotate(if folded { -FRAC_PI_2 } else { 0.0 })

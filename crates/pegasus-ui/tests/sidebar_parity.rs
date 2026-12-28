@@ -62,7 +62,6 @@ fn show(m: &SidebarModel) -> Value {
     })
 }
 
-/// The fixture holds what `thread-groups.ts` returns; `sidebar-model.gen.mjs` writes it.
 #[test]
 fn every_list_matches_the_typescript_sidebar() {
     let fixture: Fixture = serde_json::from_str(include_str!("fixtures/sidebar-model.json")).unwrap();

@@ -12,7 +12,6 @@ struct Fixture {
     stats: Vec<(String, usize, usize)>,
 }
 
-/// The fixture holds what the TypeScript helpers return; `tool-text.gen.mjs` writes it.
 #[test]
 fn tool_text_matches_the_typescript_helpers() {
     let f: Fixture = serde_json::from_str(include_str!("fixtures/tool-text.json")).unwrap();

@@ -40,7 +40,6 @@ fn plain(row: Row) -> Expected {
     })
 }
 
-/// The fixture holds what `timeline-turns.ts` returns; `timeline-model.gen.mjs` writes it.
 #[test]
 fn every_row_matches_the_typescript_timeline() {
     let cases: Vec<Case> = serde_json::from_str(include_str!("fixtures/timeline-model.json")).unwrap();

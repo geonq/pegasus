@@ -1,11 +1,7 @@
-//! The words on tool and thinking rows. Port of the text helpers in `timeline-item.tsx`, `tool-labels.ts`,
-//! `tool-output-images.ts` and `extractDiffFromOutput` in `diff-inline.tsx`.
-
 use serde_json::Value;
 
 use crate::timeline_model::base_tool_name;
 
-/// "get_issue" becomes "Get issue".
 pub fn human_tool_name(name: &str) -> String {
     let words = base_tool_name(name).split(['_', '-']).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
     let words = words.trim();
@@ -28,7 +24,6 @@ pub fn worked_duration(ms: i64) -> String {
     }
 }
 
-/// The bold line a provider opens its reasoning with, without the markers.
 pub fn thinking_title(text: &str) -> Option<String> {
     let text = text.trim_start();
     let body = text.strip_prefix("**").or_else(|| text.strip_prefix("__"))?;
@@ -69,7 +64,6 @@ pub fn diff_text(output: Option<&Value>) -> Option<&str> {
     })
 }
 
-/// Added and removed lines.
 pub fn diff_stats(diff: &str) -> (usize, usize) {
     let count = |sign: &str, header: &str| diff.split('\n').filter(|l| l.starts_with(sign) && !l.starts_with(header)).count();
     (count("+", "+++"), count("-", "---"))
@@ -98,7 +92,6 @@ fn json(value: &Value) -> String {
     serde_json::to_string_pretty(&value).unwrap_or_default()
 }
 
-/// A shell command as `$ command`, other arguments as `key: value`.
 pub fn readable_input(input: &Value) -> String {
     let fields = match input {
         Value::String(text) => return text.clone(),
@@ -116,7 +109,6 @@ pub fn readable_input(input: &Value) -> String {
     shell.into_iter().chain(rest).collect::<Vec<_>>().join("\n")
 }
 
-/// A result's text as written; other shapes as JSON.
 pub fn readable_output(output: &Value) -> String {
     if let Some(text) = output.as_str() {
         return text.to_owned();

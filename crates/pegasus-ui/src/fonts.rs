@@ -1,8 +1,6 @@
-//! The interface font. Naming an installed family makes Rune read every weight and italic of it into memory,
-//! about 160 MB for SF Pro, so the four weights in use are supplied as files instead.
+// why: naming an installed family makes Rune read every weight and italic of it into memory,
+// about 160 MB for SF Pro, so the four weights in use are supplied as files instead.
 
-/// Font files for `AppSpec::fonts` and the sans family list for `AppSpec::families`.
-/// Without all four files the list names the installed families and Rune loads them itself.
 pub fn interface() -> (&'static [&'static [u8]], &'static str) {
     const INSTALLED: &str = "SF Pro Text, SF Pro Display, SF Pro, Segoe UI Variable Text, Segoe UI";
     match supplied() {
@@ -14,7 +12,6 @@ pub fn interface() -> (&'static [&'static [u8]], &'static str) {
     }
 }
 
-/// The files live as long as the app, so they are leaked once at startup.
 fn supplied() -> Option<Vec<&'static [u8]>> {
     if !cfg!(windows) {
         return None;

@@ -1,5 +1,3 @@
-//! The chat transcript. Port of `timeline-item.tsx`; sizes come from `timeline.css`.
-
 use rune::{Color, Cx, El, Icon, LineHeightMode, TextStyle, col, el, icon, row, text};
 use rune_kit_core::{Kit, Markdown, MarkdownStyle};
 
@@ -8,26 +6,21 @@ use crate::icons;
 use crate::timeline_model::{Activity, Item, Message, Presentation, Role, Row, Summary, Thinking, Tone, Tool, ToolStatus};
 use crate::tool_text::{diff_stats, diff_text, file_name, human_tool_name, is_write_tool, thinking_title, worked_duration};
 
-/// `--transcript-measure`.
 pub const MEASURE: f32 = 768.0;
 const BUBBLE: f32 = 620.0;
 const LEADING: f32 = 1.65;
-/// The Copy and Fork row under a reply keeps its place while hidden: 24 points and a 6 point margin.
 const ACTIONS: f32 = 30.0;
 const BODY: TextStyle = TextStyle::new(13.0, 400.0).lh(18.85);
 const SMALL: TextStyle = TextStyle::new(12.0, 400.0).lh(16.5);
-/// CSS `line-height: normal`.
 const NORMAL: LineHeightMode = LineHeightMode::FontMetrics;
 
 fn prose(size: f32, weight: f32) -> TextStyle {
     TextStyle::new(size, weight).lh(size * LEADING)
 }
 
-/// `.message__content`. Its blocks sit in a grid with a 12 point gap, so a heading's margin adds to the gap.
 pub fn markdown_style(p: &Palette, kit: &Kit, dark: bool) -> MarkdownStyle {
     const BASE: f32 = 14.0;
     const GAP: f32 = 12.0;
-    // The browser's own heading sizes and margins, in em.
     const HEADINGS: [(f32, f32); 6] = [(2.0, 0.67), (1.5, 0.83), (1.17, 1.0), (1.0, 1.33), (0.83, 1.67), (0.67, 2.33)];
     let style = MarkdownStyle::neutral(dark)
         .text(p.fg_strong)
@@ -64,7 +57,6 @@ pub fn markdown_style(p: &Palette, kit: &Kit, dark: bool) -> MarkdownStyle {
         .table_column_rules(Some(p.line))
         .table_radius(0.0)
         .table_tabular_figures(false)
-        // Rune's rules are half a point; the padding makes up the rest of the 1px collapsed borders.
         .table_cell_padding(10.5, 6.25)
         .table_margin(0.0, GAP);
     (1..=6u8).zip(HEADINGS).fold(style, |style, (level, (size, margin))| {
@@ -146,7 +138,6 @@ impl<'a> Look<'a> {
         let small = |s: String, ink: Color| text(s).font(SMALL).line_height_mode(NORMAL).color(ink);
         let stats = write.then(|| diff_text(t.output.as_ref())).flatten().map(diff_stats).map(|(added, removed)| {
             let count = |s: String, ink: Color| text(s).font(TextStyle { size: 12.0, weight: 400.0, ..self.kit.ty.mono }).line_height_mode(NORMAL).color(ink);
-            // The gap is one mono space.
             row().pl(6.0).gap(7.03).child(count(format!("+{added}"), p.status_running)).child(count(format!("\u{2212}{removed}"), p.status_error))
         });
         let name = human_tool_name(&t.tool_name);
@@ -203,7 +194,6 @@ impl<'a> Look<'a> {
         self.ruled(8.0, [Some(s.label.as_str()), s.metadata.as_deref()].into_iter().flatten().map(word))
     }
 
-    /// `None` for the kinds this view does not draw yet.
     pub fn row(&self, r: &Row) -> Option<El> {
         let el = match r {
             Row::Item(item) => match &**item {
@@ -224,7 +214,6 @@ impl<'a> Look<'a> {
         Some(el.key(r.id().to_owned()))
     }
 
-    /// Row heights round up to whole points, as `measureRow` does in `use-timeline-viewport.ts`.
     pub fn view<S>(&self, cx: &Cx<S>, rows: &[Row]) -> El {
         let rows = rows.iter().filter_map(|r| {
             let slot = format!("slot:{}", r.id());

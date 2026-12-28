@@ -1,4 +1,3 @@
-// Writes tool-text.json: what the current UI's own text helpers return for each input.
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

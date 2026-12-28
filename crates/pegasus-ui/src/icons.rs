@@ -1,5 +1,3 @@
-//! The icons of `apps/desktop/src/ui/icons.tsx`, with the same paths.
-
 use rune::Icon;
 
 macro_rules! icons {
@@ -35,7 +33,6 @@ icons! {
     FILE = r#"<path d="M6.1 3.9h5.6l2.3 2.3v8a1.7 1.7 0 0 1-1.7 1.7H6.1a1.7 1.7 0 0 1-1.7-1.7V5.6a1.7 1.7 0 0 1 1.7-1.7Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.35"/><path d="M11.7 3.9v2.4h2.3M7.2 9.15h5.6M7.2 11.8h4.2" stroke="currentColor" stroke-linecap="round" stroke-width="1.35"/>"#;
     DIFF = r#"<path d="M7 7h6M7 10h4M7 13h5" stroke="currentColor" stroke-linecap="round" stroke-width="1.3"/><rect x="4" y="4" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.3"/>"#;
     COPY = r#"<rect x="6.5" y="6.5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M4.5 13.5V5a1.5 1.5 0 0 1 1.5-1.5h8.5" stroke="currentColor" stroke-linecap="round" stroke-width="1.2"/>"#;
-    // The two halves of the running ring: a 2 px border on an 11 px circle.
     RING_LIT = r#"<path transform="scale(1.81818)" d="M2.318 2.318A4.5 4.5 0 0 1 8.682 8.682" stroke="currentColor" stroke-width="2"/>"#;
     RING_REST = r#"<path transform="scale(1.81818)" d="M8.682 8.682A4.5 4.5 0 0 1 2.318 2.318" stroke="currentColor" stroke-width="2"/>"#;
 }

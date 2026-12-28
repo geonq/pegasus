@@ -1,5 +1,3 @@
-//! Which chats the sidebar lists, where and in what order. Port of `thread-groups.ts` and `thread-recency.ts`.
-
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -51,7 +49,6 @@ pub enum Environment<'a> {
     Worktree { label: &'a str, branch: Option<&'a str> },
 }
 
-/// Workspace id and session id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ThreadKey<'a>(pub &'a str, pub &'a str);
 
@@ -68,7 +65,6 @@ pub struct Thread<'a> {
     pub session: &'a SessionRecord,
     pub environment: Environment<'a>,
     pub context_label: Cow<'a, str>,
-    /// Set for a subagent chat, which is listed one level below the chat that started it.
     pub parent: Option<ThreadKey<'a>>,
     pub child_count: usize,
     pub children_running: bool,
@@ -105,7 +101,7 @@ pub fn last_interacted_at(session: &SessionRecord) -> &str {
 }
 
 fn compare_titles(a: &str, b: &str) -> Ordering {
-    // ponytail: only breaks timestamp ties; matches localeCompare for ASCII letters, digits and spaces. Use icu_collator if accents must match.
+    // shortcut: only breaks timestamp ties; matches localeCompare for ASCII. Use icu_collator if accents must match.
     let folded = a.chars().flat_map(char::to_lowercase).cmp(b.chars().flat_map(char::to_lowercase));
     folded.then_with(|| b.cmp(a))
 }
@@ -114,7 +110,6 @@ pub fn compare_by_recency(a: &SessionRecord, b: &SessionRecord) -> Ordering {
     last_interacted_at(b).cmp(last_interacted_at(a)).then_with(|| compare_titles(&a.title, &b.title))
 }
 
-/// Local midnights that start Today, Last 7 Days and Last 30 Days.
 struct DayStarts([i64; 3]);
 
 impl DayStarts {
@@ -147,7 +142,6 @@ pub fn is_snoozed(session: &SessionRecord, now_ms: i64) -> bool {
     session.snoozed_until.as_deref().and_then(parse_ms).is_some_and(|until| until > now_ms)
 }
 
-/// A chat the owner has to look at: it failed, or it finished while they were away.
 pub fn needs_owner(session: &SessionRecord) -> bool {
     match session.status {
         SessionStatus::Failed => true,
@@ -159,7 +153,6 @@ pub fn needs_owner(session: &SessionRecord) -> bool {
 fn folders(state: &DesktopAppState) -> Vec<&WorkspaceRecord> {
     let ids: HashSet<&str> = state.workspaces.iter().map(|w| w.id.as_str()).collect();
     let mut roots: Vec<_> = state.workspaces.iter().filter(|w| w.kind == WorkspaceKind::Primary).collect();
-    // A folder that is not in the saved order yet comes first: `None` sorts before `Some`.
     roots.sort_by_key(|w| state.workspace_order.iter().position(|id| *id == w.id));
     roots.extend(
         state.workspaces.iter().filter(|w| w.kind == WorkspaceKind::Worktree && !ids.contains(w.root_workspace_id.as_deref().unwrap_or(""))),
@@ -198,7 +191,6 @@ fn collect<'a>(state: &'a DesktopAppState, folders: &[&'a WorkspaceRecord]) -> V
     out
 }
 
-/// Subagent chats whose starting chat is listed.
 struct Nested<'a> {
     child_keys: HashSet<ThreadKey<'a>>,
     active_parents: HashSet<ThreadKey<'a>>,
@@ -268,7 +260,6 @@ pub fn build<'a, Tz: TimeZone>(state: &'a DesktopAppState, now: &DateTime<Tz>) -
 
     let pin_order: HashMap<&str, usize> = state.pinned_session_order.iter().enumerate().map(|(i, key)| (key.as_str(), i)).collect();
     let (mut pinned, history): (Vec<&Thread>, Vec<&Thread>) = live.iter().partition(|t| set(&t.session.pinned_at));
-    // The list is already newest first and the sort is stable, so equal pins keep that order.
     pinned.sort_by_cached_key(|t| {
         let place = pin_order.get(t.key().to_string().as_str()).copied().unwrap_or(usize::MAX);
         (place, std::cmp::Reverse(t.session.pinned_at.as_deref().unwrap_or("")))
@@ -293,7 +284,6 @@ pub fn build<'a, Tz: TimeZone>(state: &'a DesktopAppState, now: &DateTime<Tz>) -
 }
 
 impl SidebarModel<'_> {
-    /// Drops the subagent rows of chats folded shut in the sidebar.
     pub fn fold(&mut self, folded: &HashSet<String>) {
         if folded.is_empty() {
             return;
@@ -308,7 +298,6 @@ impl SidebarModel<'_> {
     }
 }
 
-/// The rows shown before "Show more", and whether there are more. Only top-level chats count.
 pub fn history_preview<'t, 'a>(threads: &'t [Thread<'a>], expanded: bool) -> (&'t [Thread<'a>], bool) {
     let cut = threads.iter().enumerate().filter(|(_, t)| t.parent.is_none()).nth(HISTORY_PREVIEW_LIMIT).map(|(i, _)| i);
     match cut {
@@ -325,7 +314,6 @@ pub struct ShortcutOptions<'o> {
     pub collapsed_workspaces: &'o [String],
 }
 
-/// The rows Ctrl+1..9 count, in screen order.
 pub fn shortcut_order<'t, 'a>(model: &'t SidebarModel<'a>, grouping: ThreadGrouping, options: &ShortcutOptions) -> Vec<&'t Thread<'a>> {
     let expanded = |key: &str| options.expanded.is_some_and(|set| set.contains(key));
     let mut out: Vec<&Thread> = Vec::new();

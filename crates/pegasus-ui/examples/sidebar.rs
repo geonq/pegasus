@@ -1,6 +1,3 @@
-//! Shows the sidebar with a saved state: `PEGASUS_UI_STATE=state.json cargo run -p pegasus-ui --example sidebar`.
-//! `-- --snap out.png` draws it to a file without a window.
-
 use pegasus_core::state::DesktopAppState;
 use pegasus_ui::{fonts, palette::Palette, sidebar};
 use rune::{App, AppSpec, Cx, El, FontSmoothing, row};
@@ -29,11 +26,10 @@ fn main() {
         families: (family, "SF Mono, Cascadia Code, Consolas"),
         ..AppSpec::new("Pegasus", (520.0, 900.0), init, view)
     });
-    // Uncapped, one spinning ring redraws at the display's rate: 21% of a core at 143 Hz against 7% at 60.
+    // why: uncapped, one spinning ring redraws at the display rate: 21% of a core at 143 Hz against 7% at 60.
     let app = app.ambient_fps(60.0).unfocused_fps(30.0);
-    // Draws text as the browser does on Windows.
     let app = if cfg!(windows) { app.font_smoothing(FontSmoothing::DirectWrite) } else { app };
-    // Rune looks up SF Pro's size-dependent spacing by device pixels, so text narrows as the display scale grows.
-    // The browser applies none on Windows. A `TextStyle` feature does not reach the shaper; a family default does.
+    // why: Rune spaces SF Pro by device pixels and the browser on Windows does not.
+    // A `TextStyle` feature does not reach the shaper; a family default does.
     ["SF Pro Text", "SF Pro Display", "SF Pro"].into_iter().fold(app, |app, family| app.family_features(family, "'trak' 0")).run();
 }

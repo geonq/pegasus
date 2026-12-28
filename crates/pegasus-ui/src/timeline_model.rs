@@ -1,5 +1,3 @@
-//! Which rows a chat shows and in what order. Port of `timeline-turns.ts` and `exploreKind` in `tool-labels.ts`.
-
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
@@ -70,7 +68,6 @@ pub struct Message {
     #[serde(default)]
     pub attachments: Vec<Attachment>,
     pub created_at: String,
-    /// The saved entry's id; a live row can keep its own.
     pub source_message_id: Option<String>,
 }
 
@@ -90,7 +87,6 @@ pub struct Thinking {
     pub created_at: String,
     pub text: String,
     pub duration_ms: Option<i64>,
-    /// Still streaming in a running turn.
     #[serde(default)]
     pub open: bool,
 }
@@ -168,7 +164,6 @@ pub struct Summary {
     pub presentation: Presentation,
 }
 
-/// The transcript without its pins, which show above the composer.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Item {
@@ -219,7 +214,6 @@ impl Item {
     }
 }
 
-/// What one captured turn changed, tied to that turn's transcript entries.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TurnChanges {
@@ -251,11 +245,9 @@ impl Row<'_> {
 pub struct Options<'a> {
     pub last_turn_running: bool,
     pub turn_changes: &'a [TurnChanges],
-    /// Titles of this chat's subagents that still work after its own turn ended.
     pub subagents_working: &'a [String],
 }
 
-/// Unchanged items stay borrowed, so a long chat is not copied each time it is laid out.
 pub fn build<'a>(source: &'a [Item], options: &Options<'a>) -> Vec<Row<'a>> {
     let mut items: Vec<Cow<'a, Item>> = source.iter().map(Cow::Borrowed).collect();
     if let Some(index) = items.iter().position(|i| i.is_working()) {
@@ -281,7 +273,6 @@ pub fn build<'a>(source: &'a [Item], options: &Options<'a>) -> Vec<Row<'a>> {
     fold_explores(rows)
 }
 
-/// Live thinking ends where the next row starts. Under a second means both rows share one saved timestamp.
 fn set_thought_durations(items: &mut [Cow<Item>], running: bool) {
     for index in 0..items.len() {
         if !matches!(&*items[index], Item::Thinking(t) if t.duration_ms.is_none()) {
@@ -309,8 +300,6 @@ fn ui_key(item: &Item) -> Option<String> {
     (!key.is_empty()).then(|| key.to_owned())
 }
 
-/// A keyed `show_ui` stays where it first appeared and shows its latest call.
-/// An `ask_user` left waiting with no run going can no longer be answered.
 fn merge_generative_ui(items: Vec<Cow<Item>>, running: bool) -> Vec<Cow<Item>> {
     let mut latest: HashMap<String, (usize, Cow<Item>)> = HashMap::new();
     for (index, item) in items.iter().enumerate() {
@@ -363,7 +352,6 @@ fn push_subagents(items: &mut Vec<Cow<Item>>, options: &Options) {
     })));
 }
 
-/// "Worked for" markers by the index they sit in front of: the turn's final reply, or its end without one.
 fn turn_markers<'a>(items: &[Cow<Item>], running: bool) -> HashMap<usize, Row<'a>> {
     let mut markers = HashMap::new();
     let prompts: Vec<usize> = (0..items.len()).filter(|i| items[*i].is_user()).collect();
@@ -375,7 +363,6 @@ fn turn_markers<'a>(items: &[Cow<Item>], running: bool) -> HashMap<usize, Row<'a
         let Some(start_ms) = items[start].created_ms() else { continue };
         let turn = &items[start + 1..end];
         let reply = turn.iter().rposition(|i| matches!(&**i, Item::Message(m) if m.role == Role::Assistant));
-        // Extensions can post long after the run settled, so their rows do not count.
         let end_ms = turn.iter().filter(|i| !matches!(&***i, Item::Custom(_) | Item::Card(_))).filter_map(|i| i.created_ms()).max();
         let Some(duration_ms) = end_ms.map(|ms| ms - start_ms).filter(|ms| *ms >= MIN_WORKED_MS) else { continue };
         let id = format!("turn-marker:{}", items[start].id());
@@ -384,7 +371,6 @@ fn turn_markers<'a>(items: &[Cow<Item>], running: bool) -> HashMap<usize, Row<'a
     markers
 }
 
-/// Changed-file cards by the index they follow, in capture order.
 fn card_positions<'a>(items: &[Cow<Item>], turns: &'a [TurnChanges]) -> HashMap<usize, Vec<&'a TurnChanges>> {
     let mut positions: HashMap<usize, Vec<&TurnChanges>> = HashMap::new();
     let owners: HashMap<&str, usize> = turns.iter().enumerate().flat_map(|(n, t)| t.entry_ids.iter().map(move |id| (id.as_str(), n))).collect();
@@ -412,7 +398,6 @@ fn card_positions<'a>(items: &[Cow<Item>], turns: &'a [TurnChanges]) -> HashMap<
     positions
 }
 
-/// Two or more finished reads and searches in a row become one "Explored 3 files, 2 searches" row.
 fn fold_explores(rows: Vec<Row>) -> Vec<Row> {
     fn flush<'a>(run: &mut Vec<Cow<'a, Item>>, searches: &mut usize, result: &mut Vec<Row<'a>>) {
         let tools = std::mem::take(run);
@@ -464,7 +449,6 @@ pub enum Explore {
     File,
 }
 
-/// The tool's name without an MCP server prefix (`mcp__github__`) or the `project_` alias.
 pub fn base_tool_name(name: &str) -> &str {
     let name = name
         .strip_prefix("mcp__")
@@ -476,7 +460,6 @@ pub fn base_tool_name(name: &str) -> &str {
     name.strip_prefix("project_").unwrap_or(name)
 }
 
-/// Calls that only look around. An image read shows its picture, so it is not folded.
 pub fn explore_kind(tool_name: &str, input: Option<&Value>) -> Option<Explore> {
     match base_tool_name(tool_name).to_lowercase().as_str() {
         "grep" | "find" | "rg" | "glob" | "find_skills" | "web_search" => Some(Explore::Search),

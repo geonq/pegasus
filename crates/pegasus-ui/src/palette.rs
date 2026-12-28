@@ -1,5 +1,3 @@
-//! The theme colours as Rune colours, plus the aliases `tokens.css` mixes from them.
-
 use pegasus_core::state::{DesktopAppState, ThemeMode, ThemePresetId};
 use rune::Color;
 

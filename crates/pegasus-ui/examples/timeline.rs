@@ -1,6 +1,3 @@
-//! Shows a saved transcript: `PEGASUS_UI_CHAT=chat.json cargo run -p pegasus-ui --example timeline`.
-//! `-- --snap out.png` draws it to a file without a window.
-
 use pegasus_core::state::DesktopAppState;
 use pegasus_ui::timeline::{Look, MEASURE};
 use pegasus_ui::timeline_model::{self, Item, Options};
