@@ -218,8 +218,8 @@ try {
     }
     if ($areas.rust) {
         $unit += New-CiStep -Name 'rust-test' -Stage unit -Kind test -Cwd $Work -TimeoutSec 900 -Command $cargoTest
-        # why: a cold build of the UI library otherwise takes the whole PC.
-        $unit += New-CiStep -Name 'rust-ui-test' -Stage unit -Kind test -Cwd $Work -TimeoutSec 2700 -Env @{ CARGO_BUILD_JOBS = '2' } -Command ($cargo + @('test', '--manifest-path', 'crates/Cargo.toml', '--locked', '-q', '-p', 'pegasus-ui'))
+        # why: a cold build of the UI library, or linking its debug info, otherwise takes the whole PC.
+        $unit += New-CiStep -Name 'rust-ui-test' -Stage unit -Kind test -Cwd $Work -TimeoutSec 2700 -Env @{ CARGO_BUILD_JOBS = '2'; CARGO_PROFILE_DEV_DEBUG = '0' } -Command ($cargo + @('test', '--manifest-path', 'crates/Cargo.toml', '--locked', '-q', '-p', 'pegasus-ui'))
     }
     if ($areas.mobile -and $mobileTests) {
         $unit += New-CiStep -Name 'mobile-test' -Stage unit -Kind test -Cwd $mobileDir -TimeoutSec 300 -Command (@($Node, '--test', '--experimental-strip-types', '--test-reporter=dot') + $mobileTests)
