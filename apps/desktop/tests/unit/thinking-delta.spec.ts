@@ -13,16 +13,21 @@ test("thinking deltas extend the open thinking row, skip blanks, and reopen afte
   const active = new Map<string, string>();
   const read = () => cache.get(sessionKey(sessionRef)) ?? [];
 
-  appendThinkingDelta(cache, sessionRef, "  ");
+  appendThinkingDelta(cache, active, sessionRef, "  ");
   expect(read()).toHaveLength(0);
 
-  appendThinkingDelta(cache, sessionRef, "Plan: ");
-  appendThinkingDelta(cache, sessionRef, "look.");
+  appendThinkingDelta(cache, active, sessionRef, "Plan: ");
+  appendThinkingDelta(cache, active, sessionRef, "look.");
   expect(read().map((item) => item.kind)).toEqual(["thinking"]);
   expect(read()[0]).toMatchObject({ kind: "thinking", text: "Plan: look." });
 
   appendAssistantDelta(cache, active, sessionRef, "Reply.");
-  appendThinkingDelta(cache, sessionRef, "More.");
+  appendThinkingDelta(cache, active, sessionRef, "More.");
   expect(read().map((item) => item.kind)).toEqual(["thinking", "message", "thinking"]);
   expect(read()[2]).toMatchObject({ text: "More." });
+
+  appendAssistantDelta(cache, active, sessionRef, "Next reply.");
+  expect(read().map((item) => item.kind)).toEqual(["thinking", "message", "thinking", "message"]);
+  expect(read()[1]).toMatchObject({ text: "Reply." });
+  expect(read()[3]).toMatchObject({ text: "Next reply." });
 });

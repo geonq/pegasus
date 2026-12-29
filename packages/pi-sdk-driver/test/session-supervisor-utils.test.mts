@@ -176,6 +176,29 @@ await test("transcriptFromMessages keeps non-blank thinking before the reply and
   assert.equal(transcript[1]?.kind === "thinking" && transcript[1].text, "Plan the edit.");
 });
 
+await test("transcriptFromMessages keeps text and thinking in the order they were written", () => {
+  const transcript = transcriptFromMessages([
+    {
+      role: "assistant",
+      id: "a1",
+      timestamp: Date.parse("2026-09-30T00:00:00.000Z"),
+      content: [
+        { type: "text", text: "I will read a." },
+        { type: "thinking", thinking: "read_file: a.txt" },
+        { type: "text", text: "It says alpha." },
+      ],
+    },
+  ]);
+  assert.deepEqual(
+    transcript.map((item) => [item.kind, item.id, "text" in item ? item.text : undefined]),
+    [
+      ["message", "a1:text:0", "I will read a."],
+      ["thinking", "a1:thinking:1", "read_file: a.txt"],
+      ["message", "a1", "It says alpha."],
+    ],
+  );
+});
+
 await test("a saved reply that only thought and called tools says how long the thinking took", () => {
   const manager = SessionManager.inMemory();
   const reply = (content: unknown[], startedMsAgo: number) =>

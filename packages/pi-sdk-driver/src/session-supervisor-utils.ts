@@ -353,17 +353,20 @@ function transcriptFromSources(
       continue;
     }
 
-    const text = messageText(message);
-    const attachments = messageAttachments(message);
     if (role === "assistant") {
       transcript.push(
-        ...thinkingItems(
+        ...assistantItems(
           message,
           typeof message.id === "string" ? message.id : `${role}-${index}`,
           createdAt,
         ),
       );
+      appendToolCalls(transcript, toolIndexByCallId, message, createdAt);
+      continue;
     }
+
+    const text = messageText(message);
+    const attachments = messageAttachments(message);
     if (text || attachments.length > 0) {
       transcript.push({
         kind: "message",
@@ -375,13 +378,49 @@ function transcriptFromSources(
         createdAt,
       });
     }
-
-    if (role === "assistant") {
-      appendToolCalls(transcript, toolIndexByCallId, message, createdAt);
-    }
   }
 
   return transcript;
+}
+
+/** Text and thinking in the order they were written; the last text row carries the message's own id. */
+function assistantItems(
+  message: Record<string, unknown>,
+  id: string,
+  createdAt: string,
+): SessionTranscriptItem[] {
+  const thinking = new Map(thinkingItems(message, id, createdAt).map((item) => [item.id, item]));
+  const parts: readonly unknown[] = Array.isArray(message.content) ? message.content : [];
+  const items: SessionTranscriptItem[] = [];
+  let start = 0;
+  const addText = (content: unknown) => {
+    const segment = { ...message, content };
+    const text = messageText(segment);
+    const attachments = messageAttachments(segment);
+    if (!text && attachments.length === 0) return;
+    items.push({
+      kind: "message",
+      id: `${id}:text:${start}`,
+      role: "assistant",
+      text,
+      ...(attachments.length > 0 ? { attachments } : {}),
+      createdAt,
+    });
+  };
+  parts.forEach((_, index) => {
+    const thought = thinking.get(`${id}:thinking:${index}`);
+    if (!thought) return;
+    addText(parts.slice(start, index));
+    items.push(thought);
+    start = index + 1;
+  });
+  addText(Array.isArray(message.content) ? parts.slice(start) : message.content);
+  const last = items.findLastIndex((item) => item.kind === "message");
+  return items.map((item, index) =>
+    index === last && item.kind === "message"
+      ? { ...item, id, ...(typeof message.id === "string" ? { sourceMessageId: id } : {}) }
+      : item,
+  );
 }
 
 /**

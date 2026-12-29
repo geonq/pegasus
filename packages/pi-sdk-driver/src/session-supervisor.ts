@@ -2860,15 +2860,21 @@ export class SessionSupervisor {
         ) {
           // Optional display metadata from the agy bridge, separate from executable tool calls.
           const activity = (event.assistantMessageEvent as { toolActivity?: unknown }).toolActivity;
-          if (typeof activity === "string" && /^[a-zA-Z0-9_.:/-]{1,120}$/.test(activity)) {
-            return toDriverEvents(
-              { type: "assistantActivity", sessionRef: record.ref, timestamp, toolName: activity },
-              record,
-            );
-          }
+          const activityEvents =
+            typeof activity === "string" && /^[a-zA-Z0-9_.:/-]{1,120}$/.test(activity)
+              ? toDriverEvents(
+                  {
+                    type: "assistantActivity",
+                    sessionRef: record.ref,
+                    timestamp,
+                    toolName: activity,
+                  },
+                  record,
+                )
+              : [];
           const thinking = event.assistantMessageEvent.delta;
           if (typeof thinking === "string" && thinking.length > 0) {
-            return toDriverEvents(
+            const thinkingEvents = toDriverEvents(
               {
                 type: "assistantThinkingDelta" as const,
                 sessionRef: record.ref,
@@ -2877,7 +2883,9 @@ export class SessionSupervisor {
               },
               record,
             );
+            return [...activityEvents.slice(0, 1), ...thinkingEvents];
           }
+          if (activityEvents.length > 0) return activityEvents;
         }
         if (
           event.message.role === "assistant" &&

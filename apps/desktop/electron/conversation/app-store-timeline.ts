@@ -161,6 +161,7 @@ export function appendAssistantDelta(
  */
 export function appendThinkingDelta(
   transcriptCache: Map<string, readonly TranscriptMessage[]>,
+  activeAssistantMessageBySession: Map<string, string>,
   sessionRef: SessionRef,
   text: string,
 ): void {
@@ -171,6 +172,7 @@ export function appendThinkingDelta(
   if (last?.kind === "thinking") {
     transcript[transcript.length - 1] = { ...last, text: `${last.text}${text}` };
   } else if (text.trim()) {
+    clearActiveAssistantMessage(activeAssistantMessageBySession, sessionRef);
     transcript.push({
       kind: "thinking",
       id: randomUUID(),
