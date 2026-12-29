@@ -119,6 +119,7 @@ import {
   workspaceToRef,
   type RunOutcome,
 } from "./session-supervisor-utils.js";
+import { thinkingEvents } from "./thinking-events.js";
 import { queuedMessageFromInput } from "./queued-message.js";
 import { listSessionInfos, openTranscriptSource } from "./host-sessions.js";
 import { forcePersistPiSession } from "./compat/pi-session-persistence.js";
@@ -2858,34 +2859,13 @@ export class SessionSupervisor {
           event.message.role === "assistant" &&
           event.assistantMessageEvent.type === "thinking_delta"
         ) {
-          // Optional display metadata from the agy bridge, separate from executable tool calls.
-          const activity = (event.assistantMessageEvent as { toolActivity?: unknown }).toolActivity;
-          const activityEvents =
-            typeof activity === "string" && /^[a-zA-Z0-9_.:/-]{1,120}$/.test(activity)
-              ? toDriverEvents(
-                  {
-                    type: "assistantActivity",
-                    sessionRef: record.ref,
-                    timestamp,
-                    toolName: activity,
-                  },
-                  record,
-                )
-              : [];
-          const thinking = event.assistantMessageEvent.delta;
-          if (typeof thinking === "string" && thinking.length > 0) {
-            const thinkingEvents = toDriverEvents(
-              {
-                type: "assistantThinkingDelta" as const,
-                sessionRef: record.ref,
-                timestamp,
-                text: thinking,
-              },
-              record,
-            );
-            return [...activityEvents.slice(0, 1), ...thinkingEvents];
+          const events = thinkingEvents(event.assistantMessageEvent, record.ref, timestamp);
+          if (events.length > 0) {
+            return [
+              ...events.flatMap((base) => toDriverEvents(base, record).slice(0, 1)),
+              sessionUpdatedEvent(record),
+            ];
           }
-          if (activityEvents.length > 0) return activityEvents;
         }
         if (
           event.message.role === "assistant" &&

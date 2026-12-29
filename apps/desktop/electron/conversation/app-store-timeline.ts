@@ -160,8 +160,13 @@ export function appendAssistantDelta(
  * row or other item after it closes the block, so the next delta opens a new row in order.
  */
 export function appendThinkingDelta(
-  transcriptCache: Map<string, readonly TranscriptMessage[]>,
-  activeAssistantMessageBySession: Map<string, string>,
+  {
+    transcriptCache,
+    activeAssistantMessageBySession,
+  }: {
+    readonly transcriptCache: Map<string, readonly TranscriptMessage[]>;
+    readonly activeAssistantMessageBySession: Map<string, string>;
+  },
   sessionRef: SessionRef,
   text: string,
 ): void {

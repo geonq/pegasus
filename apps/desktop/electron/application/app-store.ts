@@ -2102,12 +2102,7 @@ export class DesktopAppStore {
           );
           break;
         case "assistantThinkingDelta":
-          appendThinkingDelta(
-            this.sessionState.transcriptCache,
-            this.sessionState.activeAssistantMessageBySession,
-            event.sessionRef,
-            event.text,
-          );
+          appendThinkingDelta(this.sessionState, event.sessionRef, event.text);
           break;
         case "sessionOpened":
         case "runCompleted":
