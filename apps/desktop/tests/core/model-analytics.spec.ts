@@ -14,15 +14,19 @@ test("model analytics separates unlimited usage and shows measured model efficie
   const userDataDir = await makeUserDataDir();
   const agentDir = join(userDataDir, "agent");
   const workspace = await makeWorkspace("model-analytics");
-  await seedAgentDir(agentDir, { withOpenAiAuth: false, withDefaultModel: false });
-  const { SessionManager } = await import("@earendil-works/pi-coding-agent");
-  const sessionDir = join(agentDir, "sessions", "analytics-fixture");
-  await mkdir(sessionDir, { recursive: true });
   const models = [
     "deepseek/deepseek-v4.1-flash",
     "deepseek/deepseek-v4.1-flash-1017",
     "z-ai/glm-5.3-flash",
   ];
+  await seedAgentDir(agentDir, {
+    withOpenAiAuth: false,
+    withDefaultModel: false,
+    enabledModels: models.flatMap((id) => [`openscale/${id}`, `openscale2/${id}`]),
+  });
+  const { SessionManager } = await import("@earendil-works/pi-coding-agent");
+  const sessionDir = join(agentDir, "sessions", "analytics-fixture");
+  await mkdir(sessionDir, { recursive: true });
   await writeFile(
     join(agentDir, "models.json"),
     JSON.stringify({
@@ -107,7 +111,7 @@ test("model analytics separates unlimited usage and shows measured model efficie
     await page.screenshot({ path: test.info().outputPath("analytics-narrow.png") });
     await page.getByRole("button", { name: "Overview", exact: true }).click();
     await expect(page.getByRole("region", { name: "Totals", exact: true })).toBeVisible();
-    await page.getByTestId("sidebar-new-thread").click();
+    await page.getByRole("button", { name: "New chat", exact: true }).click();
     const modelButton = page.locator(".model-selector__badge").first();
     await expect(modelButton).toBeVisible();
     await modelButton.click();
