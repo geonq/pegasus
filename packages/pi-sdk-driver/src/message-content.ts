@@ -102,7 +102,7 @@ export function assistantItems(
     start = index + 1;
   });
   addText(Array.isArray(message.content) ? parts.slice(start) : message.content);
-  const last = items.findLastIndex((item) => item.kind === "message");
+  const last = items.map((item) => item.kind).lastIndexOf("message");
   return items.map((item, index) =>
     index === last && item.kind === "message"
       ? { ...item, id, ...(typeof message.id === "string" ? { sourceMessageId: id } : {}) }
