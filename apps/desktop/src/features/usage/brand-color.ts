@@ -15,6 +15,16 @@ export const NEUTRAL_HEX = "#0253c4";
 /** Above 1, the busiest provider pulls the blend harder than its plain share would. */
 const LEAN = 1.6;
 
+export function isOpenScaleProvider(providerId: string): boolean {
+  return /^openscale\d*$/i.test(providerId);
+}
+
+export function openScaleDisplayName(providerId: string): string | null {
+  const match = /^openscale(\d*)$/i.exec(providerId);
+  if (!match) return null;
+  return match[1] ? `OpenScale ${match[1]}` : "OpenScale";
+}
+
 export function brandOf(providerId: string): Brand | null {
   if (/openscale/i.test(providerId)) return "openscale";
   if (/claude|anthropic/i.test(providerId)) return "claude";

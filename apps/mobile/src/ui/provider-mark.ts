@@ -10,7 +10,7 @@ export function providerMark(providerId: string, modelId?: string): ProviderMark
   const id = modelId ?? providerId;
   if (/^deepseek\//i.test(id)) return "deepseek";
   if (/^(z-ai\/|glm)/i.test(id)) return "zai";
-  if (providerId === "openscale") return "openscale";
+  if (/^openscale\d*$/i.test(providerId)) return "openscale";
   if (/claude|anthropic/i.test(providerId)) return "claude";
   if (/openai|codex|gpt/i.test(providerId)) return "openai";
   if (/antigravity|gemini|google/i.test(providerId)) return "gemini";

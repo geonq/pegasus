@@ -12,17 +12,20 @@ test("provider ids map to the desktop's brand marks", () => {
   assert.equal(providerMark("github-gpt"), "openai");
   assert.equal(providerMark("google-antigravity"), "gemini");
   assert.equal(providerMark("openscale"), "openscale");
+  assert.equal(providerMark("openscale2"), "openscale");
   assert.equal(providerMark("ollama"), null);
 });
 
 test("the model id decides first for DeepSeek and Z.ai, whichever provider routes them", () => {
   assert.equal(providerMark("openscale", "deepseek/deepseek-v4"), "deepseek");
+  assert.equal(providerMark("openscale2", "deepseek/deepseek-v4"), "deepseek");
   assert.equal(providerMark("openrouter", "z-ai/glm-5"), "zai");
   assert.equal(providerMark("zhipu", "GLM-4.6"), "zai");
   assert.equal(providerMark("deepseek/deepseek-r2"), "deepseek");
   // Only a leading id matches, as on the desktop.
   assert.equal(providerMark("anthropic", "claude-deepseek/x"), "claude");
   assert.equal(providerMark("openscale", "kimi-k3"), "openscale");
+  assert.equal(providerMark("openscale2", "kimi-k3"), "openscale");
 });
 
 test("every mark has its 1x, 2x and 3x PNG", () => {

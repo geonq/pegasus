@@ -265,10 +265,14 @@ export async function aggregateUsage(
 async function readOpenScalePlan(): Promise<boolean> {
   try {
     const config = JSON.parse(await readFile(join(resolveAgentDir(), "models.json"), "utf8")) as {
-      providers?: { openscale?: { apiKey?: unknown } };
+      providers?: Record<string, { apiKey?: unknown } | undefined>;
     };
-    const key = config.providers?.openscale?.apiKey;
-    return typeof key === "string" && key.startsWith("sk-openscale-plan-");
+    return Object.entries(config.providers ?? {}).some(
+      ([id, provider]) =>
+        /^openscale\d*$/i.test(id) &&
+        typeof provider?.apiKey === "string" &&
+        provider.apiKey.startsWith("sk-openscale-plan-"),
+    );
   } catch {
     return false;
   }

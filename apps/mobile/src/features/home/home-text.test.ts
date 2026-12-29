@@ -50,7 +50,9 @@ test("model names are short: the PC's label without the family, else the id made
   assert.equal(modelName("claude-opus-5-5"), "Opus 5.5");
   assert.equal(modelName("claude-sonnet-5"), "Sonnet 5");
   assert.equal(modelName("gpt-6.1"), "GPT-6.1");
-  assert.equal(modelName("deepseek-v4"), "Deepseek V4");
+  assert.equal(modelName("deepseek-v4"), "DeepSeek V4");
+  assert.equal(modelName("deepseek/deepseek-v4.1-flash-1017"), "DeepSeek V4.1 Flash 1017");
+  assert.equal(modelName("z-ai/glm-5.3-flash"), "GLM 5.3 Flash");
   assert.equal(modelName(undefined), "");
 });
 

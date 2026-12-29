@@ -26,7 +26,7 @@ export function apiCostUsd(
   tokens: PricedTokens,
   provider?: string,
 ): number | null {
-  if (provider === "openscale") return openscaleApiCost(modelId, tokens);
+  if (provider && /^openscale\d*$/i.test(provider)) return openscaleApiCost(modelId, tokens);
   const id = modelId.slice(modelId.lastIndexOf("/") + 1);
   for (const catalog of catalogs) {
     const model = catalog[id];

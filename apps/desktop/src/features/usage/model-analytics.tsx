@@ -1,5 +1,7 @@
 import type { ModelPerformance, UsageReport } from "../../../contracts/usage";
 import { ProviderIcon } from "../../ui/icons";
+import { versionedModelLabel } from "../conversation/composer-commands";
+import { isOpenScaleProvider, openScaleDisplayName } from "./brand-color";
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const money = new Intl.NumberFormat("en-US", {
@@ -45,7 +47,7 @@ export function ModelAnalytics({
   return (
     <section className="usage-card usage-model-analytics" aria-label="Model analytics">
       <h3>Model analytics</h3>
-      {report.openscalePlan && (account === "all" || account === "openscale") ? (
+      {report.openscalePlan && (account === "all" || isOpenScaleProvider(account)) ? (
         <p className="usage-view__note">
           <ProviderIcon providerId="openscale" /> OpenScale · Unlimited plan key. Included models do
           not bill your balance. Subscription fee is separate.
@@ -88,9 +90,9 @@ export function ModelAnalytics({
                       <th scope="row">
                         <span title={model}>
                           <ProviderIcon providerId={provider} modelId={model} />
-                          {model.split("/").at(-1)}
+                          {versionedModelLabel(model, model)}
                         </span>
-                        <small>{provider}</small>
+                        <small>{openScaleDisplayName(provider) ?? provider}</small>
                       </th>
                       <td>
                         {row.requestMs

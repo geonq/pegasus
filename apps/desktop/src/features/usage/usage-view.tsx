@@ -25,6 +25,7 @@ import {
   BRAND_LABEL,
   brandOf,
   mixBrands,
+  openScaleDisplayName,
   OTHER_LABEL,
   providerColor,
   providerColors,
@@ -34,6 +35,7 @@ import {
 import { TokenHeatmap } from "./token-heatmap";
 import { ModelAnalytics } from "./model-analytics";
 import { ProviderIcon, RefreshIcon } from "../../ui/icons";
+import { versionedModelLabel } from "../conversation/composer-commands";
 
 const DAY = 86_400_000;
 const ALL = "all";
@@ -50,13 +52,19 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const providerOf = (modelKey: string) => modelKey.split("/")[0] ?? "";
 /** The provider logo carries the brand, so "claude-haiku-5-5" reads "haiku-5-5". */
-const shortName = (modelKey: string) =>
-  (modelKey.split("/").slice(1).join("/") || modelKey).replace(/^(claude|gpt)-/i, "");
+const shortName = (modelKey: string) => {
+  const model = modelKey.split("/").slice(1).join("/") || modelKey;
+  return versionedModelLabel(model, model)
+    .replace(/^(Claude|GPT)[\s-]+/i, "")
+    .trim();
+};
 
 /** A provider id is one signed-in account; name it the way people know it. */
 function defaultAccountName(provider: string): string {
   const slot = /^claude-code-account-(\d)$/.exec(provider)?.[1];
   if (slot) return `Claude account ${slot}`;
+  const openscale = openScaleDisplayName(provider);
+  if (openscale) return openscale;
   const known: Record<string, string> = {
     anthropic: "Anthropic API",
     openai: "OpenAI",
@@ -66,7 +74,6 @@ function defaultAccountName(provider: string): string {
     "history-claude": "Claude history",
     "history-agy": "AGY history",
     pi: "Compaction & cache",
-    openscale: "OpenScale",
   };
   return known[provider] ?? provider;
 }

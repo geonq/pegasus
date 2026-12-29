@@ -28,6 +28,46 @@ const withoutBrand = (text: string) =>
     .replace(/\b(Claude Code|Claude|OpenAI|Codex|GPT)\b[\s-]*/gi, "")
     .trim();
 
+const KNOWN_MODEL_TOKENS: Readonly<Record<string, string>> = {
+  claude: "Claude",
+  codex: "Codex",
+  deepseek: "DeepSeek",
+  gemini: "Gemini",
+  glm: "GLM",
+  gpt: "GPT",
+  kimi: "Kimi",
+  llama: "Llama",
+  minimax: "MiniMax",
+  mistral: "Mistral",
+  qwen: "Qwen",
+};
+
+function formatModelToken(token: string): string {
+  const known = KNOWN_MODEL_TOKENS[token.toLowerCase()];
+  if (known) return known;
+  if (/^[a-z]\d+(?:\.\d+)*$/i.test(token)) return token.toUpperCase();
+  if (/^\d+(?:\.\d+)*$/.test(token)) return token;
+  return `${token.charAt(0).toUpperCase()}${token.slice(1).toLowerCase()}`;
+}
+
+export function humanizeModelId(raw: string): string {
+  const leaf = raw.slice(raw.lastIndexOf("/") + 1);
+  return leaf
+    .replace(/-(\d+)-(\d+)(?=-|$)/g, " $1.$2")
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map(formatModelToken)
+    .join(" ")
+    .replace(/^GPT (\d)/, "GPT-$1");
+}
+
+function isRawModelIdentifier(value: string, modelId: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  if (trimmed === modelId) return /[/_-]/.test(trimmed);
+  return !/\s/.test(trimmed) && /[/_-]/.test(trimmed);
+}
+
 export function modelLabel(modelId: string, fallback: string): string {
   const match =
     /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:[-.](\d{1,3}))?(?:-\d{8})?(?:\[1m\])?$/.exec(
@@ -39,11 +79,16 @@ export function modelLabel(modelId: string, fallback: string): string {
     const context = /\b1M context\b|\[1m\]/i.test(`${modelId} ${fallback}`) ? " (1M context)" : "";
     return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version}${context}`;
   }
-  return withoutBrand(fallback) || fallback;
+  const readable = isRawModelIdentifier(fallback, modelId)
+    ? humanizeModelId(fallback.trim() || modelId)
+    : fallback;
+  return withoutBrand(readable) || readable;
 }
 
 export function providerTitle(providerId: string, name: string): string {
   if (providerId === "antigravity") return "Antigravity";
+  const openscale = /^openscale(\d*)$/i.exec(providerId);
+  if (openscale) return openscale[1] ? `OpenScale ${openscale[1]}` : "OpenScale";
   const title = withoutBrand(name).replace(/^[\s·:-]+/, "") || name;
   return title.charAt(0).toLocaleUpperCase() + title.slice(1);
 }

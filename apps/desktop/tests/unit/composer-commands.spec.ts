@@ -197,6 +197,14 @@ test("bare CLI model labels show the discovered version and follow a newer CLI c
   expect(versionedModelLabel("claude-opus-5-5[1m]", "Opus")).toBe("Opus 5.5 (1M context)");
   expect(versionedModelLabel("default", "Default (Opus 5.5)")).toBe("Default (Opus 5.5)");
   expect(versionedModelLabel("gpt-6.1-sol", "6.1 Sol")).toBe("6.1 Sol");
+  expect(versionedModelLabel("deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash")).toBe(
+    "DeepSeek V4.1 Flash",
+  );
+  expect(
+    versionedModelLabel("deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1017"),
+  ).toBe("DeepSeek V4.1 Flash 1017");
+  expect(versionedModelLabel("z-ai/glm-5.3-flash", "z-ai/glm-5.3-flash")).toBe("GLM 5.3 Flash");
+  expect(versionedModelLabel("moonshotai/kimi-k2.5", "moonshotai/kimi-k2.5")).toBe("Kimi K2.5");
 });
 
 test("model choices are reused per runtime and follow a changed enabled list", () => {

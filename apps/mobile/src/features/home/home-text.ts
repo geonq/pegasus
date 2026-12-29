@@ -38,6 +38,17 @@ export function elapsed(sinceIso: string | undefined, nowMs: number): string {
   return minutes % 60 === 0 ? `${hours}h` : `${hours}h ${minutes % 60}m`;
 }
 
+const KNOWN_MODEL_TOKENS: Readonly<Record<string, string>> = {
+  deepseek: "DeepSeek",
+  glm: "GLM",
+  gpt: "GPT",
+  kimi: "Kimi",
+  llama: "Llama",
+  minimax: "MiniMax",
+  mistral: "Mistral",
+  qwen: "Qwen",
+};
+
 /**
  * A model's short name for a row: the PC's label when the project's runtime is loaded, else the id
  * made readable ("claude-opus-5-5" -> "Opus 5.5"), with the provider's family dropped either way
@@ -50,14 +61,19 @@ export function modelName(
   if (!modelId) return "";
   const label = labels.get(modelId);
   if (label) return label.replace(/^(Claude|Gemini)\s+/u, "");
-  const words = modelId
-    .replace(/^(claude|gemini)-/u, "")
-    .replace(/-(\d+)-(\d+)$/u, " $1.$2")
-    .split("-");
+  const leaf = modelId.slice(modelId.lastIndexOf("/") + 1);
+  const words = leaf
+    .replace(/^(claude|gemini)-/iu, "")
+    .replace(/-(\d+)-(\d+)(?=-|$)/gu, " $1.$2")
+    .split(/[-_\s]+/)
+    .filter(Boolean);
   return words
-    .map((word) =>
-      /^gpt$/iu.test(word) ? "GPT" : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
-    )
+    .map((word) => {
+      const known = KNOWN_MODEL_TOKENS[word.toLowerCase()];
+      if (known) return known;
+      if (/^[a-z]\d+(?:\.\d+)*$/iu.test(word)) return word.toUpperCase();
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
     .join(" ")
     .replace(/^GPT (\d)/u, "GPT-$1");
 }
