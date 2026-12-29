@@ -32,6 +32,15 @@ test("labels show the discovered version, not the CLI's bare or branded name", (
   assert.equal(modelLabel("claude-opus-5-5[1m]", "Opus"), "Opus 5.5 (1M context)");
   assert.equal(modelLabel("gpt-6.1-sol", "GPT-6.1 Sol"), "6.1 Sol");
   assert.equal(modelLabel("codex", "Codex"), "Codex");
+  assert.equal(
+    modelLabel("deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash"),
+    "DeepSeek V4.1 Flash",
+  );
+  assert.equal(
+    modelLabel("deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1017"),
+    "DeepSeek V4.1 Flash 1017",
+  );
+  assert.equal(modelLabel("z-ai/glm-5.3-flash", "z-ai/glm-5.3-flash"), "GLM 5.3 Flash");
 });
 
 test("section titles drop the brand like the desktop picker", () => {
@@ -43,6 +52,8 @@ test("section titles drop the brand like the desktop picker", () => {
   );
   assert.equal(providerTitle("openai-codex", "OpenAI Codex"), "OpenAI Codex");
   assert.equal(providerTitle("antigravity", "Gemini"), "Antigravity");
+  assert.equal(providerTitle("openscale", "openscale"), "OpenScale");
+  assert.equal(providerTitle("openscale2", "openscale2"), "OpenScale 2");
 });
 
 test("only the newest enabled model of a family is listed; older ones keep their label", () => {

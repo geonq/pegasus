@@ -168,7 +168,7 @@ export function ProviderIcon({
 }) {
   if (/^deepseek\//i.test(modelId ?? providerId)) return <BrandIcon path={DEEPSEEK_PATH} />;
   if (/^(z-ai\/|glm)/i.test(modelId ?? providerId)) return <BrandIcon path={ZAI_PATH} />;
-  if (providerId === "openscale")
+  if (/^openscale\d*$/i.test(providerId))
     return (
       <svg
         aria-hidden="true"

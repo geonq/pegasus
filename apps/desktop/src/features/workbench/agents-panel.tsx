@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { DesktopAppState, SessionRecord } from "../../../contracts/desktop-state";
 import { StateOrb } from "../../app/activity-indicator";
+import { versionedModelLabel } from "../conversation/composer-commands";
 
 export interface SessionTarget {
   readonly workspaceId: string;
@@ -47,7 +48,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 // A failure older than this no longer needs attention: it drops from Active into its project.
 const STALE_FAILURE_MS = 24 * 60 * 60 * 1000;
 /** "deepseek/deepseek-v4.1-flash" reads as "deepseek-v4.1-flash": the provider is noise here. */
-const shortModel = (model: string | undefined) => model?.split("/").pop();
+const shortModel = (model: string | undefined) =>
+  model ? versionedModelLabel(model, model) : undefined;
 const ROLE = /\[(?:PI|HERMES)_CHILD_ROLE=(\w+)\]/i;
 const keyOf = (target: SessionTarget) => `${target.workspaceId}/${target.sessionId}`;
 

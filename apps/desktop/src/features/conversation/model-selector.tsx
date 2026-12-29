@@ -9,7 +9,7 @@ import {
 import { useAnchoredDropdown } from "../../ui/anchored-dropdown";
 import { CheckIcon, ProviderIcon, ReasoningIcon } from "../../ui/icons";
 import { ProviderStatusBadge, useProviderStatuses } from "../usage/account-state";
-import { providerColor } from "../usage/brand-color";
+import { openScaleDisplayName, providerColor } from "../usage/brand-color";
 
 /** The provider logo stands in for the brand, so labels drop "Claude", "GPT", "(Claude Code)" etc. */
 const withoutBrand = (label: string) =>
@@ -18,14 +18,16 @@ const withoutBrand = (label: string) =>
     .replace(/\b(Claude Code|Claude|OpenAI|Codex|GPT)\b[\s-]*/gi, "")
     .trim();
 const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
-const accountHeading = (providerId: string, label: string) =>
-  providerId === "antigravity"
-    ? "Antigravity"
-    : capitalized(
-        withoutBrand(label)
-          .replace(/^[\s·:-]+/, "")
-          .trim() || label,
-      );
+const accountHeading = (providerId: string, label: string) => {
+  if (providerId === "antigravity") return "Antigravity";
+  const openscale = openScaleDisplayName(providerId);
+  if (openscale) return openscale;
+  return capitalized(
+    withoutBrand(label)
+      .replace(/^[\s·:-]+/, "")
+      .trim() || label,
+  );
+};
 /** The company's color from Usage, so a logo reads as Claude, Codex or Gemini at a glance. */
 const brandStyle = (providerId: string) => ({ color: providerColor(providerId) });
 const modelName = (option: ComposerModelOption) =>
