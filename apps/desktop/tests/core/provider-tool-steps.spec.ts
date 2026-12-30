@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import {
+  getDesktopState,
   getSelectedTranscript,
   launchDesktop,
   makeUserDataDir,
@@ -164,6 +165,16 @@ test("a provider's own tool steps stay between its texts, live and after relaunc
     const window = await secondRun.firstWindow();
     await selectSession(window, threadTitle);
     await expectSteps(window, test.info().outputPath("reopened.png"));
+    const before = (await getDesktopState(window)).selectedSessionId;
+    const answer = window.locator(".timeline-item--assistant", { hasText: "The default is 7." });
+    await answer.hover();
+    await answer.getByTestId("fork-from-message").click();
+    await window.getByTestId("fork-modal-confirm").click();
+    await expect(window.getByTestId("fork-modal")).toHaveCount(0);
+    await expect
+      .poll(async () => (await getDesktopState(window)).selectedSessionId)
+      .not.toBe(before);
+    await expectSteps(window, test.info().outputPath("forked.png"));
   } finally {
     await secondRun.close();
   }

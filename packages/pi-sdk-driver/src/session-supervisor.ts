@@ -49,7 +49,6 @@ import type {
   SessionStatus,
   SessionTranscriptCustomMessage,
   SessionTranscriptItem,
-  SessionTranscriptMessage,
   Unsubscribe,
   WorkspaceId,
   WorkspaceRef,
@@ -109,7 +108,6 @@ import {
   singleFlight,
   titleFromSessionInfo,
   toSessionErrorInfo,
-  transcriptFromMessages,
   transcriptFromSession,
   transcriptItemFromCardEntry,
   transcriptItemFromPinEntry,
@@ -137,6 +135,11 @@ import {
   type PiCreateAgentSessionOptions,
   type PiModelInfo,
 } from "./npm-package-fallback.js";
+import {
+  resolveForkSourceEntry,
+  type SessionBranchEntry,
+  type SessionMessageBranchEntry,
+} from "./fork-source.js";
 
 type RuntimeModel = NonNullable<ReturnType<ModelRuntime["getModel"]>>;
 
@@ -3368,94 +3371,6 @@ function resolvedCatalogSessionTitle(existingTitle: string | undefined, infoTitl
 
 const DEFAULT_SESSION_THINKING_LEVEL = "medium";
 const THINKING_LEVEL_ORDER = ["off", "low", "medium", "high", "xhigh", "max"] as const;
-type SessionBranchEntry = ReturnType<SessionManager["getBranch"]>[number];
-type SessionMessageBranchEntry = Extract<SessionBranchEntry, { type: "message" }>;
-
-function resolveForkSourceEntry(
-  branch: readonly SessionBranchEntry[],
-  renderedMessages: readonly unknown[],
-  options: ForkSessionOptions,
-): SessionMessageBranchEntry | undefined {
-  const messageEntries = branch.filter(
-    (entry): entry is SessionMessageBranchEntry => entry.type === "message",
-  );
-
-  if (options.sourceMessageId) {
-    return messageEntries.find((entry) => entry.id === options.sourceMessageId);
-  }
-
-  const renderedMessageItems = transcriptFromMessages(renderedMessages).filter(
-    (item): item is SessionTranscriptMessage => item.kind === "message",
-  );
-  if (options.sourceMessageIndex !== undefined) {
-    return findBranchEntryForRenderedMessageIndex(
-      branch,
-      renderedMessageItems,
-      options.sourceMessageIndex,
-    );
-  }
-
-  if (options.userMessageIndex === undefined) {
-    return undefined;
-  }
-
-  let userMessageIndex = -1;
-  const renderedSourceMessageIndex = renderedMessageItems.findIndex((item) => {
-    if (item.role !== "user") {
-      return false;
-    }
-    userMessageIndex += 1;
-    return userMessageIndex === options.userMessageIndex;
-  });
-  return renderedSourceMessageIndex === -1
-    ? undefined
-    : findBranchEntryForRenderedMessageIndex(
-        branch,
-        renderedMessageItems,
-        renderedSourceMessageIndex,
-      );
-}
-
-function findBranchEntryForRenderedMessageIndex(
-  branch: readonly SessionBranchEntry[],
-  renderedMessages: readonly SessionTranscriptMessage[],
-  targetRenderedIndex: number,
-): SessionMessageBranchEntry | undefined {
-  if (targetRenderedIndex < 0 || targetRenderedIndex >= renderedMessages.length) {
-    return undefined;
-  }
-  const branchMessages = branch.filter(
-    (entry): entry is SessionMessageBranchEntry => entry.type === "message",
-  );
-  let branchStartIndex = 0;
-  for (const [renderedIndex, renderedMessage] of renderedMessages.entries()) {
-    if (renderedMessage.role !== "user" && renderedMessage.role !== "assistant") {
-      if (renderedIndex === targetRenderedIndex) {
-        return undefined;
-      }
-      continue;
-    }
-    const branchIndex = branchMessages.findIndex((entry, index) => {
-      if (index < branchStartIndex) {
-        return false;
-      }
-      return (
-        entry.message.role === renderedMessage.role &&
-        messageText(entry.message as unknown as Record<string, unknown>) === renderedMessage.text
-      );
-    });
-    if (branchIndex === -1) {
-      return undefined;
-    }
-    const entry = branchMessages[branchIndex];
-    if (renderedIndex === targetRenderedIndex) {
-      return entry;
-    }
-    branchStartIndex = branchIndex + 1;
-  }
-  return undefined;
-}
-
 async function removeIntermediateForkSession(
   sessionFile: string | undefined,
   keepSessionFile: string | undefined,
