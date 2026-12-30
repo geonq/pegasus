@@ -49,6 +49,7 @@ import { extensionToLanguage } from "../../ui/syntax-highlight";
 import { CopyButton } from "../../ui/copy-button";
 import { UserMessageFold } from "./user-message-fold";
 import { MessageTime } from "./message-time";
+import { providerSteps, providerStepsLabel } from "./provider-steps";
 
 export function TimelineItem({
   item,
@@ -202,6 +203,7 @@ function TimelineThinking({
 }) {
   const [expanded, setExpanded] = useState(false);
   const title = thinkingTitle(item.text);
+  const steps = providerSteps(item.text);
   return (
     <article className="timeline-thinking" data-testid="timeline-thinking">
       <button
@@ -216,11 +218,12 @@ function TimelineThinking({
           <ChevronRightIcon />
         </span>
         <span className="timeline-thinking__label">
-          {item.open
-            ? "Thinking…"
-            : item.durationMs !== undefined
-              ? `Thought for ${formatWorkedDuration(item.durationMs)}`
-              : "Thought"}
+          {providerStepsLabel(steps) ??
+            (item.open
+              ? "Thinking…"
+              : item.durationMs !== undefined
+                ? `Thought for ${formatWorkedDuration(item.durationMs)}`
+                : "Thought")}
         </span>
         {!item.open && !expanded && title ? (
           <span className="timeline-thinking__title" title={title}>
@@ -230,7 +233,11 @@ function TimelineThinking({
       </button>
       {expanded ? (
         <div className="timeline-thinking__body" data-testid="timeline-thinking-body">
-          <MessageMarkdown text={item.text} />
+          {steps.length > 0 ? (
+            steps.map((step, index) => <div key={index}>{step}</div>)
+          ) : (
+            <MessageMarkdown text={item.text} />
+          )}
         </div>
       ) : null}
     </article>
