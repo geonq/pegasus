@@ -199,6 +199,31 @@ await test("transcriptFromMessages keeps text and thinking in the order they wer
   );
 });
 
+await test("steps with only a blank line between them share one row, as they do live", () => {
+  const transcript = transcriptFromMessages([
+    {
+      role: "assistant",
+      id: "a1",
+      timestamp: Date.parse("2026-09-30T00:00:00.000Z"),
+      content: [
+        { type: "text", text: "Looking." },
+        { type: "thinking", thinking: "▸ grep\n" },
+        { type: "text", text: "\n" },
+        { type: "thinking", thinking: "▸ view\n" },
+        { type: "text", text: "End." },
+      ],
+    },
+  ]);
+  assert.deepEqual(
+    transcript.map((item) => [item.kind, item.id, "text" in item ? item.text : undefined]),
+    [
+      ["message", "a1:text:0", "Looking."],
+      ["thinking", "a1:thinking:1", "▸ grep\n\n▸ view"],
+      ["message", "a1", "End."],
+    ],
+  );
+});
+
 await test("a saved reply that only thought and called tools says how long the thinking took", () => {
   const manager = SessionManager.inMemory();
   const reply = (content: unknown[], startedMsAgo: number) =>
@@ -238,10 +263,9 @@ await test("a saved reply that only thought and called tools says how long the t
   const thinking = transcriptFromSession(manager).filter((item) => item.kind === "thinking");
   assert.deepEqual(
     thinking.map((item) => item.text),
-    ["First.", "Then.", "Answer."],
+    ["First.\n\nThen.", "Answer."],
   );
-  assert.equal(thinking[0]?.durationMs, undefined);
-  const measured = thinking[1]?.durationMs ?? 0;
+  const measured = thinking[0]?.durationMs ?? 0;
   assert.ok(measured >= 12_000 && measured < 14_000, String(measured));
-  assert.equal(thinking[2]?.durationMs, undefined);
+  assert.equal(thinking[1]?.durationMs, undefined);
 });

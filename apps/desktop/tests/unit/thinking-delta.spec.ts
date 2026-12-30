@@ -32,3 +32,22 @@ test("thinking deltas extend the open thinking row, skip blanks, and reopen afte
   expect(read()[1]).toMatchObject({ text: "Reply." });
   expect(read()[3]).toMatchObject({ text: "Next reply." });
 });
+
+test("a blank line between two steps opens no message row", () => {
+  const cache = new Map<string, readonly TranscriptMessage[]>();
+  const active = new Map<string, string>();
+  const state = { transcriptCache: cache, activeAssistantMessageBySession: active };
+
+  appendThinkingDelta(state, sessionRef, "▸ grep\n");
+  appendAssistantDelta(cache, active, sessionRef, "\n");
+  appendThinkingDelta(state, sessionRef, "▸ view\n");
+  appendAssistantDelta(cache, active, sessionRef, "\n");
+  appendAssistantDelta(cache, active, sessionRef, "End.");
+  appendAssistantDelta(cache, active, sessionRef, "\n\n");
+  appendAssistantDelta(cache, active, sessionRef, "Really.");
+
+  expect(cache.get(sessionKey(sessionRef))).toMatchObject([
+    { kind: "thinking", text: "▸ grep\n▸ view\n" },
+    { kind: "message", text: "End.\n\nReally." },
+  ]);
+});

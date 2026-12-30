@@ -19,7 +19,7 @@ const EXPECTED = [
   "text:I will look for the setting.",
   "step:▸ grep_search: PI_RETRY_CAP",
   "text:Found it, now reading the file.",
-  "step:▸ view_file: src/limits.mjs",
+  "step:▸ view_file: src/limits.mjs\n▸ view_file: src/defaults.mjs",
   "text:The default is 7.",
 ];
 
@@ -34,6 +34,8 @@ const STEPS = [
   ["thinking", "▸ grep_search: PI_RETRY_CAP\n", "grep_search"],
   ["text", "Found it, now reading the file."],
   ["thinking", "▸ view_file: src/limits.mjs\n", "view_file"],
+  ["text", "\n"],
+  ["thinking", "▸ view_file: src/defaults.mjs\n", "view_file"],
   ["text", "The default is 7."],
 ];
 
@@ -99,7 +101,7 @@ async function transcriptOrder(window: Page): Promise<string[]> {
   const transcript = (await getSelectedTranscript(window))?.transcript ?? [];
   return transcript.flatMap((item) =>
     item.kind === "thinking"
-      ? [`step:${item.text.trim()}`]
+      ? [`step:${item.text.trim().replace(/\n+/g, "\n")}`]
       : item.kind === "message" && item.role === "assistant"
         ? [`text:${item.text.trim()}`]
         : [],
@@ -111,7 +113,7 @@ async function expectSteps(window: Page, screenshot: string): Promise<void> {
   await expect(window.getByText("The default is 7.", { exact: true })).toBeVisible();
   await expect(window.getByTestId("timeline-thinking")).toHaveText([
     "grep_search: PI_RETRY_CAP",
-    "view_file: src/limits.mjs",
+    "view_file: src/defaults.mjs (+1 earlier)",
   ]);
   await window.screenshot({ path: screenshot });
 }

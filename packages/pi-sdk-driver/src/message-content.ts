@@ -98,7 +98,16 @@ export function assistantItems(
     const thought = thinking.get(`${id}:thinking:${index}`);
     if (!thought) return;
     addText(parts.slice(start, index));
-    items.push(thought);
+    const previous = items.at(-1);
+    if (previous?.kind === "thinking") {
+      items[items.length - 1] = {
+        ...thought,
+        id: previous.id,
+        text: `${previous.text}\n\n${thought.text}`,
+      };
+    } else {
+      items.push(thought);
+    }
     start = index + 1;
   });
   addText(Array.isArray(message.content) ? parts.slice(start) : message.content);

@@ -131,6 +131,7 @@ export function appendAssistantDelta(
   const key = sessionKey(sessionRef);
   const transcript = [...(transcriptCache.get(key) ?? [])];
   const activeId = activeAssistantMessageBySession.get(key);
+  if (!activeId && !text.trim()) return;
   updateWorkingActivity(transcript, { state: "composing", label: "Responding…" });
 
   if (activeId) {
@@ -195,6 +196,15 @@ export function clearActiveAssistantMessage(
   activeAssistantMessageBySession.delete(sessionKey(sessionRef));
 }
 
+function replyBeforeTrailingSteps(transcript: readonly TranscriptMessage[]): string | undefined {
+  let index = transcript.length - 1;
+  while (transcript[index]?.kind === "thinking") index -= 1;
+  const item = transcript[index];
+  return item?.kind === "message" && item.role === "assistant" && !item.sourceMessageId
+    ? item.id
+    : undefined;
+}
+
 export function applyTimelineEvent(
   transcriptCache: Map<string, readonly TranscriptMessage[]>,
   event: SessionDriverEvent,
@@ -213,7 +223,8 @@ export function applyTimelineEvent(
       updateWorkingActivity(transcript, activityForTool(event.toolName));
       break;
     case "assistantMessageEnded": {
-      const activeId = state.activeAssistantMessageBySession.get(key);
+      const activeId =
+        state.activeAssistantMessageBySession.get(key) ?? replyBeforeTrailingSteps(transcript);
       if (activeId) state.pendingAssistantMessageBySession.set(key, activeId);
       else state.pendingAssistantMessageBySession.delete(key);
       clearActiveAssistantMessage(state.activeAssistantMessageBySession, event.sessionRef);

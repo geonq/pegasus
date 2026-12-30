@@ -4,6 +4,7 @@ import type { TranscriptMessage } from "../../contracts/timeline-types";
 import { createConversationOwner } from "../../electron/conversation/app-store-composer";
 import {
   appendAssistantDelta,
+  appendThinkingDelta,
   applyTimelineEvent,
 } from "../../electron/conversation/app-store-timeline";
 
@@ -65,6 +66,24 @@ test("tool-only and repeated persisted events cannot attach to an earlier assist
   h.persisted("duplicate-native-event");
   expect(h.transcript.get(key)).toEqual(previous);
   expect(h.state.pendingAssistantMessageBySession.has(key)).toBe(false);
+});
+
+test("a reply that ends on a tool step keeps its source identity on its last text row", () => {
+  const h = fixture();
+  const step = (text: string) =>
+    appendThinkingDelta({ transcriptCache: h.transcript, ...h.state }, sessionRef, text);
+  h.append("Looking.");
+  step("▸ grep\n");
+  h.append("\n");
+  h.ended();
+  h.persisted("native-split");
+  step("▸ view\n");
+  h.ended();
+  h.persisted("native-steps-only");
+  expect(h.transcript.get(key)).toMatchObject([
+    { kind: "message", text: "Looking.", sourceMessageId: "native-split" },
+    { kind: "thinking" },
+  ]);
 });
 
 test("a close discards a pending association before any later persisted event", () => {
