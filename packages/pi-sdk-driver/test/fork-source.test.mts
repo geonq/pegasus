@@ -23,7 +23,7 @@ const branch = messages.map((message, index) => ({
   message,
 })) as unknown as Branch;
 
-void test("every rendered row forks from the message it came from", () => {
+await test("every rendered row forks from the message it came from", () => {
   const forkedFrom = Array.from(
     { length: 9 },
     (_, sourceMessageIndex) => resolveForkSourceEntry(branch, messages, { sourceMessageIndex })?.id,
@@ -41,7 +41,7 @@ void test("every rendered row forks from the message it came from", () => {
   ]);
 });
 
-void test("a user message after a split reply can be forked by its user index", () => {
+await test("a user message after a split reply can be forked by its user index", () => {
   const forkedFrom = [0, 1, 2, 3].map(
     (userMessageIndex) => resolveForkSourceEntry(branch, messages, { userMessageIndex })?.id,
   );
