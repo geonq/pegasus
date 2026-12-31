@@ -73,6 +73,10 @@ function send(worker: Worker, message: unknown): void {
   worker.child.stdin.write(frame(message));
 }
 
+function sendCall(worker: Worker, id: number, method: string, params: unknown): void {
+  send(worker, { v: 1, type: "call", id, method, params });
+}
+
 async function stop(worker: Worker): Promise<void> {
   if (worker.child.exitCode !== null) return;
   send(worker, { type: "shutdown" });
@@ -132,6 +136,46 @@ test("the worker takes over a dead profile owner, refuses a second worker and re
     send(first, { type: "hello" });
     const ready = await first.nextMessage();
     expect(ready).toMatchObject({ v: 1, type: "ready", pid: first.child.pid });
+    sendCall(first, 1, "getState", {});
+    expect(await first.nextMessage()).toMatchObject({
+      type: "result",
+      id: 1,
+      ok: true,
+      result: { workspaces: [] },
+    });
+
+    sendCall(first, 2, "createSession", { workspaceId: "missing-workspace" });
+    send(first, { type: "ping" });
+    const concurrentReplies = await Promise.all([first.nextMessage(), first.nextMessage()]);
+    expect(concurrentReplies).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ v: 1, type: "pong" }),
+        expect.objectContaining({
+          type: "result",
+          id: 2,
+          ok: false,
+          error: { message: "Unknown workspace: missing-workspace" },
+        }),
+      ]),
+    );
+
+    sendCall(first, 3, "send", { sessionRef: {}, text: "hello" });
+    expect(await first.nextMessage()).toMatchObject({
+      type: "result",
+      id: 3,
+      ok: false,
+      error: { message: "params.sessionRef.workspaceId must be a non-empty string" },
+    });
+    sendCall(first, 4, "stop", {
+      sessionRef: { workspaceId: "missing-workspace", sessionId: "missing-session" },
+    });
+    expect(await first.nextMessage()).toMatchObject({
+      type: "result",
+      id: 4,
+      ok: false,
+      error: { message: "Session does not exist." },
+    });
+
     const lease = JSON.parse(await readFile(leasePath, "utf8")) as { pid: number };
     expect(lease.pid).toBe(first.child.pid);
 

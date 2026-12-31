@@ -3,8 +3,10 @@
 import { stdin, stdout } from "node:process";
 import { resolve } from "node:path";
 import type { ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
-import type { DesktopAppStore } from "./application/app-store";
 import { FrameReader } from "./runtime-worker-frames";
+import type { CreateSessionInput, DesktopAppState } from "../contracts/desktop-state";
+import type { SessionRef } from "@pi-gui/session-driver";
+import type { DesktopAppStore } from "./application/app-store.js";
 
 const VERSION = 1;
 const frames = new FrameReader(32 * 1024 * 1024);
@@ -56,13 +58,146 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+type WorkerCallId = string | number;
+type JsonObject = Record<string, unknown>;
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readCallId(value: unknown): WorkerCallId | undefined {
+  if (typeof value === "string" && value.length > 0) return value;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+  return undefined;
+}
+
+function readParams(
+  value: unknown,
+  required: readonly string[],
+  optional: readonly string[] = [],
+): JsonObject {
+  const params = value === undefined ? {} : value;
+  if (!isObject(params)) throw new Error("params must be an object");
+  const allowed = new Set([...required, ...optional]);
+  for (const key of required) {
+    if (!(key in params)) throw new Error(`params.${key} is required`);
+  }
+  for (const key of Object.keys(params)) {
+    if (!allowed.has(key)) throw new Error(`unknown parameter: ${key}`);
+  }
+  return params;
+}
+
+function readRequiredString(value: unknown, name: string): string {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new Error(`params.${name} must be a non-empty string`);
+  }
+  return value;
+}
+
+function readSessionRef(value: unknown): SessionRef {
+  if (!isObject(value)) throw new Error("params.sessionRef must be an object");
+  const keys = Object.keys(value);
+  if (keys.some((key) => key !== "workspaceId" && key !== "sessionId")) {
+    throw new Error("params.sessionRef contains an unknown field");
+  }
+  return {
+    workspaceId: readRequiredString(value.workspaceId, "sessionRef.workspaceId"),
+    sessionId: readRequiredString(value.sessionId, "sessionRef.sessionId"),
+  };
+}
+
+function sessionInState(state: DesktopAppState, sessionRef: SessionRef) {
+  return state.workspaces
+    .find((workspace) => workspace.id === sessionRef.workspaceId)
+    ?.sessions.find((session) => session.id === sessionRef.sessionId);
+}
+
+async function handleCall(method: string, value: unknown): Promise<unknown> {
+  if (!store) throw new Error("runtime store is not ready");
+  if (method === "getState") {
+    readParams(value, []);
+    return store.getState();
+  }
+  if (method === "createSession") {
+    const params = readParams(value, ["workspaceId"], ["title"]);
+    const input: CreateSessionInput = {
+      workspaceId: readRequiredString(params.workspaceId, "workspaceId"),
+      title: params.title === undefined ? undefined : readRequiredString(params.title, "title"),
+    };
+    const state = await store.createSession(input);
+    const failure = state.lastError ?? store.readState().lastError;
+    if (failure) throw new Error(failure);
+    if (state.selectedWorkspaceId !== input.workspaceId || !state.selectedSessionId) {
+      throw new Error("Session creation did not return its reference.");
+    }
+    return {
+      workspaceId: input.workspaceId,
+      sessionId: state.selectedSessionId,
+    } satisfies SessionRef;
+  }
+  if (method === "send") {
+    const params = readParams(value, ["sessionRef", "text"], ["deliverAs"]);
+    const sessionRef = readSessionRef(params.sessionRef);
+    const text = readRequiredString(params.text, "text");
+    if (params.deliverAs !== undefined && params.deliverAs !== "steer") {
+      throw new Error('params.deliverAs must be "steer" when provided');
+    }
+    await store.deliverRemoteInstruction(sessionRef, text, params.deliverAs);
+    return { accepted: true };
+  }
+  if (method === "stop") {
+    const params = readParams(value, ["sessionRef"]);
+    const sessionRef = readSessionRef(params.sessionRef);
+    const previousState = store.readState();
+    const previousSession = sessionInState(previousState, sessionRef);
+    if (!previousSession) throw new Error("Session does not exist.");
+    const state = await store.cancelCurrentRun(sessionRef);
+    const failure = state.lastError ?? store.readState().lastError;
+    if (failure && failure !== previousState.lastError) throw new Error(failure);
+    if (
+      previousSession.status === "running" &&
+      sessionInState(state, sessionRef)?.status === "running"
+    ) {
+      throw new Error("The session is still running after the stop request.");
+    }
+    return { stopped: true };
+  }
+  throw new Error(`unknown method: ${method || "<missing>"}`);
+}
+
+function call(message: JsonObject): void {
+  const id = readCallId(message.id);
+  if (id === undefined) {
+    console.error("[runtime-worker] call has no valid id");
+    return;
+  }
+  const method = typeof message.method === "string" ? message.method : "";
+  if (message.v !== VERSION) {
+    write({
+      type: "result",
+      id,
+      ok: false,
+      error: { message: `unsupported protocol version: ${String(message.v)}` },
+    });
+    return;
+  }
+  void handleCall(method, message.params).then(
+    (result) => write({ type: "result", id, ok: true, result: result ?? null }),
+    (error: unknown) =>
+      write({ type: "result", id, ok: false, error: { message: errorMessage(error) } }),
+  );
+}
+
 async function start(): Promise<void> {
   const { profileDir, agentDir } = readArgs(process.argv.slice(2));
   process.env.PI_CODING_AGENT_DIR = agentDir;
-  console.error(`[runtime-worker] opening profile=${profileDir} agent=${agentDir} pid=${process.pid}`);
+  console.error(
+    `[runtime-worker] opening profile=${profileDir} agent=${agentDir} pid=${process.pid}`,
+  );
   const [{ acquireProfileOwnerLock }, { DesktopAppStore }] = await Promise.all([
     import("@pi-gui/pi-sdk-driver"),
-    import("./application/app-store"),
+    import("./application/app-store.js"),
   ]);
   const acquired = await acquireProfileOwnerLock(profileDir, {
     onLost: () => {
@@ -72,8 +207,9 @@ async function start(): Promise<void> {
   });
   lock = acquired;
   try {
-    store = new DesktopAppStore({ userDataDir: profileDir, initialWorkspacePaths: [] });
-    await store.initialize();
+    const appStore = new DesktopAppStore({ userDataDir: profileDir, initialWorkspacePaths: [] });
+    store = appStore;
+    await appStore.initialize();
   } catch (error) {
     await acquired.release();
     if (lock === acquired) lock = undefined;
@@ -124,10 +260,12 @@ function dispatch(body: Buffer): void {
     console.error(`[runtime-worker] invalid frame: ${String(error)}`);
     return;
   }
-  if (typeof message !== "object" || message === null) return;
-  const type = "type" in message && typeof message.type === "string" ? message.type : "";
+  if (!isObject(message)) return;
+  const type = typeof message.type === "string" ? message.type : "";
   if (type === "hello") {
     write({ v: VERSION, type: "ready", pid: process.pid });
+  } else if (type === "call") {
+    call(message);
   } else if (type === "ping") {
     write({ v: VERSION, type: "pong" });
   } else if (type === "shutdown") {
@@ -137,12 +275,9 @@ function dispatch(body: Buffer): void {
   }
 }
 
-let handling: Promise<void> = Promise.resolve();
 function enqueue(body: Buffer): void {
-  handling = handling.then(async () => {
-    await startupRun;
-    if (shuttingDown) return;
-    dispatch(body);
+  void startupRun.then(() => {
+    if (!shuttingDown) dispatch(body);
   });
 }
 
