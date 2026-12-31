@@ -41,6 +41,7 @@ import {
 import type { RefreshStateOptions } from "../application/refresh-state-options";
 import type { PendingRuntimeCommandExecution } from "./extension-command-compatibility";
 import type { QueuedComposerEditState, SessionStateMap } from "./session-state-map";
+import { cancelCurrentRun, stopRunForCaller } from "./run-stop";
 
 type ConversationMutableState = Pick<
   SessionStateMap,
@@ -725,43 +726,6 @@ async function setSessionThinkingLevel(
     syncSessionConfig(store, key, { thinkingLevel });
     return finishSessionChange(store, sessionRef, key, `Thinking set to ${thinkingLevel}`);
   });
-}
-
-async function cancelCurrentRun(
-  store: ComposerStore,
-  sessionRef: SessionRef | undefined,
-): Promise<DesktopAppState> {
-  await store.initialize();
-  if (!sessionRef) {
-    return store.emit();
-  }
-
-  try {
-    await stopRun(store, sessionRef);
-    return store.emit();
-  } catch (error) {
-    return store.withSessionError(sessionRef, error);
-  }
-}
-
-async function stopRunForCaller(
-  store: ComposerStore,
-  sessionRef: SessionRef,
-): Promise<CancelRunOutcome> {
-  await store.initialize();
-  const outcome = await stopRun(store, sessionRef);
-  store.emit();
-  return outcome;
-}
-
-async function stopRun(store: ComposerStore, sessionRef: SessionRef): Promise<CancelRunOutcome> {
-  const outcome = await store.driver.cancelCurrentRun(sessionRef);
-  // why: the queued message-end event owns this clear, so a delayed host event queue
-  // can still associate the partial live row with its persisted Pi entry.
-  store.conversationState.sessionErrorsBySession.delete(sessionKey(sessionRef));
-  store.clearConversationError();
-  store.schedulePersistUiState();
-  return outcome;
 }
 
 /* ── Internal helpers ───────────────────────────────────── */

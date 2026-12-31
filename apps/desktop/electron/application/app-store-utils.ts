@@ -26,6 +26,30 @@ export function mapToRecord<V>(map: Map<string, V>): Record<string, V> {
   return Object.fromEntries(map.entries());
 }
 
+export function updateRecordValue<T>(
+  record: Readonly<Record<string, T>>,
+  key: string,
+  value: T | undefined,
+): Readonly<Record<string, T>> {
+  if (value === undefined) {
+    if (!(key in record)) {
+      return record;
+    }
+
+    const { [key]: _removed, ...rest } = record;
+    return rest;
+  }
+
+  if (record[key] === value) {
+    return record;
+  }
+
+  return {
+    ...record,
+    [key]: value,
+  };
+}
+
 export function buildWorkspaceRecords(
   workspaces: readonly WorkspaceCatalogEntry[],
   worktrees: readonly WorktreeCatalogEntry[],

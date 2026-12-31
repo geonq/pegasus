@@ -84,12 +84,14 @@ import {
   previewFromTranscript,
   toSessionQueuedMessages,
   toSessionRef,
+  updateRecordValue,
 } from "./app-store-utils";
 import { decodeTaskWorkbenchTemplate, type TaskWorkbenchTemplate } from "../../contracts/workbench";
 import { extensionToolLabels } from "../../contracts/tool-labels";
 import { quarantinePersistedComposerAttachments } from "../ipc/composer-attachment-pixels";
 import { SessionStateMap } from "../conversation/session-state-map";
 import { serializeExtensionUiState } from "../conversation/session-state-map";
+import { SelectedTranscriptListeners } from "./selected-transcript-listeners";
 import { appWorktreeRootMatcher } from "../platform/worktrees/app-worktree-roots";
 import { GitWorktreeManager } from "../platform/worktrees/worktree-manager";
 import { createWorkspaceOwner, type WorkspaceOwner } from "../workspace/app-store-workspace";
@@ -170,7 +172,7 @@ export class DesktopAppStore {
   private publishRevision = 1;
   /** Serialize full-state refreshes so stale async builders cannot publish over newer state. */
   private refreshStateQueue: Promise<void> = Promise.resolve();
-  private readonly selectedTranscriptListeners = new Set<SelectedTranscriptListener>();
+  private readonly selectedTranscriptListeners = new SelectedTranscriptListeners();
   private readonly sessionEventListeners = new Set<SessionEventListener>();
   private readonly sessionEventQueues = new Map<string, Promise<void>>();
   /**
@@ -929,20 +931,7 @@ export class DesktopAppStore {
   }
 
   subscribeToSelectedTranscript(listener: SelectedTranscriptListener): () => void {
-    let published = false;
-    const forward: SelectedTranscriptListener = (payload) => {
-      published = true;
-      listener(payload);
-    };
-    this.selectedTranscriptListeners.add(forward);
-    void this.getSelectedTranscript()
-      .then((payload) => {
-        if (!published) listener(payload);
-      })
-      .catch(() => undefined);
-    return () => {
-      this.selectedTranscriptListeners.delete(forward);
-    };
+    return this.selectedTranscriptListeners.subscribe(() => this.getSelectedTranscript(), listener);
   }
 
   subscribeToSessionEvents(listener: SessionEventListener): () => void {
@@ -2487,9 +2476,7 @@ export class DesktopAppStore {
   publishSelectedTranscript(): void {
     const sessionRef = this.selectedSessionRef();
     const payload = sessionRef ? this.buildSelectedTranscriptRecord(sessionRef) : null;
-    for (const listener of this.selectedTranscriptListeners) {
-      listener(payload);
-    }
+    this.selectedTranscriptListeners.publish(payload);
   }
 
   publishSelectedTranscriptFor(sessionRef: SessionRef): void {
@@ -2810,30 +2797,6 @@ export class DesktopAppStore {
 }
 
 /* ── Module-private free functions ───────────────────────── */
-
-function updateRecordValue<T>(
-  record: Readonly<Record<string, T>>,
-  key: string,
-  value: T | undefined,
-): Readonly<Record<string, T>> {
-  if (value === undefined) {
-    if (!(key in record)) {
-      return record;
-    }
-
-    const { [key]: _removed, ...rest } = record;
-    return rest;
-  }
-
-  if (record[key] === value) {
-    return record;
-  }
-
-  return {
-    ...record,
-    [key]: value,
-  };
-}
 
 /**
  * Convert an error into the message shown in `lastError`. A SessionLeasedError
