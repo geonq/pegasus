@@ -7,6 +7,10 @@ import { killDescendants } from "./runtime-worker-children";
 import { encodeFrame, encodeFrameWithFallback, FrameReader } from "./runtime-worker-frames";
 import { stdoutSink, WorkerOutput } from "./runtime-worker-output";
 import { pauseAndFlushWorkerStore } from "./runtime-worker-shutdown";
+import {
+  createRuntimeWorkerActions,
+  isRuntimeWorkerActionMethod,
+} from "./runtime-worker-actions";
 import type { CreateSessionInput } from "../contracts/desktop-state";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type { DesktopAppStore } from "./application/app-store.js";
@@ -15,6 +19,7 @@ const VERSION = 1;
 const MAX_FRAME_SIZE = 32 * 1024 * 1024;
 const frames = new FrameReader(MAX_FRAME_SIZE);
 let store: DesktopAppStore | undefined;
+let storeActions: ReturnType<typeof createRuntimeWorkerActions> | undefined;
 let lock: ProfileOwnerLock | undefined;
 let profileOwnershipLost = false;
 let startupComplete = false;
@@ -213,6 +218,10 @@ async function handleCall(method: string, value: unknown): Promise<unknown> {
     if ("error" in outcome) throw new Error(outcome.error);
     return outcome;
   }
+  if (isRuntimeWorkerActionMethod(method)) {
+    if (!storeActions) throw new Error("runtime store actions are not ready");
+    return storeActions.dispatch(method, value);
+  }
   throw new Error(`unknown method: ${method || "<missing>"}`);
 }
 
@@ -255,6 +264,7 @@ async function start(): Promise<void> {
     const appStore = new DesktopAppStore({ userDataDir: profileDir, initialWorkspacePaths: [] });
     store = appStore;
     await appStore.initialize();
+    storeActions = createRuntimeWorkerActions(appStore);
   } catch (error) {
     await acquired.release();
     if (lock === acquired) lock = undefined;
@@ -294,6 +304,7 @@ function shutdown(code: number): void {
       exitWithoutWrites();
       return;
     }
+    await storeActions?.idle();
     try {
       if (store && !(await pauseAndFlushWorkerStore(store, lock))) {
         exitWithoutWrites();

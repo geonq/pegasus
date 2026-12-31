@@ -177,6 +177,39 @@ handshake gains `protocol`, `driverVersion`; `ping` every 5 s, two misses = kill
   is still starting and is aborted as soon as it starts, and an error when the abort failed. While the
   reader is slow, only the newest unsent `state` and `selectedTranscript` are kept, so revisions can
   skip; results are never dropped or reordered among themselves.
+The worker also exposes the existing store actions below. Each call rejects unknown fields, wrong
+shapes and unknown chat or workspace IDs before changing store state. Calls to these actions are
+serialized; a returned store `lastError` is an RPC error, and success returns the updated
+`DesktopAppState` in `result`. Clean shutdown drains this action queue before the store flush.
+
+| Method | Params | Result | Store method |
+| --- | --- | --- | --- |
+| `renameSession` | `{sessionRef:{workspaceId,sessionId},title}` | `DesktopAppState` | `renameSession` |
+| `archiveSession` | `{sessionRef}` | `DesktopAppState` | `archiveSession` |
+| `unarchiveSession` | `{sessionRef}` | `DesktopAppState` | `unarchiveSession` |
+| `setSessionPinned` | `{sessionRef,pinned:boolean}` | `DesktopAppState` | `setSessionPinned` |
+| `reorderPinnedSessions` | `{sessionRefs:SessionRef[]}` | `DesktopAppState` | `reorderPinnedSessions` |
+| `setSessionSnoozed` | `{sessionRef,until:string|null}`; `null` wakes the chat | `DesktopAppState` | `setSessionSnoozed` |
+| `markSessionRead` | `{sessionRef}` | `DesktopAppState` | `markSessionRead` |
+| `selectSession` | `{sessionRef}` | `DesktopAppState` | `selectSession` |
+| `addWorkspace` | `{workspaceId}` (canonical folder path) | `DesktopAppState` | `addWorkspace` |
+| `renameWorkspace` | `{workspaceId,displayName}` | `DesktopAppState` | `renameWorkspace` |
+| `removeWorkspace` | `{workspaceId}` | `DesktopAppState` | `removeWorkspace` |
+| `reorderWorkspaces` | `{workspaceIds:string[]}` | `DesktopAppState` | `reorderWorkspaces` |
+| `setSessionModel` | `{sessionRef,provider,modelId}` | `DesktopAppState` | `setSessionModel` |
+| `setSessionThinkingLevel` | `{sessionRef,thinkingLevel}` | `DesktopAppState` | `setSessionThinkingLevel` |
+| `setSessionPermission` | `{sessionRef,permission}` | `DesktopAppState` | `runExtensionCommand` with `/permissions <permission>` |
+| `setThemeMode` | `{mode:"system"|"light"|"dark"}` | `DesktopAppState` | `setThemeMode` |
+| `setThemePresetId` | `{presetId}` | `DesktopAppState` | `setThemePresetId` |
+| `setEnableTransparency` | `{enabled:boolean}` | `DesktopAppState` | `setEnableTransparency` |
+| `setModelSettingsScopeMode` | `{mode:"app-global"|"per-repo"}` | `DesktopAppState` | `setModelSettingsScopeMode` |
+| `setEnableSkillCommands` | `{workspaceId,enabled:boolean}` | `DesktopAppState` | `setEnableSkillCommands` |
+| `setIntegratedTerminalShell` | `{shellPath:string}` | `DesktopAppState` | `setIntegratedTerminalShell` |
+| `updateComposerDraft` | `{sessionRef,draft:string}` | `DesktopAppState` | `updateComposerDraft` |
+
+`sessionRef` is `{workspaceId,sessionId}`. Pin ordering accepts explicit session references and maps
+them to the store's `sessionKey` values. Theme mode and transparency persist through the store, but
+the worker does not invoke Electron's live `ThemeManager` or `BrowserWindow` effects.
 In-flight calls on worker death fail with `ErrorCode::WorkerRestarted`; the StateOwner marks running
 sessions `interrupted` and the UI offers resume.
 
