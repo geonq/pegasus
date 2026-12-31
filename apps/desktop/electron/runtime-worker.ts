@@ -339,9 +339,13 @@ function dispatch(body: Buffer): void {
 }
 
 function enqueue(body: Buffer): void {
-  void startupRun.then(() => {
-    if (!shuttingDown) dispatch(body);
-  });
+  startupRun
+    .then(() => {
+      if (!shuttingDown) dispatch(body);
+    })
+    .catch((error: unknown) => {
+      console.error(`[runtime-worker] message failed: ${errorMessage(error)}`);
+    });
 }
 
 stdin.on("data", (chunk: Buffer) => {
