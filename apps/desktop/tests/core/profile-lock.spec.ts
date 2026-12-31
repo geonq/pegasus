@@ -31,6 +31,62 @@ test("a lock left by a dead process is taken over and released on quit", async (
   await expect(readFile(leasePath, "utf8")).rejects.toThrow("ENOENT");
 });
 
+const fixture = (name: string) => join(__dirname, "..", "fixtures", name);
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+test("quitting during startup releases the lock", async () => {
+  const userDataDir = await makeUserDataDir();
+  const child = await spawnDesktopProcess(userDataDir, {
+    testMode: "background",
+    preload: fixture("quit-during-startup.cjs"),
+  });
+  const code = await new Promise((resolve) => child.once("exit", resolve));
+
+  expect(code).toBe(0);
+  for (const file of [".pi-gui-profile.lease", "ui-state.json"]) {
+    await expect(readFile(join(userDataDir, file), "utf8")).rejects.toThrow("ENOENT");
+  }
+});
+
+test("losing the lock while running stops the child processes and exits", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = await makeUserDataDir();
+  const leasePath = join(userDataDir, ".pi-gui-profile.lease");
+  const app = await spawnDesktopProcess(userDataDir, {
+    testMode: "background",
+    preload: fixture("sleeping-child.cjs"),
+  });
+  const exited = new Promise((resolve) => app.once("exit", resolve));
+  let sleeper = 0;
+  try {
+    await expect
+      .poll(async () => await readFile(leasePath, "utf8").catch(() => ""), { timeout: 30_000 })
+      .toContain("processStartedAt");
+    sleeper = Number(await readFile(join(userDataDir, "sleeper.pid"), "utf8"));
+    expect(alive(sleeper)).toBe(true);
+    const stolen = lease(process.pid);
+    await writeFile(leasePath, stolen);
+
+    expect(await exited).toBe(1);
+    await expect.poll(() => alive(sleeper)).toBe(false);
+    expect(await readFile(leasePath, "utf8")).toBe(stolen);
+    expect(await readFile(join(userDataDir, "logs", "events.ndjson"), "utf8")).toContain(
+      "profile.lost",
+    );
+  } finally {
+    if (sleeper && alive(sleeper)) process.kill(sleeper);
+    if (app.exitCode === null) app.kill();
+  }
+});
+
 test("a profile held by a live process is left untouched and the app quits", async () => {
   const userDataDir = await makeUserDataDir();
   const leasePath = join(userDataDir, ".pi-gui-profile.lease");

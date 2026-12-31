@@ -22,7 +22,8 @@ import {
   type ProfileOwnerLock,
 } from "@pi-gui/pi-sdk-driver";
 import { takeProfileLock } from "./platform/profile-lock";
-import { initEventLog, logEvent } from "./diagnostics/event-log";
+import { killDescendants } from "./runtime-worker-children";
+import { flushEventLogSync, initEventLog, logEvent } from "./diagnostics/event-log";
 import { traceIpcHandlers } from "./diagnostics/ipc-trace";
 import { watchProcessEvents } from "./diagnostics/process-events";
 import {
@@ -323,6 +324,15 @@ let profileLock: ProfileOwnerLock | undefined;
 function refuseProfile(message: string): void {
   console.error(`[main] ${message}`);
   if (!appTestMode) dialog.showErrorBox("Pegasus cannot use this profile", message);
+  app.exit(1);
+}
+
+function exitAfterLostProfile(): void {
+  const reason = "Another process took over this profile. Pegasus is closing without saving.";
+  console.error(`[main] ${reason}`);
+  logEvent("profile.lost", { l: "e", msg: reason });
+  flushEventLogSync();
+  killDescendants();
   app.exit(1);
 }
 
@@ -949,6 +959,7 @@ function createWindow({ deferContent = false }: { deferContent?: boolean } = {})
   prepareAppPage(window.webContents);
 
   window.on("close", (event) => {
+    if (!windowOwner) return;
     // A close chord that a page (the window's own, or a pane's) handled itself.
     const handled = [window, ...windowOwner.surfacesIn(window)].find((page) =>
       surfaceCloseShortcutIds.delete(page.webContents.id),
@@ -1435,7 +1446,11 @@ app
     if (!hasSingleInstanceLock) {
       return;
     }
-    profileLock = await takeProfileLock(configuredUserDataDir, refuseProfile);
+    profileLock = await takeProfileLock(
+      configuredUserDataDir,
+      refuseProfile,
+      exitAfterLostProfile,
+    );
     if (!profileLock) return;
     if (remoteDesktopClientMode) {
       if (process.platform !== "darwin") {
@@ -1565,6 +1580,7 @@ app
         },
       ],
     };
+    if (quitFlush !== "idle") return;
     store = new DesktopAppStore({
       userDataDir: configuredUserDataDir,
       initialWorkspacePaths: resolveInitialWorkspacePaths(),
@@ -2316,7 +2332,7 @@ app.on("before-quit", (event) => {
   whisperService?.stop();
   remoteDesktopMirror?.close();
   remoteDesktopClient?.close();
-  if (quitFlush === "done" || !store) {
+  if (quitFlush === "done" || (!store && !profileLock)) {
     return;
   }
 
@@ -2324,6 +2340,18 @@ app.on("before-quit", (event) => {
   // A second quit request during the flush waits for the one already running.
   if (quitFlush === "flushing") return;
   quitFlush = "flushing";
+  if (!store) {
+    void profileLock
+      ?.release()
+      .catch((error: unknown) => {
+        console.error("[main] Profile release failed during quit:", error);
+      })
+      .finally(() => {
+        quitFlush = "done";
+        app.quit();
+      });
+    return;
+  }
   const quittingStore = store;
   const stopRemoteTransport = Promise.all([
     remoteDesktopHost?.close(),

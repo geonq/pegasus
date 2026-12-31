@@ -7,12 +7,10 @@ import {
 export async function takeProfileLock(
   profileDir: string,
   refuse: (message: string) => void,
+  onLost: () => void,
 ): Promise<ProfileOwnerLock | undefined> {
   try {
-    return await acquireProfileOwnerLock(profileDir, {
-      onLost: () =>
-        refuse("Another process took over this profile. Pegasus is closing without saving."),
-    });
+    return await acquireProfileOwnerLock(profileDir, { onLost });
   } catch (error) {
     if (!(error instanceof ProfileLeasedError)) throw error;
     refuse(
