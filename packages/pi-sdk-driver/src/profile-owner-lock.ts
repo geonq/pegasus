@@ -81,12 +81,13 @@ export async function acquireProfileOwnerLock(
       .then(() => {
         startTimeRecorded = true;
       })
-      .catch((error: unknown) => {
-        console.error("[pi-gui] profile lease start time was not recorded", error);
-      })
+      .catch(reportStartTime)
       .finally(() => {
         recording = undefined;
       });
+  };
+  const reportStartTime = (error: unknown) => {
+    console.error("[pi-gui] profile lease start time was not recorded", error);
   };
   const markLost = () => {
     if (released || lost) return;
@@ -96,7 +97,7 @@ export async function acquireProfileOwnerLock(
   };
   const heartbeat = setInterval(() => {
     if (released || lost || inFlight) return;
-    if (!startTimeRecorded) void recordStartTime();
+    if (!startTimeRecorded) recordStartTime().catch(reportStartTime);
     inFlight = refreshLeaseFile(leasePath, identity, Date.now())
       .then((state) => {
         if (state === "lost") markLost();
@@ -113,7 +114,7 @@ export async function acquireProfileOwnerLock(
       });
   }, heartbeatMs);
   heartbeat.unref?.();
-  void recordStartTime();
+  recordStartTime().catch(reportStartTime);
   return {
     leasePath,
     identity,

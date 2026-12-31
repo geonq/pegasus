@@ -8,7 +8,7 @@ import type { AgentSessionRuntime } from "@earendil-works/pi-coding-agent";
 import { PiSdkDriver } from "../dist/pi-sdk-driver.js";
 import { createAgentSessionRuntimeWithNpmFallback } from "../dist/npm-package-fallback.js";
 
-test("Stop reports a failed abort and still clears the running state", async (t) => {
+await test("Stop reports a failed abort and still clears the running state", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "pi-gui-stop-outcome-"));
   const agentDir = join(root, "agent");
   const cwd = join(root, "workspace");

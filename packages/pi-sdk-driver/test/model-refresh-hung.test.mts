@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { PiSdkDriver } from "../dist/pi-sdk-driver.js";
 import { createAgentSessionRuntimeWithNpmFallback } from "../dist/npm-package-fallback.js";
 
-test("a provider whose refresh never finishes does not block a new session", async (t) => {
+await test("a provider whose refresh never finishes does not block a new session", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "pi-gui-hung-refresh-"));
   const agentDir = join(root, "agent");
   const cwd = join(root, "workspace");

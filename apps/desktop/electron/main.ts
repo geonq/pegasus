@@ -2341,14 +2341,13 @@ app.on("before-quit", (event) => {
   if (quitFlush === "flushing") return;
   quitFlush = "flushing";
   if (!store) {
-    void profileLock
-      ?.release()
-      .catch((error: unknown) => {
-        console.error("[main] Profile release failed during quit:", error);
-      })
+    void Promise.resolve(profileLock?.release())
       .finally(() => {
         quitFlush = "done";
         app.quit();
+      })
+      .catch((error: unknown) => {
+        console.error("[main] Profile release failed during quit:", error);
       });
     return;
   }

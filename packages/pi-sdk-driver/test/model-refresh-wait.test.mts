@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { PiSdkDriver } from "../dist/pi-sdk-driver.js";
 import { createAgentSessionRuntimeWithNpmFallback } from "../dist/npm-package-fallback.js";
 
-test("every new session waits for its extension provider before choosing a model", async () => {
+await test("every new session waits for its extension provider before choosing a model", async () => {
   const root = await mkdtemp(join(tmpdir(), "pi-gui-model-refresh-"));
   const agentDir = join(root, "agent");
   const cwd = join(root, "workspace");

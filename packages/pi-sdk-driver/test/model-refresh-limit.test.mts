@@ -32,11 +32,11 @@ async function trackedWithLaterRefresh(t: TestContext, later: () => Promise<neve
 
 const isRestored = (runtime: ModelRuntime) => runtime.refresh.name.startsWith("bound ");
 
-test("a refresh that never finishes stops being awaited after 5 s", async (t) => {
+await test("a refresh that never finishes stops being awaited after 5 s", async (t) => {
   const tracked = await trackedWithLaterRefresh(t, () => new Promise<never>(() => {}));
   const warn = t.mock.method(console, "warn", () => {});
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  void tracked.modelRuntime.refresh();
+  tracked.modelRuntime.refresh().catch(() => undefined);
   let done = false;
   const settled = tracked.settled().then(() => {
     done = true;
@@ -51,16 +51,16 @@ test("a refresh that never finishes stops being awaited after 5 s", async (t) =>
   assert.equal(isRestored(tracked.modelRuntime), true);
 });
 
-test("a refresh that fails does not fail or delay the wait", async (t) => {
+await test("a refresh that fails does not fail or delay the wait", async (t) => {
   const tracked = await trackedWithLaterRefresh(t, () => Promise.reject(new Error("broken")));
   const warn = t.mock.method(console, "warn", () => {});
-  void tracked.modelRuntime.refresh();
+  tracked.modelRuntime.refresh().catch(() => undefined);
   await tracked.settled();
   assert.equal(warn.mock.callCount(), 0);
   assert.equal(isRestored(tracked.modelRuntime), true);
 });
 
-test("refresh is restored when creating the services throws", async (t) => {
+await test("refresh is restored when creating the services throws", async (t) => {
   const original = ModelRuntime.prototype.refresh;
   let runtime: ModelRuntime | undefined;
   t.mock.method(
