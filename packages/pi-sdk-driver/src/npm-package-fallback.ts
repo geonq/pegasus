@@ -138,6 +138,7 @@ async function createTrackedModelRuntime(agentDir: string) {
     while (refreshes.length > 0) {
       await Promise.allSettled(refreshes.splice(0));
     }
+    modelRuntime.refresh = refresh;
   };
   return { modelRuntime, settled };
 }
