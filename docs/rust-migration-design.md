@@ -165,10 +165,16 @@ The worker stays Node in P4 (pi is a Node SDK). Electron main no longer imports 
 `driver.createSession`, `driver.sendUserMessage`, `driver.cancelCurrentRun`, … ; host forwards to
 the worker as `{v:1,type:"call",id,method,params}`, worker answers `{type:"result",id,ok|error}` and
 emits `{type:"event",sessionRef,event}` (the `SessionDriverEvent` union). Host fans events to the
-`StateOwner` (P3) and to subscribed clients. Worker frames: `hello/ready` handshake gains
-`protocol`, `driverVersion`; `ping` every 5 s, two misses = kill and restart. In-flight calls on
-worker death fail with `ErrorCode::WorkerRestarted`; the StateOwner marks running sessions
-`interrupted` and the UI offers resume.
+`StateOwner` (P3) and to subscribed clients. The initial store-facing worker surface is `getState`,
+`createSession`, `send`, and `stop`, with `subscribeState` / `unsubscribeState` and
+`subscribeSelectedTranscript` / `unsubscribeSelectedTranscript`; events use
+`{v:1,type:"event",event:"state"|"selectedTranscript",data}`. Its replies are
+`{type:"result",id,ok:true,result}` or `{type:"result",id,ok:false,error:{message}}`. `send`
+acknowledges when queued or started, does not consume the window draft, and is never replayed by the
+worker. The host will map its `driver.*` calls onto this transport. Worker frames: `hello/ready`
+handshake gains `protocol`, `driverVersion`; `ping` every 5 s, two misses = kill and restart.
+In-flight calls on worker death fail with `ErrorCode::WorkerRestarted`; the StateOwner marks running
+sessions `interrupted` and the UI offers resume.
 
 **Crash-safe writes.** pi appends with `appendFileSync` and no fsync
 (`session-manager.js:813`), first write `wx` (`:801`), rewrite with `"w"` truncate (`:758`) — the

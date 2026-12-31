@@ -3,25 +3,56 @@
 import { stdin, stdout } from "node:process";
 import { resolve } from "node:path";
 import type { ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
-import { FrameReader } from "./runtime-worker-frames";
+import { encodeFrame, encodeFrameWithFallback, FrameReader } from "./runtime-worker-frames";
 import type { CreateSessionInput, DesktopAppState } from "../contracts/desktop-state";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type { DesktopAppStore } from "./application/app-store.js";
 
 const VERSION = 1;
-const frames = new FrameReader(32 * 1024 * 1024);
+const MAX_FRAME_SIZE = 32 * 1024 * 1024;
+const frames = new FrameReader(MAX_FRAME_SIZE);
 let store: DesktopAppStore | undefined;
 let lock: ProfileOwnerLock | undefined;
 let startupComplete = false;
 let shuttingDown = false;
 let shutdownPromise: Promise<void> | undefined;
 let startupRun: Promise<void>;
+let unsubscribeState: (() => void) | undefined;
+let unsubscribeSelectedTranscript: (() => void) | undefined;
 
 function write(message: unknown): void {
-  const body = Buffer.from(JSON.stringify(message));
-  const frame = Buffer.allocUnsafe(4 + body.length);
-  frame.writeUInt32BE(body.length, 0);
-  body.copy(frame, 4);
+  stdout.write(encodeFrame(message, MAX_FRAME_SIZE));
+}
+
+function writeResult(id: WorkerCallId, result: unknown): void {
+  const frame = encodeFrameWithFallback(
+    { type: "result", id, ok: true, result: result ?? null },
+    {
+      type: "result",
+      id,
+      ok: false,
+      error: { message: "response exceeds 32 MB frame limit or cannot be serialized" },
+    },
+    MAX_FRAME_SIZE,
+  );
+  stdout.write(frame);
+}
+
+function writeErrorResult(id: WorkerCallId, message: string): void {
+  write({ type: "result", id, ok: false, error: { message: message.slice(0, 2048) } });
+}
+
+function writeEvent(event: "state" | "selectedTranscript", data: unknown): void {
+  const frame = encodeFrameWithFallback(
+    { v: VERSION, type: "event", event, data },
+    {
+      v: VERSION,
+      type: "event",
+      event,
+      error: { message: "event exceeds 32 MB frame limit or cannot be serialized" },
+    },
+    MAX_FRAME_SIZE,
+  );
   stdout.write(frame);
 }
 
@@ -119,6 +150,46 @@ async function handleCall(method: string, value: unknown): Promise<unknown> {
     readParams(value, []);
     return store.getState();
   }
+  if (method === "subscribeState") {
+    readParams(value, []);
+    if (!unsubscribeState) {
+      let active = true;
+      const unsubscribe = store.subscribe((state) => {
+        if (active) writeEvent("state", state);
+      });
+      unsubscribeState = () => {
+        active = false;
+        unsubscribe();
+      };
+    }
+    return { subscribed: true };
+  }
+  if (method === "unsubscribeState") {
+    readParams(value, []);
+    unsubscribeState?.();
+    unsubscribeState = undefined;
+    return { subscribed: false };
+  }
+  if (method === "subscribeSelectedTranscript") {
+    readParams(value, []);
+    if (!unsubscribeSelectedTranscript) {
+      let active = true;
+      const unsubscribe = store.subscribeToSelectedTranscript((transcript) => {
+        if (active) writeEvent("selectedTranscript", transcript);
+      });
+      unsubscribeSelectedTranscript = () => {
+        active = false;
+        unsubscribe();
+      };
+    }
+    return { subscribed: true };
+  }
+  if (method === "unsubscribeSelectedTranscript") {
+    readParams(value, []);
+    unsubscribeSelectedTranscript?.();
+    unsubscribeSelectedTranscript = undefined;
+    return { subscribed: false };
+  }
   if (method === "createSession") {
     const params = readParams(value, ["workspaceId"], ["title"]);
     const input: CreateSessionInput = {
@@ -152,13 +223,11 @@ async function handleCall(method: string, value: unknown): Promise<unknown> {
     const previousState = store.readState();
     const previousSession = sessionInState(previousState, sessionRef);
     if (!previousSession) throw new Error("Session does not exist.");
+    const wasRunning = previousSession.status === "running";
     const state = await store.cancelCurrentRun(sessionRef);
     const failure = state.lastError ?? store.readState().lastError;
     if (failure && failure !== previousState.lastError) throw new Error(failure);
-    if (
-      previousSession.status === "running" &&
-      sessionInState(state, sessionRef)?.status === "running"
-    ) {
+    if (wasRunning && sessionInState(state, sessionRef)?.status === "running") {
       throw new Error("The session is still running after the stop request.");
     }
     return { stopped: true };
@@ -174,18 +243,12 @@ function call(message: JsonObject): void {
   }
   const method = typeof message.method === "string" ? message.method : "";
   if (message.v !== VERSION) {
-    write({
-      type: "result",
-      id,
-      ok: false,
-      error: { message: `unsupported protocol version: ${String(message.v)}` },
-    });
+    writeErrorResult(id, `unsupported protocol version: ${String(message.v)}`);
     return;
   }
   void handleCall(method, message.params).then(
-    (result) => write({ type: "result", id, ok: true, result: result ?? null }),
-    (error: unknown) =>
-      write({ type: "result", id, ok: false, error: { message: errorMessage(error) } }),
+    (result) => writeResult(id, result),
+    (error: unknown) => writeErrorResult(id, errorMessage(error)),
   );
 }
 
@@ -222,6 +285,10 @@ function shutdown(code: number): Promise<void> {
   if (shutdownPromise) return shutdownPromise;
   shuttingDown = true;
   shutdownPromise = (async () => {
+    unsubscribeState?.();
+    unsubscribeSelectedTranscript?.();
+    unsubscribeState = undefined;
+    unsubscribeSelectedTranscript = undefined;
     let exitCode = code;
     if (!startupComplete) {
       try {

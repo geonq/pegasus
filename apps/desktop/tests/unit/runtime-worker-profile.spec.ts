@@ -3,17 +3,18 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { FrameReader } from "../../electron/runtime-worker-frames";
+import {
+  encodeFrame,
+  encodeFrameWithFallback,
+  FrameReader,
+} from "../../electron/runtime-worker-frames";
 
 const fixture = resolve(__dirname, "..", "fixtures", "run-runtime-worker.mjs");
 const workerPath = resolve(__dirname, "..", "..", "electron", "runtime-worker.ts");
 const leaseName = ".pi-gui-profile.lease";
 
 function frame(message: unknown): Buffer {
-  const body = Buffer.from(JSON.stringify(message));
-  const header = Buffer.alloc(4);
-  header.writeUInt32BE(body.length, 0);
-  return Buffer.concat([header, body]);
+  return encodeFrame(message, 32 * 1024 * 1024);
 }
 
 interface Worker {
@@ -77,12 +78,57 @@ function sendCall(worker: Worker, id: number, method: string, params: unknown): 
   send(worker, { v: 1, type: "call", id, method, params });
 }
 
+async function nextMatching(
+  worker: Worker,
+  matches: (message: Record<string, unknown>) => boolean,
+  timeoutMs = 30_000,
+): Promise<Record<string, unknown>> {
+  const deadline = Date.now() + timeoutMs;
+  const ignored: Record<string, unknown>[] = [];
+  try {
+    while (true) {
+      let message: Record<string, unknown>;
+      try {
+        message = await worker.nextMessage(Math.max(1, deadline - Date.now()));
+      } catch (error) {
+        throw new Error(
+          `timed out waiting for worker frame; ignored=${JSON.stringify(ignored)} stderr=${worker.stderr()}`,
+          {
+            cause: error,
+          },
+        );
+      }
+      if (matches(message)) return message;
+      ignored.push(message);
+    }
+  } finally {
+    for (let index = ignored.length - 1; index >= 0; index -= 1) {
+      worker.messages.unshift(ignored[index]!);
+    }
+  }
+}
+
 async function stop(worker: Worker): Promise<void> {
   if (worker.child.exitCode !== null) return;
   send(worker, { type: "shutdown" });
   const result = await worker.exited;
   expect(result.code).toBe(0);
 }
+
+test("oversized worker messages are replaced by a small error frame", () => {
+  const encoded = encodeFrameWithFallback(
+    { type: "result", id: 7, ok: true, result: "x".repeat(500) },
+    { type: "result", id: 7, ok: false, error: { message: "response too large" } },
+    128,
+  );
+  const [body] = new FrameReader(128).push(encoded);
+  expect(JSON.parse(body!.toString("utf8"))).toEqual({
+    type: "result",
+    id: 7,
+    ok: false,
+    error: { message: "response too large" },
+  });
+});
 
 test("the worker refuses to start without an explicit profile folder", async () => {
   const dir = await mkdtemp(join(tmpdir(), "pi-worker-no-profile-"));
@@ -144,34 +190,69 @@ test("the worker takes over a dead profile owner, refuses a second worker and re
       result: { workspaces: [] },
     });
 
-    sendCall(first, 2, "createSession", { workspaceId: "missing-workspace" });
-    send(first, { type: "ping" });
-    const concurrentReplies = await Promise.all([first.nextMessage(), first.nextMessage()]);
-    expect(concurrentReplies).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ v: 1, type: "pong" }),
-        expect.objectContaining({
-          type: "result",
-          id: 2,
-          ok: false,
-          error: { message: "Unknown workspace: missing-workspace" },
-        }),
-      ]),
-    );
+    sendCall(first, 2, "subscribeState", {});
+    expect(
+      await nextMatching(first, (message) => message.type === "result" && message.id === 2),
+    ).toMatchObject({
+      ok: true,
+      result: { subscribed: true },
+    });
+    expect(
+      await nextMatching(first, (message) => message.type === "event" && message.event === "state"),
+    ).toMatchObject({
+      v: 1,
+      data: expect.objectContaining({ workspaces: [] }),
+    });
 
-    sendCall(first, 3, "send", { sessionRef: {}, text: "hello" });
-    expect(await first.nextMessage()).toMatchObject({
-      type: "result",
-      id: 3,
+    sendCall(first, 3, "subscribeSelectedTranscript", {});
+    expect(
+      await nextMatching(first, (message) => message.type === "result" && message.id === 3),
+    ).toMatchObject({
+      ok: true,
+      result: { subscribed: true },
+    });
+    expect(
+      await nextMatching(
+        first,
+        (message) => message.type === "event" && message.event === "selectedTranscript",
+      ),
+    ).toMatchObject({ v: 1, data: null });
+
+    sendCall(first, 4, "createSession", { workspaceId: "missing-workspace" });
+    send(first, { type: "ping" });
+    expect(await nextMatching(first, (message) => message.type === "pong")).toMatchObject({ v: 1 });
+    expect(
+      await nextMatching(first, (message) => message.type === "result" && message.id === 4),
+    ).toMatchObject({
+      ok: false,
+      error: { message: "Unknown workspace: missing-workspace" },
+    });
+    expect(
+      await nextMatching(
+        first,
+        (message) =>
+          message.type === "event" &&
+          message.event === "state" &&
+          typeof message.data === "object" &&
+          message.data !== null &&
+          "lastError" in message.data &&
+          message.data.lastError === "Unknown workspace: missing-workspace",
+      ),
+    ).toMatchObject({ v: 1 });
+
+    sendCall(first, 5, "send", { sessionRef: {}, text: "hello" });
+    expect(
+      await nextMatching(first, (message) => message.type === "result" && message.id === 5),
+    ).toMatchObject({
       ok: false,
       error: { message: "params.sessionRef.workspaceId must be a non-empty string" },
     });
-    sendCall(first, 4, "stop", {
+    sendCall(first, 6, "stop", {
       sessionRef: { workspaceId: "missing-workspace", sessionId: "missing-session" },
     });
-    expect(await first.nextMessage()).toMatchObject({
-      type: "result",
-      id: 4,
+    expect(
+      await nextMatching(first, (message) => message.type === "result" && message.id === 6),
+    ).toMatchObject({
       ok: false,
       error: { message: "Session does not exist." },
     });
@@ -188,7 +269,9 @@ test("the worker takes over a dead profile owner, refuses a second worker and re
     expect(second.messages).toEqual([]);
 
     send(first, { type: "ping" });
-    expect(await first.nextMessage()).toMatchObject({ v: 1, type: "pong" });
+    expect(await nextMatching(first, (message) => message.type === "pong")).toMatchObject({
+      v: 1,
+    });
 
     await stop(first);
     await expect(readFile(leasePath, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
