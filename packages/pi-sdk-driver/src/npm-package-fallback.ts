@@ -147,10 +147,12 @@ export async function createTrackedModelRuntime(agentDir: string) {
   modelRuntime.refresh = (options) => {
     const refreshing = refresh(options);
     refreshes.push(refreshing.catch(() => undefined));
-    return Promise.race([
+    const bounded = Promise.race([
       refreshing,
       startDeadline().then(() => ({ aborted: true, errors: new Map<string, Error>() })),
     ]);
+    bounded.catch(() => undefined);
+    return bounded;
   };
   const restore = () => {
     clearTimeout(timer);
