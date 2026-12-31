@@ -120,6 +120,7 @@ import {
 } from "./session-supervisor-utils.js";
 import { thinkingEvents } from "./thinking-events.js";
 import { queuedMessageFromInput } from "./queued-message.js";
+import { RunStop } from "./run-stop.js";
 import { listSessionInfos, openTranscriptSource } from "./host-sessions.js";
 import { forcePersistPiSession } from "./compat/pi-session-persistence.js";
 import { warmProviderApi } from "./provider-module-warmup.js";
@@ -1531,26 +1532,13 @@ export class SessionSupervisor {
     if (starting) {
       record.abortOnRunStart = true;
     }
-    let abortError: string | undefined;
-    try {
-      const aborted = record.session.abort();
-      // SDK abort waits for idle, which can be blocked by a pending startup hook.
-      // Stop must still return promptly; agent_start applies the deferred abort.
-      if (starting) {
-        aborted.catch((error: unknown) => {
-          console.warn(
-            `[pi-sdk-driver] startup abort failed for ${sessionKey(record.ref)}:`,
-            error,
-          );
-        });
-      } else {
-        await aborted;
+    const stop = new RunStop(record.session, record.ref, Boolean(starting));
+    if (stop.pending) {
+      try {
+        await stop.pending;
+      } catch (error) {
+        stop.recordFailure(record.ref, error);
       }
-    } catch (error) {
-      // Abort is best-effort. Even if the runtime reports a failure we still
-      // reset local run state below so the UI does not stay stuck on "running".
-      console.warn(`[pi-sdk-driver] abort failed for ${sessionKey(record.ref)}:`, error);
-      abortError = error instanceof Error ? error.message : String(error);
     }
 
     // Aborting ends the current turn, so any steer/follow-up messages queued
@@ -1568,13 +1556,11 @@ export class SessionSupervisor {
     await this.persistSnapshot(record);
     await this.emit(record, sessionUpdatedEvent(record));
     this.whenIdle(record);
-    if (abortError !== undefined) {
-      return { stopped: false, error: abortError };
-    }
-    if (starting && (record.abortOnRunStart || record.session?.isStreaming)) {
-      return { stopped: false, pending: true };
-    }
-    return { stopped: true };
+    return stop.outcome(
+      Boolean(starting),
+      Boolean(record.abortOnRunStart),
+      record.session?.isStreaming === true,
+    );
   }
 
   async setSessionModel(sessionRef: SessionRef, selection: SessionModelSelection): Promise<void> {
