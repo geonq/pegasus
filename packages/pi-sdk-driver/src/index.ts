@@ -28,6 +28,13 @@ export type {
 export { SessionSupervisor } from "./session-supervisor.js";
 export { SessionLeasedError } from "./session-lease.js";
 export type { LeaseInfo } from "./session-lease.js";
+export {
+  acquireProfileOwnerLock,
+  ProfileLeasedError,
+  profileOwnerLeasePath,
+  PROFILE_OWNER_LEASE_FILE,
+} from "./profile-owner-lock.js";
+export type { ProfileOwnerLock, ProfileOwnerLockOptions } from "./profile-owner-lock.js";
 export { RUNTIME_SCHEMA_VERSION } from "./session-schema.js";
 export type { GenerateThreadTitleOptions } from "./thread-title-generator.js";
 export type {
