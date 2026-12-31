@@ -1,4 +1,5 @@
 import {
+  ModelRuntime,
   SessionManager,
   SettingsManager,
   createAgentSessionFromServices,
@@ -9,8 +10,8 @@ import {
   type CreateAgentSessionOptions,
   type CreateAgentSessionServicesOptions,
   type CreateAgentSessionRuntimeResult,
-  type ModelRuntime,
 } from "@earendil-works/pi-coding-agent";
+import { join } from "node:path";
 
 export type PiResourceLoaderOptions = NonNullable<
   CreateAgentSessionServicesOptions["resourceLoaderOptions"]
@@ -121,13 +122,38 @@ async function createAgentSessionServicesWithNpmFallback(
   }
 }
 
+async function createTrackedModelRuntime(agentDir: string) {
+  const modelRuntime = await ModelRuntime.create({
+    authPath: join(agentDir, "auth.json"),
+    modelsPath: join(agentDir, "models.json"),
+  });
+  const refreshes: Promise<unknown>[] = [];
+  const refresh = modelRuntime.refresh.bind(modelRuntime);
+  modelRuntime.refresh = (options) => {
+    const refreshing = refresh(options);
+    refreshes.push(refreshing);
+    return refreshing;
+  };
+  const settled = async () => {
+    while (refreshes.length > 0) {
+      await Promise.allSettled(refreshes.splice(0));
+    }
+  };
+  return { modelRuntime, settled };
+}
+
 async function createAgentSessionResultWithNpmFallback(
   cwd: string,
   agentDir: string,
   sessionManager: SessionManager,
   options?: PiCreateAgentSessionOptions,
 ): Promise<CreateAgentSessionRuntimeResult> {
-  const services = await createAgentSessionServicesWithNpmFallback(cwd, agentDir, options);
+  const tracked = options?.modelRuntime ? undefined : await createTrackedModelRuntime(agentDir);
+  const services = await createAgentSessionServicesWithNpmFallback(cwd, agentDir, {
+    ...options,
+    ...(tracked ? { modelRuntime: tracked.modelRuntime } : {}),
+  });
+  await tracked?.settled();
   const model = options?.model ?? options?.resolveInitialModel?.(services.modelRuntime);
   return {
     ...(await createAgentSessionFromServices({
