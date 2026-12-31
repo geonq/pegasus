@@ -22,7 +22,8 @@ function heldOutput() {
   const reader = new FrameReader(MAX);
   const output = new WorkerOutput(
     (frame, done) => {
-      for (const body of reader.push(frame)) written.push(JSON.parse(body.toString("utf8")));
+      for (const body of reader.push(frame))
+        written.push(JSON.parse(body.toString("utf8")) as Record<string, unknown>);
       release = () => done();
     },
     MAX,
@@ -117,7 +118,9 @@ async function allPersisted(profileDir: string, count: number): Promise<void> {
     );
   };
   await new Promise<void>((resolve, reject) => {
-    const watcher = watch(profileDir, () => void check());
+    const watcher = watch(profileDir, () => {
+      check().catch(reject);
+    });
     const timer = setTimeout(() => {
       watcher.close();
       reject(new Error("the worker stopped working while nobody read its output"));
@@ -128,6 +131,6 @@ async function allPersisted(profileDir: string, count: number): Promise<void> {
       watcher.close();
       resolve();
     };
-    void check();
+    check().catch(reject);
   });
 }

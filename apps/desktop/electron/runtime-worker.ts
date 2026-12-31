@@ -27,7 +27,7 @@ let unsubscribeSelectedTranscript: (() => void) | undefined;
 
 const output = new WorkerOutput(stdoutSink, MAX_FRAME_SIZE, VERSION, (error) => {
   console.error(`[runtime-worker] output failed: ${error.message}`);
-  void shutdown(1);
+  shutdown(1);
 });
 
 function write(message: unknown): void {
@@ -247,7 +247,7 @@ async function start(): Promise<void> {
     onLost: () => {
       profileOwnershipLost = true;
       console.error("[runtime-worker] profile lease lost; exiting without profile writes");
-      void shutdown(1);
+      shutdown(1);
     },
   });
   lock = acquired;
@@ -268,13 +268,13 @@ function exitWithoutWrites(): void {
   process.exit(1);
 }
 
-function shutdown(code: number): Promise<void> {
+function shutdown(code: number): void {
   if (profileOwnershipLost || lock?.isLost()) {
     shuttingDown = true;
     exitWithoutWrites();
-    return Promise.resolve();
+    return;
   }
-  if (shutdownPromise) return shutdownPromise;
+  if (shutdownPromise) return;
   shuttingDown = true;
   shutdownPromise = (async () => {
     unsubscribeState?.();
@@ -313,7 +313,6 @@ function shutdown(code: number): Promise<void> {
     await output.idle();
     process.exit(exitCode);
   })();
-  return shutdownPromise;
 }
 
 function dispatch(body: Buffer): void {
@@ -333,7 +332,7 @@ function dispatch(body: Buffer): void {
   } else if (type === "ping") {
     write({ v: VERSION, type: "pong" });
   } else if (type === "shutdown") {
-    void shutdown(0);
+    shutdown(0);
   } else {
     console.error(`[runtime-worker] unknown message type: ${type || "<missing>"}`);
   }
@@ -351,20 +350,20 @@ stdin.on("data", (chunk: Buffer) => {
     complete = frames.push(chunk);
   } catch (error) {
     console.error(`[runtime-worker] ${String(error)}`);
-    void shutdown(1);
+    shutdown(1);
     return;
   }
   for (const body of complete) enqueue(body);
 });
 
 stdin.on("end", () => {
-  void shutdown(0);
+  shutdown(0);
 });
 process.on("SIGINT", () => {
-  void shutdown(0);
+  shutdown(0);
 });
 process.on("SIGTERM", () => {
-  void shutdown(0);
+  shutdown(0);
 });
 
 startupRun = start().then(
@@ -374,7 +373,7 @@ startupRun = start().then(
   (error: unknown) => {
     startupComplete = true;
     console.error(`[runtime-worker] startup failed: ${errorMessage(error)}`);
-    void shutdown(1);
+    shutdown(1);
   },
 );
 

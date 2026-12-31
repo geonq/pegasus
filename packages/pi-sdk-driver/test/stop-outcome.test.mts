@@ -25,7 +25,7 @@ test("Stop reports a failed abort and still clears the running state", async (t)
           modelRuntime.registerProvider("stop-outcome", {
             baseUrl: "https://stop-outcome.invalid/v1",
             apiKey: "stop-outcome-key",
-            api: "openai-completions",
+            api: "scripted-api",
             streamSimple: () => createAssistantMessageEventStream(),
             models: [
               {

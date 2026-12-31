@@ -23,7 +23,7 @@ test("a lock left by a dead process is taken over and released on quit", async (
   const desktop = await launchDesktop(userDataDir);
   await desktop.firstWindow();
   const pid = await desktop.electronApp.evaluate(() => process.pid);
-  await expect.poll(async () => JSON.parse(await readFile(leasePath, "utf8")).pid).toBe(pid);
+  await expect.poll(async () => await readFile(leasePath, "utf8")).toContain(`"pid":${pid},`);
   await desktop.close();
 
   await expect(readFile(leasePath, "utf8")).rejects.toThrow("ENOENT");
