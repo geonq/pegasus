@@ -58,14 +58,17 @@ await test("the start time of a running process is stable", { skip: unsupported 
 
 await test("a live owner keeps its lock however old the heartbeat", { skip: unsupported }, () =>
   withTempDir(async (dir, leasePath) => {
-    const lock = await acquireProfileOwnerLock(dir);
+    const running = await readProcessStartTime(process.pid);
+    const lock = await acquireProfileOwnerLock(dir, { heartbeatMs: 500 });
     try {
-      assert.equal(await recordedStart(leasePath), await readProcessStartTime(process.pid));
-      await age(leasePath);
-      await assert.rejects(acquireProfileOwnerLock(dir), ProfileLeasedError);
+      assert.equal(await recordedStart(leasePath), running);
     } finally {
       await lock.release();
     }
+    await writeOwner(leasePath, running);
+    await age(leasePath);
+    await assert.rejects(acquireProfileOwnerLock(dir), ProfileLeasedError);
+    await rm(leasePath);
     await assert.rejects(readFile(leasePath, "utf8"), { code: "ENOENT" });
   }),
 );
