@@ -21,6 +21,7 @@ import type {
   SessionTreeSnapshot,
 } from "@pi-gui/session-driver/types";
 import type {
+  CancelRunOutcome,
   SessionConfig,
   SessionUsageSnapshot,
   SessionDriverEvent,
@@ -1178,6 +1179,15 @@ export class DesktopAppStore {
     }
     await this.orchestrationOwner.cancelChildRunsForParent(sessionRef);
     return this.conversationOwner.cancelCurrentRun(sessionRef);
+  }
+
+  async stopRunForCaller(sessionRef: SessionRef): Promise<CancelRunOutcome> {
+    await this.initialize();
+    if (!this.sessionFromState(sessionRef)) {
+      throw new Error("Session does not exist.");
+    }
+    await this.orchestrationOwner.cancelChildRunsForParent(sessionRef);
+    return this.conversationOwner.stopRunForCaller(sessionRef);
   }
 
   /**

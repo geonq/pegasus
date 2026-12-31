@@ -10,6 +10,7 @@ import type {
   SessionTreeSnapshot,
 } from "@pi-gui/session-driver/types";
 import type {
+  CancelRunOutcome,
   CreateSessionOptions,
   ForkSessionOptions,
   ForkSessionResult,
@@ -92,7 +93,7 @@ export class PiSdkDriver implements SessionDriver {
     return this.supervisor.replaceQueuedMessages(sessionRef, messages);
   }
 
-  cancelCurrentRun(sessionRef: SessionRef): Promise<void> {
+  cancelCurrentRun(sessionRef: SessionRef): Promise<CancelRunOutcome> {
     return this.supervisor.cancelCurrentRun(sessionRef);
   }
 

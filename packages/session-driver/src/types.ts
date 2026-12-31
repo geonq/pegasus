@@ -399,6 +399,11 @@ export type SessionDriverEvent =
 export type SessionEventListener = (event: SessionDriverEvent) => void | Promise<void>;
 export type Unsubscribe = () => void;
 
+export type CancelRunOutcome =
+  | { readonly stopped: true }
+  | { readonly stopped: false; readonly pending: true }
+  | { readonly stopped: false; readonly error: string };
+
 export interface SessionDriver {
   createSession(workspace: WorkspaceRef, options?: CreateSessionOptions): Promise<SessionSnapshot>;
   validateForkSession(sourceRef: SessionRef, options: ForkSessionOptions): Promise<void>;
@@ -411,7 +416,7 @@ export interface SessionDriver {
     sessionRef: SessionRef,
     messages: readonly SessionQueuedMessage[],
   ): Promise<void>;
-  cancelCurrentRun(sessionRef: SessionRef): Promise<void>;
+  cancelCurrentRun(sessionRef: SessionRef): Promise<CancelRunOutcome>;
   setSessionModel(sessionRef: SessionRef, selection: SessionModelSelection): Promise<void>;
   setSessionThinkingLevel(sessionRef: SessionRef, thinkingLevel: string): Promise<void>;
   renameSession(sessionRef: SessionRef, title: string): Promise<void>;

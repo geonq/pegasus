@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { sessionKey } from "@pi-gui/session-driver";
-import type { SessionConfig, SessionQueuedMessage, SessionRef } from "@pi-gui/session-driver";
+import type {
+  CancelRunOutcome,
+  SessionConfig,
+  SessionQueuedMessage,
+  SessionRef,
+} from "@pi-gui/session-driver";
 import type { PiSdkDriver } from "@pi-gui/pi-sdk-driver";
 import type { RuntimeCommandRecord, RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
 import type {
@@ -183,6 +188,7 @@ export interface ConversationOwner {
   ): Promise<DesktopAppState>;
   setSessionThinkingLevel(sessionRef: SessionRef, thinkingLevel: string): Promise<DesktopAppState>;
   cancelCurrentRun(sessionRef: SessionRef | undefined): Promise<DesktopAppState>;
+  stopRunForCaller(sessionRef: SessionRef): Promise<CancelRunOutcome>;
   sendMessageToSession(
     sessionRef: SessionRef,
     text: string,
@@ -228,6 +234,7 @@ export function createConversationOwner(store: ConversationOwnerHost): Conversat
     setSessionThinkingLevel: (sessionRef, thinkingLevel) =>
       setSessionThinkingLevel(store, sessionRef, thinkingLevel),
     cancelCurrentRun: (sessionRef) => cancelCurrentRun(store, sessionRef),
+    stopRunForCaller: (sessionRef) => stopRunForCaller(store, sessionRef),
     sendMessageToSession: (sessionRef, text, attachments, options) =>
       sendMessageToSession(store, sessionRef, text, attachments, options),
     deliverBackgroundInstruction: (sessionRef, text, deliverAs, attachments) =>
@@ -730,16 +737,31 @@ async function cancelCurrentRun(
   }
 
   try {
-    await store.driver.cancelCurrentRun(sessionRef);
-    // The queued message-end event owns this clear, so a delayed host event queue
-    // can still associate the partial live row with its persisted Pi entry.
-    store.conversationState.sessionErrorsBySession.delete(sessionKey(sessionRef));
-    store.clearConversationError();
-    store.schedulePersistUiState();
+    await stopRun(store, sessionRef);
     return store.emit();
   } catch (error) {
     return store.withSessionError(sessionRef, error);
   }
+}
+
+async function stopRunForCaller(
+  store: ComposerStore,
+  sessionRef: SessionRef,
+): Promise<CancelRunOutcome> {
+  await store.initialize();
+  const outcome = await stopRun(store, sessionRef);
+  store.emit();
+  return outcome;
+}
+
+async function stopRun(store: ComposerStore, sessionRef: SessionRef): Promise<CancelRunOutcome> {
+  const outcome = await store.driver.cancelCurrentRun(sessionRef);
+  // The queued message-end event owns this clear, so a delayed host event queue
+  // can still associate the partial live row with its persisted Pi entry.
+  store.conversationState.sessionErrorsBySession.delete(sessionKey(sessionRef));
+  store.clearConversationError();
+  store.schedulePersistUiState();
+  return outcome;
 }
 
 /* ── Internal helpers ───────────────────────────────────── */

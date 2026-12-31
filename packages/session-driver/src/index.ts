@@ -1,6 +1,7 @@
 export type {
   AssistantDeltaEvent,
   AssistantThinkingDeltaEvent,
+  CancelRunOutcome,
   AssistantMessageEndedEvent,
   AssistantMessagePersistedEvent,
   TranscriptItemAppendedEvent,

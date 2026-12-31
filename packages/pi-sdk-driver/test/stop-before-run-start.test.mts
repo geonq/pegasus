@@ -154,7 +154,7 @@ await test("Stop pressed while Pi is still starting a run cancels that run", asy
   const sent = driver.sendUserMessage(ref, { text: "first" });
   await reached;
   assert.equal(streamCalls, 0, "the provider has not started while the startup hook is held");
-  await driver.cancelCurrentRun(ref);
+  assert.deepEqual(await driver.cancelCurrentRun(ref), { stopped: false, pending: true });
   release();
   await sent;
   await runtime.session.waitForIdle();

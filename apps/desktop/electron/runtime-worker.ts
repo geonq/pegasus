@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import type { ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
 import { encodeFrame, encodeFrameWithFallback, FrameReader } from "./runtime-worker-frames";
 import { pauseAndFlushWorkerStore } from "./runtime-worker-shutdown";
-import type { CreateSessionInput, DesktopAppState } from "../contracts/desktop-state";
+import type { CreateSessionInput } from "../contracts/desktop-state";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type { DesktopAppStore } from "./application/app-store.js";
 
@@ -19,6 +19,7 @@ let startupComplete = false;
 let shuttingDown = false;
 let shutdownPromise: Promise<void> | undefined;
 let startupRun: Promise<void>;
+const pendingSends = new Map<string, Promise<unknown>>();
 let unsubscribeState: (() => void) | undefined;
 let unsubscribeSelectedTranscript: (() => void) | undefined;
 
@@ -140,12 +141,6 @@ function readSessionRef(value: unknown): SessionRef {
   };
 }
 
-function sessionInState(state: DesktopAppState, sessionRef: SessionRef) {
-  return state.workspaces
-    .find((workspace) => workspace.id === sessionRef.workspaceId)
-    ?.sessions.find((session) => session.id === sessionRef.sessionId);
-}
-
 async function handleCall(method: string, value: unknown): Promise<unknown> {
   if (!store) throw new Error("runtime store is not ready");
   if (method === "getState") {
@@ -207,23 +202,24 @@ async function handleCall(method: string, value: unknown): Promise<unknown> {
     if (params.deliverAs !== undefined && params.deliverAs !== "steer") {
       throw new Error('params.deliverAs must be "steer" when provided');
     }
-    await store.deliverRemoteInstruction(sessionRef, text, params.deliverAs);
+    const key = JSON.stringify([sessionRef.workspaceId, sessionRef.sessionId]);
+    const sending = store.deliverRemoteInstruction(sessionRef, text, params.deliverAs);
+    const pending = Promise.allSettled([pendingSends.get(key), sending]);
+    pendingSends.set(key, pending);
+    try {
+      await sending;
+    } finally {
+      if (pendingSends.get(key) === pending) pendingSends.delete(key);
+    }
     return { accepted: true };
   }
   if (method === "stop") {
     const params = readParams(value, ["sessionRef"]);
     const sessionRef = readSessionRef(params.sessionRef);
-    const previousState = store.readState();
-    const previousSession = sessionInState(previousState, sessionRef);
-    if (!previousSession) throw new Error("Session does not exist.");
-    const wasRunning = previousSession.status === "running";
-    const state = await store.cancelCurrentRun(sessionRef);
-    const failure = state.lastError ?? store.readState().lastError;
-    if (failure && failure !== previousState.lastError) throw new Error(failure);
-    if (wasRunning && sessionInState(state, sessionRef)?.status === "running") {
-      throw new Error("The session is still running after the stop request.");
-    }
-    return { stopped: true };
+    await pendingSends.get(JSON.stringify([sessionRef.workspaceId, sessionRef.sessionId]));
+    const outcome = await store.stopRunForCaller(sessionRef);
+    if ("error" in outcome) throw new Error(outcome.error);
+    return outcome;
   }
   throw new Error(`unknown method: ${method || "<missing>"}`);
 }
