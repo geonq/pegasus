@@ -94,5 +94,4 @@ await test("without a comparable start time the heartbeat age still decides", ()
       const lock = await acquireProfileOwnerLock(dir, options);
       await lock.release();
     }
-  }),
-);
+  }));

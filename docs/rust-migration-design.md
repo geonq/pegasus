@@ -173,10 +173,11 @@ emits `{type:"event",sessionRef,event}` (the `SessionDriverEvent` union). Host f
 acknowledges when queued or started, does not consume the window draft, and is never replayed by the
 worker. The host will map its `driver.*` calls onto this transport. Worker frames: `hello/ready`
 handshake gains `protocol`, `driverVersion`; `ping` every 5 s, two misses = kill and restart.
-  `stop` answers `{stopped:true}` once the run has ended, `{stopped:false,pending:true}` when the run
-  is still starting and is aborted as soon as it starts, and an error when the abort failed. While the
-  reader is slow, only the newest unsent `state` and `selectedTranscript` are kept, so revisions can
-  skip; results are never dropped or reordered among themselves.
+`stop` answers `{stopped:true}` once the run has ended, `{stopped:false,pending:true}` when the run
+is still starting and is aborted as soon as it starts, and an error when the abort failed. While the
+reader is slow, only the newest unsent `state` and `selectedTranscript` are kept, so revisions can
+skip; results are never dropped or reordered among themselves.
+
 The worker also exposes the existing store actions below. Each call rejects unknown fields, wrong
 shapes and unknown chat or workspace IDs before changing store state. Calls to these actions are
 serialized; a returned store `lastError` is an RPC error, and success returns the updated
@@ -210,6 +211,7 @@ serialized; a returned store `lastError` is an RPC error, and success returns th
 `sessionRef` is `{workspaceId,sessionId}`. Pin ordering accepts explicit session references and maps
 them to the store's `sessionKey` values. Theme mode and transparency persist through the store, but
 the worker does not invoke Electron's live `ThemeManager` or `BrowserWindow` effects.
+
 In-flight calls on worker death fail with `ErrorCode::WorkerRestarted`; the StateOwner marks running
 sessions `interrupted` and the UI offers resume.
 
