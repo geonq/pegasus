@@ -163,9 +163,19 @@ const provider = fauxProvider({
 });
 export default function fakeWorkerProvider(pi) {
   pi.registerProvider(provider.provider);
+  pi.on("session_start", (_event, ctx) => {
+    const saved = ctx.sessionManager
+      .getBranch()
+      .filter((entry) => entry.type === "custom" && entry.customType === "test-permission")
+      .at(-1);
+    if (saved) ctx.ui.setStatus("pi-permission", saved.data.level);
+  });
   pi.registerCommand("permissions", {
     description: "Set permissions",
-    handler: async (args, ctx) => ctx.ui.setStatus("pi-permission", args.trim()),
+    handler: async (args, ctx) => {
+      pi.appendEntry("test-permission", { level: args.trim() });
+      ctx.ui.setStatus("pi-permission", args.trim());
+    },
   });
 }
 `,
@@ -211,13 +221,16 @@ export default function fakeWorkerProvider(pi) {
 
     await stop(worker);
     const restarted = await profile.start();
-    state = await getState(restarted, 1);
-    expect(sessionIn(state, target)?.config).toMatchObject({
-      provider: "faux",
-      modelId: "faux-2",
-      thinkingLevel: "high",
-    });
-    expect(permissionIn(state, target)).toBe("ask");
+    let nextId = 1;
+    await expect
+      .poll(async () => {
+        state = await getState(restarted, nextId++);
+        return { config: sessionIn(state, target)?.config, permission: permissionIn(state, target) };
+      })
+      .toEqual({
+        config: { provider: "faux", modelId: "faux-2", thinkingLevel: "high" },
+        permission: "ask",
+      });
     await stop(restarted);
   } finally {
     await profile.dispose();
@@ -331,10 +344,18 @@ const provider = fauxProvider({
 });
 export default function fakeWorkerProvider(pi) {
   pi.registerProvider(provider.provider);
+  pi.on("session_start", (_event, ctx) => {
+    const saved = ctx.sessionManager
+      .getBranch()
+      .filter((entry) => entry.type === "custom" && entry.customType === "test-permission")
+      .at(-1);
+    if (saved) ctx.ui.setStatus("pi-permission", saved.data.level);
+  });
   pi.registerCommand("permissions", {
     description: "Set permissions",
     handler: async (args, ctx) => {
       await new Promise((resolve) => setTimeout(resolve, 100));
+      pi.appendEntry("test-permission", { level: args.trim() });
       ctx.ui.setStatus("pi-permission", args.trim());
     },
   });
@@ -349,8 +370,10 @@ export default function fakeWorkerProvider(pi) {
     expect(await worker.exited).toMatchObject({ code: 0 });
 
     const restarted = await profile.start();
-    const state = await getState(restarted, 1);
-    expect(permissionIn(state, target)).toBe("ask");
+    let nextId = 1;
+    await expect
+      .poll(async () => permissionIn(await getState(restarted, nextId++), target))
+      .toBe("ask");
     await stop(restarted);
   } finally {
     await profile.dispose();

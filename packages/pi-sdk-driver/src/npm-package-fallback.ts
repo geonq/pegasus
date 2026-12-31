@@ -170,6 +170,31 @@ export async function createTrackedModelRuntime(agentDir: string) {
   return { modelRuntime, settled, restore };
 }
 
+// why: Pi restores a saved choice only for sessions with messages; an empty one would get the defaults.
+function savedEmptySessionSelection(
+  sessionManager: SessionManager,
+  modelRuntime: ModelRuntime,
+): Pick<CreateAgentSessionOptions, "model" | "thinkingLevel"> {
+  const context = sessionManager.buildSessionContext();
+  if (context.messages.length > 0) return {};
+  const model = context.model
+    ? modelRuntime.getModel(context.model.provider, context.model.modelId)
+    : undefined;
+  const hasThinkingLevel = sessionManager
+    .getBranch()
+    .some((entry) => entry.type === "thinking_level_change");
+  return {
+    ...(model && modelRuntime.hasConfiguredAuth(model.provider) ? { model } : {}),
+    ...(hasThinkingLevel
+      ? {
+          thinkingLevel: context.thinkingLevel as NonNullable<
+            CreateAgentSessionOptions["thinkingLevel"]
+          >,
+        }
+      : {}),
+  };
+}
+
 async function createAgentSessionResultWithNpmFallback(
   cwd: string,
   agentDir: string,
@@ -185,14 +210,17 @@ async function createAgentSessionResultWithNpmFallback(
     throw error;
   });
   await tracked?.settled();
-  const model = options?.model ?? options?.resolveInitialModel?.(services.modelRuntime);
+  const saved = savedEmptySessionSelection(sessionManager, services.modelRuntime);
+  const model =
+    options?.model ?? options?.resolveInitialModel?.(services.modelRuntime) ?? saved.model;
+  const thinkingLevel = options?.thinkingLevel ?? saved.thinkingLevel;
   return {
     ...(await createAgentSessionFromServices({
       services,
       sessionManager,
       ...(options?.sessionStartEvent ? { sessionStartEvent: options.sessionStartEvent } : {}),
       ...(model ? { model } : {}),
-      ...(options?.thinkingLevel ? { thinkingLevel: options.thinkingLevel } : {}),
+      ...(thinkingLevel ? { thinkingLevel } : {}),
       ...(options?.scopedModels ? { scopedModels: options.scopedModels } : {}),
       ...(options?.tools ? { tools: options.tools } : {}),
       ...(options?.customTools ? { customTools: options.customTools } : {}),
