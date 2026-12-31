@@ -173,10 +173,10 @@ emits `{type:"event",sessionRef,event}` (the `SessionDriverEvent` union). Host f
 acknowledges when queued or started, does not consume the window draft, and is never replayed by the
 worker. The host will map its `driver.*` calls onto this transport. Worker frames: `hello/ready`
 handshake gains `protocol`, `driverVersion`; `ping` every 5 s, two misses = kill and restart.
-  `stop` answers `{stopped:true}` once the run has ended, `{stopped:false,pending:true}` when the run
-  is still starting and is aborted as soon as it starts, and an error when the abort failed. While the
-  reader is slow, only the newest unsent `state` and `selectedTranscript` are kept, so revisions can
-  skip; results are never dropped or reordered among themselves.
+`stop` answers `{stopped:true}` once the run has ended, `{stopped:false,pending:true}` when the run
+is still starting and is aborted as soon as it starts, and an error when the abort failed. While the
+reader is slow, only the newest unsent `state` and `selectedTranscript` are kept, so revisions can
+skip; results are never dropped or reordered among themselves.
 In-flight calls on worker death fail with `ErrorCode::WorkerRestarted`; the StateOwner marks running
 sessions `interrupted` and the UI offers resume.
 
