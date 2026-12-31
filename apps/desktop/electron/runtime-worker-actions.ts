@@ -1,10 +1,6 @@
 import { stat } from "node:fs/promises";
 import { sessionKey, type SessionRef } from "@pi-gui/session-driver";
-import {
-  isThemeMode,
-  isThemePresetId,
-  type DesktopAppState,
-} from "../contracts/desktop-state";
+import { isThemeMode, isThemePresetId, type DesktopAppState } from "../contracts/desktop-state";
 import { isSessionPermission } from "../contracts/session-permission";
 import type { DesktopAppStore } from "./application/app-store.js";
 
@@ -90,7 +86,9 @@ async function runAction(
       const params = readParams(value, ["sessionRef", "title"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () => store.renameSession(target, readString(params.title, "title")));
+      return applyStoreAction(store, () =>
+        store.renameSession(target, readString(params.title, "title")),
+      );
     }
     case "archiveSession": {
       const params = readParams(value, ["sessionRef"]);
@@ -119,7 +117,9 @@ async function runAction(
       const order = sessionRefs.map((sessionRef) => {
         requireSession(state, sessionRef);
         if (!state.pinnedAtBySession[sessionKey(sessionRef)]) {
-          throw new Error(`Session is not pinned: ${sessionRef.workspaceId}:${sessionRef.sessionId}`);
+          throw new Error(
+            `Session is not pinned: ${sessionRef.workspaceId}:${sessionRef.sessionId}`,
+          );
         }
         return sessionKey(sessionRef);
       });

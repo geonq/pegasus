@@ -7,10 +7,7 @@ import { killDescendants } from "./runtime-worker-children";
 import { encodeFrame, encodeFrameWithFallback, FrameReader } from "./runtime-worker-frames";
 import { stdoutSink, WorkerOutput } from "./runtime-worker-output";
 import { pauseAndFlushWorkerStore } from "./runtime-worker-shutdown";
-import {
-  createRuntimeWorkerActions,
-  isRuntimeWorkerActionMethod,
-} from "./runtime-worker-actions";
+import { createRuntimeWorkerActions, isRuntimeWorkerActionMethod } from "./runtime-worker-actions";
 import type { CreateSessionInput } from "../contracts/desktop-state";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type { DesktopAppStore } from "./application/app-store.js";

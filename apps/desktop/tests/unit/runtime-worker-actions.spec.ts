@@ -24,7 +24,10 @@ test("chat actions target explicit chats and survive a worker restart", async ()
       worker,
       4,
       "renameSession",
-      { sessionRef: { workspaceId: first.workspaceId, sessionId: "missing-session" }, title: "Nope" },
+      {
+        sessionRef: { workspaceId: first.workspaceId, sessionId: "missing-session" },
+        title: "Nope",
+      },
       beforeInvalid,
       `Unknown session: ${first.workspaceId}:missing-session`,
     );
@@ -188,7 +191,11 @@ export default function fakeWorkerProvider(pi) {
       worker,
       3,
       "setSessionModel",
-      { sessionRef: { workspaceId: target.workspaceId, sessionId: "missing-session" }, provider: "faux", modelId: "faux-2" },
+      {
+        sessionRef: { workspaceId: target.workspaceId, sessionId: "missing-session" },
+        provider: "faux",
+        modelId: "faux-2",
+      },
       beforeInvalid,
       `Unknown session: ${target.workspaceId}:missing-session`,
     );
@@ -225,7 +232,10 @@ export default function fakeWorkerProvider(pi) {
     await expect
       .poll(async () => {
         state = await getState(restarted, nextId++);
-        return { config: sessionIn(state, target)?.config, permission: permissionIn(state, target) };
+        return {
+          config: sessionIn(state, target)?.config,
+          permission: permissionIn(state, target),
+        };
       })
       .toEqual({
         config: { provider: "faux", modelId: "faux-2", thinkingLevel: "high" },
@@ -302,7 +312,10 @@ test("a draft for a non-selected chat persists through shutdown", async () => {
       worker,
       4,
       "updateComposerDraft",
-      { sessionRef: { workspaceId: first.workspaceId, sessionId: "missing-session" }, draft: "bad" },
+      {
+        sessionRef: { workspaceId: first.workspaceId, sessionId: "missing-session" },
+        draft: "bad",
+      },
       beforeInvalid,
       `Unknown session: ${first.workspaceId}:missing-session`,
     );
