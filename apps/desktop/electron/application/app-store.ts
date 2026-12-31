@@ -1248,6 +1248,10 @@ export class DesktopAppStore {
     return this.workspaceOwner.createSession(input);
   }
 
+  async createSessionForCaller(input: CreateSessionInput): Promise<SessionRef> {
+    return this.workspaceOwner.createSessionForCaller(input);
+  }
+
   async sendChildThreadFollowUp(input: SendChildThreadFollowUpInput): Promise<DesktopAppState> {
     const state = await this.orchestrationOwner.sendChildThreadFollowUp(input);
     this.timers.scheduleOrchestrationSupervision();

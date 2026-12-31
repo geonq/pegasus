@@ -111,6 +111,7 @@ export interface WorkspaceOwner {
   archiveSession(target: WorkspaceSessionTarget): Promise<DesktopAppState>;
   unarchiveSession(target: WorkspaceSessionTarget): Promise<DesktopAppState>;
   createSession(input: CreateSessionInput): Promise<DesktopAppState>;
+  createSessionForCaller(input: CreateSessionInput): Promise<SessionRef>;
   syncCurrentWorkspace(): Promise<DesktopAppState>;
   createWorktree(input: CreateWorktreeInput): Promise<DesktopAppState>;
   removeWorktree(input: RemoveWorktreeInput): Promise<DesktopAppState>;
@@ -134,6 +135,7 @@ export function createWorkspaceOwner(store: WorkspaceOwnerHost): WorkspaceOwner 
     archiveSession: (target) => archiveSession(store, target),
     unarchiveSession: (target) => unarchiveSession(store, target),
     createSession: (input) => createSession(store, input),
+    createSessionForCaller: (input) => createSessionForCaller(store, input),
     syncCurrentWorkspace: () => syncCurrentWorkspace(store),
     createWorktree: (input) => worktree.createWorktree(store, input),
     removeWorktree: (input) => worktree.removeWorktree(store, input),
@@ -405,29 +407,47 @@ async function createSession(
   input: CreateSessionInput,
 ): Promise<DesktopAppState> {
   await store.initialize();
-  const ws = store.workspaceRefFromState(input.workspaceId);
-  if (!ws) {
-    return store.withError(`Unknown workspace: ${input.workspaceId}`);
-  }
-
-  return store.withErrorHandling(async () => {
-    const createOptions = await store.buildCreateSessionOptions(input.workspaceId);
-    const snapshot = await store.driver.createSession(ws, {
-      ...createOptions,
-      title: input.title?.trim() || NEW_THREAD_PLACEHOLDER_TITLE,
-    });
-    store.seedSession(snapshot);
-    store.setActiveSession(snapshot.ref);
-    return store.refreshState({
-      selectedWorkspaceId: snapshot.ref.workspaceId,
-      selectedSessionId: snapshot.ref.sessionId,
-      composerDraft: "",
-      clearLastError: true,
-      activeView: "threads",
-    });
-  });
+  return store.withErrorHandling(async () => (await openNewSession(store, input)).state);
 }
 
+async function createSessionForCaller(
+  store: WorkspaceOwnerHost,
+  input: CreateSessionInput,
+): Promise<SessionRef> {
+  await store.initialize();
+  try {
+    return (await openNewSession(store, input)).sessionRef;
+  } catch (error) {
+    await store.withError(error);
+    throw error;
+  }
+}
+
+async function openNewSession(
+  store: WorkspaceOwnerHost,
+  input: CreateSessionInput,
+): Promise<{ readonly sessionRef: SessionRef; readonly state: DesktopAppState }> {
+  const ws = store.workspaceRefFromState(input.workspaceId);
+  if (!ws) {
+    throw new Error(`Unknown workspace: ${input.workspaceId}`);
+  }
+
+  const createOptions = await store.buildCreateSessionOptions(input.workspaceId);
+  const snapshot = await store.driver.createSession(ws, {
+    ...createOptions,
+    title: input.title?.trim() || NEW_THREAD_PLACEHOLDER_TITLE,
+  });
+  store.seedSession(snapshot);
+  store.setActiveSession(snapshot.ref);
+  const state = await store.refreshState({
+    selectedWorkspaceId: snapshot.ref.workspaceId,
+    selectedSessionId: snapshot.ref.sessionId,
+    composerDraft: "",
+    clearLastError: true,
+    activeView: "threads",
+  });
+  return { sessionRef: snapshot.ref, state };
+}
 async function syncCurrentWorkspace(store: WorkspaceOwnerHost): Promise<DesktopAppState> {
   await store.initialize();
   const state = store.workspaceState();

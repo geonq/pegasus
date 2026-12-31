@@ -198,16 +198,7 @@ async function handleCall(method: string, value: unknown): Promise<unknown> {
       workspaceId: readRequiredString(params.workspaceId, "workspaceId"),
       title: params.title === undefined ? undefined : readRequiredString(params.title, "title"),
     };
-    const state = await store.createSession(input);
-    const failure = state.lastError ?? store.readState().lastError;
-    if (failure) throw new Error(failure);
-    if (state.selectedWorkspaceId !== input.workspaceId || !state.selectedSessionId) {
-      throw new Error("Session creation did not return its reference.");
-    }
-    return {
-      workspaceId: input.workspaceId,
-      sessionId: state.selectedSessionId,
-    } satisfies SessionRef;
+    return store.createSessionForCaller(input);
   }
   if (method === "send") {
     const params = readParams(value, ["sessionRef", "text"], ["deliverAs"]);
