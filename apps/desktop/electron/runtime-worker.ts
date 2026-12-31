@@ -2,8 +2,8 @@
 //! forwards typed frames and never imports the agent runtime on its UI lifecycle.
 import { stdin, stdout } from "node:process";
 import { resolve } from "node:path";
-import { acquireProfileOwnerLock, type ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
-import { DesktopAppStore } from "./application/app-store";
+import type { ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
+import type { DesktopAppStore } from "./application/app-store";
 import { FrameReader } from "./runtime-worker-frames";
 
 const VERSION = 1;
@@ -23,29 +23,33 @@ function write(message: unknown): void {
   stdout.write(frame);
 }
 
-function readProfileArg(argv: readonly string[]): string {
-  let profile: string | undefined;
+function readArgs(argv: readonly string[]): { profileDir: string; agentDir: string } {
+  let profileDir: string | undefined;
+  let agentDir: string | undefined;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
-    if (arg === "--profile") {
-      const value = argv[index + 1];
-      if (!value || value.startsWith("--")) {
-        throw new Error("--profile needs a folder path");
-      }
-      if (profile !== undefined) throw new Error("--profile given more than once");
-      profile = value;
-      index += 1;
-    } else if (arg.startsWith("--profile=")) {
-      const value = arg.slice("--profile=".length);
-      if (!value) throw new Error("--profile needs a folder path");
-      if (profile !== undefined) throw new Error("--profile given more than once");
-      profile = value;
-    } else {
+    const option = arg.startsWith("--profile=")
+      ? "--profile"
+      : arg.startsWith("--agent-dir=")
+        ? "--agent-dir"
+        : arg;
+    if (option !== "--profile" && option !== "--agent-dir") {
       throw new Error(`unknown argument: ${arg}`);
     }
+    const equalValue = arg.startsWith(`${option}=`) ? arg.slice(option.length + 1) : undefined;
+    const value = equalValue ?? argv[index + 1];
+    if (!value || value.startsWith("--")) {
+      throw new Error(`${option} needs a folder path`);
+    }
+    const previous = option === "--profile" ? profileDir : agentDir;
+    if (previous !== undefined) throw new Error(`${option} given more than once`);
+    if (option === "--profile") profileDir = value;
+    else agentDir = value;
+    if (equalValue === undefined) index += 1;
   }
-  if (!profile) throw new Error("--profile <folder> is required");
-  return resolve(profile);
+  if (!profileDir) throw new Error("--profile <folder> is required");
+  if (!agentDir) throw new Error("--agent-dir <folder> is required");
+  return { profileDir: resolve(profileDir), agentDir: resolve(agentDir) };
 }
 
 function errorMessage(error: unknown): string {
@@ -53,8 +57,13 @@ function errorMessage(error: unknown): string {
 }
 
 async function start(): Promise<void> {
-  const profileDir = readProfileArg(process.argv.slice(2));
-  console.error(`[runtime-worker] opening profile=${profileDir} pid=${process.pid}`);
+  const { profileDir, agentDir } = readArgs(process.argv.slice(2));
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  console.error(`[runtime-worker] opening profile=${profileDir} agent=${agentDir} pid=${process.pid}`);
+  const [{ acquireProfileOwnerLock }, { DesktopAppStore }] = await Promise.all([
+    import("@pi-gui/pi-sdk-driver"),
+    import("./application/app-store"),
+  ]);
   const acquired = await acquireProfileOwnerLock(profileDir, {
     onLost: () => {
       console.error("[runtime-worker] profile lease lost; shutting down");

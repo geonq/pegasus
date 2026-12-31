@@ -83,10 +83,24 @@ async function stop(worker: Worker): Promise<void> {
 test("the worker refuses to start without an explicit profile folder", async () => {
   const dir = await mkdtemp(join(tmpdir(), "pi-worker-no-profile-"));
   try {
-    const worker = startWorker([], join(dir, "agent"));
+    const agentDir = join(dir, "agent");
+    const worker = startWorker(["--agent-dir", agentDir], agentDir);
     const result = await worker.exited;
     expect(result.code).toBe(1);
     expect(worker.stderr()).toMatch(/--profile <folder> is required/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the worker requires an explicit agent folder even when the environment has one", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-worker-no-agent-"));
+  try {
+    const profileDir = join(dir, "profile");
+    const worker = startWorker(["--profile", profileDir], join(dir, "inherited-agent"));
+    const result = await worker.exited;
+    expect(result.code).toBe(1);
+    expect(worker.stderr()).toMatch(/--agent-dir <folder> is required/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -113,7 +127,7 @@ test("the worker takes over a dead profile owner, refuses a second worker and re
     );
     await utimes(leasePath, new Date(0), new Date(0));
 
-    const first = startWorker(["--profile", profileDir], agentDir);
+    const first = startWorker(["--profile", profileDir, "--agent-dir", agentDir], agentDir);
     workers.push(first);
     send(first, { type: "hello" });
     const ready = await first.nextMessage();
@@ -121,7 +135,7 @@ test("the worker takes over a dead profile owner, refuses a second worker and re
     const lease = JSON.parse(await readFile(leasePath, "utf8")) as { pid: number };
     expect(lease.pid).toBe(first.child.pid);
 
-    const second = startWorker(["--profile", profileDir], agentDir);
+    const second = startWorker(["--profile", profileDir, "--agent-dir", agentDir], agentDir);
     workers.push(second);
     send(second, { type: "hello" });
     const secondExit = await second.exited;
@@ -135,7 +149,7 @@ test("the worker takes over a dead profile owner, refuses a second worker and re
     await stop(first);
     await expect(readFile(leasePath, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
 
-    const third = startWorker([`--profile=${profileDir}`], agentDir);
+    const third = startWorker([`--profile=${profileDir}`, `--agent-dir=${agentDir}`], agentDir);
     workers.push(third);
     send(third, { type: "hello" });
     expect(await third.nextMessage()).toMatchObject({ v: 1, type: "ready", pid: third.child.pid });
