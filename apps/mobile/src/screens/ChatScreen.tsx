@@ -18,6 +18,7 @@ import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-co
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { newSendId } from "../api/link";
+import { modelLabel } from "../api/model-choices";
 import { sessionKey } from "../api/chats";
 import type { PendingDialogAnswer, TranscriptItem, TranscriptMessage } from "../api/types";
 import { LIMIT_WARNING_PERCENT, planStatus, resetsIn } from "../api/usage";
@@ -366,7 +367,12 @@ export function ChatScreen({
   const model = models.find(
     (entry) => entry.providerId === config.provider && entry.modelId === config.modelId,
   );
-  const subtitle = [workspace?.name, model?.label ?? config.modelId].filter(Boolean).join(" · ");
+  const subtitle = [
+    workspace?.name,
+    model?.label ?? (config.modelId ? modelLabel(config.modelId) : undefined),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const headerStatus: ChatStatus = !live
     ? "offline"
     : asked

@@ -11,7 +11,7 @@ import {
   type TextInputInstance,
 } from "react-native";
 import { newSendId } from "../../api/link";
-import { modelMenu } from "../../api/model-choices";
+import { modelLabel, modelMenu } from "../../api/model-choices";
 import type { QueuedComposerMessage } from "../../api/types";
 import {
   GlassCard,
@@ -262,7 +262,10 @@ export function Composer({
     },
   ];
 
-  const modelLabel = model?.label ?? config.modelId ?? (modelsLoaded ? "Choose model" : "Model");
+  const modelText =
+    model?.label ??
+    (config.modelId ? modelLabel(config.modelId) : undefined) ??
+    (modelsLoaded ? "Choose model" : "Model");
   const modelMark = config.provider ? (
     <ProviderIcon
       color={palette.textMutedStrong}
@@ -406,7 +409,7 @@ export function Composer({
             <Pill
               disabled={!live || (modelsLoaded && models.length === 0)}
               icon="cpu"
-              label={modelLabel}
+              label={modelText}
               lead={modelMark}
               {...(modelsLoaded
                 ? { accessibilityHint: "Changes the model for this chat", sections: modelSections }

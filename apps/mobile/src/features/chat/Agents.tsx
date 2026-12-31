@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import { modelLabel } from "../../api/model-choices";
 import type { OrchestrationChildThread } from "../../api/types";
 import { usePegasus } from "../../state/PegasusProvider";
 import { GlassCard, Icon, PressableScale, ProviderIcon, StatusDot, type DotStatus } from "../../ui";
@@ -139,7 +140,7 @@ export function AgentsSheet({
     const label =
       modelsOf(state, agent.childWorkspaceId).find(
         (model) => model.providerId === config.provider && model.modelId === config.modelId,
-      )?.label ?? config.modelId;
+      )?.label ?? modelLabel(config.modelId);
     return { label, provider: config.provider, modelId: config.modelId };
   };
   return (

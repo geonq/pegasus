@@ -41,6 +41,9 @@ test("labels show the discovered version, not the CLI's bare or branded name", (
     "DeepSeek V4.1 Flash 1017",
   );
   assert.equal(modelLabel("z-ai/glm-5.3-flash", "z-ai/glm-5.3-flash"), "GLM 5.3 Flash");
+  assert.equal(modelLabel("deepseek/deepseek-v4.1-flash-1017"), "DeepSeek V4.1 Flash 1017");
+  assert.equal(modelLabel("z-ai/glm-5.3-flash"), "GLM 5.3 Flash");
+  assert.equal(modelLabel("claude-opus-5-5"), "Opus 5.5");
 });
 
 test("section titles drop the brand like the desktop picker", () => {

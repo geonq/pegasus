@@ -68,7 +68,7 @@ function isRawModelIdentifier(value: string, modelId: string): boolean {
   return !/\s/.test(trimmed) && /[/_-]/.test(trimmed);
 }
 
-export function modelLabel(modelId: string, fallback: string): string {
+export function modelLabel(modelId: string, fallback = modelId): string {
   const match =
     /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:[-.](\d{1,3}))?(?:-\d{8})?(?:\[1m\])?$/.exec(
       modelId,
