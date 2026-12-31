@@ -122,25 +122,50 @@ async function createAgentSessionServicesWithNpmFallback(
   }
 }
 
-async function createTrackedModelRuntime(agentDir: string) {
+const MODEL_REFRESH_WAIT_MS = 5_000;
+
+export async function createTrackedModelRuntime(agentDir: string) {
   const modelRuntime = await ModelRuntime.create({
     authPath: join(agentDir, "auth.json"),
     modelsPath: join(agentDir, "models.json"),
   });
   const refreshes: Promise<unknown>[] = [];
   const refresh = modelRuntime.refresh.bind(modelRuntime);
+  let expired = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let deadline: Promise<void> | undefined;
+  const startDeadline = () =>
+    (deadline ??= new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        expired = true;
+        console.warn(
+          `[pi-gui] Model refresh still running after ${MODEL_REFRESH_WAIT_MS} ms; continuing without it`,
+        );
+        resolve();
+      }, MODEL_REFRESH_WAIT_MS);
+    }));
   modelRuntime.refresh = (options) => {
     const refreshing = refresh(options);
-    refreshes.push(refreshing);
-    return refreshing;
+    refreshes.push(refreshing.catch(() => undefined));
+    return Promise.race([
+      refreshing,
+      startDeadline().then(() => ({ aborted: true, errors: new Map<string, Error>() })),
+    ]);
   };
-  const settled = async () => {
-    while (refreshes.length > 0) {
-      await Promise.allSettled(refreshes.splice(0));
-    }
+  const restore = () => {
+    clearTimeout(timer);
     modelRuntime.refresh = refresh;
   };
-  return { modelRuntime, settled };
+  const settled = async () => {
+    try {
+      while (!expired && refreshes.length > 0) {
+        await Promise.race([Promise.all(refreshes.splice(0)), startDeadline()]);
+      }
+    } finally {
+      restore();
+    }
+  };
+  return { modelRuntime, settled, restore };
 }
 
 async function createAgentSessionResultWithNpmFallback(
@@ -153,6 +178,9 @@ async function createAgentSessionResultWithNpmFallback(
   const services = await createAgentSessionServicesWithNpmFallback(cwd, agentDir, {
     ...options,
     ...(tracked ? { modelRuntime: tracked.modelRuntime } : {}),
+  }).catch((error: unknown) => {
+    tracked?.restore();
+    throw error;
   });
   await tracked?.settled();
   const model = options?.model ?? options?.resolveInitialModel?.(services.modelRuntime);
