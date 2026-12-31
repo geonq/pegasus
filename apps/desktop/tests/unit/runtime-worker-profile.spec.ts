@@ -31,6 +31,7 @@ function startWorker(args: readonly string[], agentDir: string): Worker {
   const child = spawn(process.execPath, [fixture, workerPath, ...args], {
     env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
     stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
   });
   let stderr = "";
   child.stderr.on("data", (chunk: Buffer) => {
