@@ -3,6 +3,7 @@
 import { stdin } from "node:process";
 import { resolve } from "node:path";
 import type { ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
+import { killDescendants } from "./runtime-worker-children";
 import { encodeFrame, encodeFrameWithFallback, FrameReader } from "./runtime-worker-frames";
 import { stdoutSink, WorkerOutput } from "./runtime-worker-output";
 import { pauseAndFlushWorkerStore } from "./runtime-worker-shutdown";
@@ -262,10 +263,15 @@ async function start(): Promise<void> {
   console.error(`[runtime-worker] store ready pid=${process.pid} profile=${profileDir}`);
 }
 
+function exitWithoutWrites(): void {
+  killDescendants();
+  process.exit(1);
+}
+
 function shutdown(code: number): Promise<void> {
   if (profileOwnershipLost || lock?.isLost()) {
     shuttingDown = true;
-    process.exit(1);
+    exitWithoutWrites();
     return Promise.resolve();
   }
   if (shutdownPromise) return shutdownPromise;
@@ -285,12 +291,12 @@ function shutdown(code: number): Promise<void> {
       }
     }
     if (profileOwnershipLost || lock?.isLost()) {
-      process.exit(1);
+      exitWithoutWrites();
       return;
     }
     try {
       if (store && !(await pauseAndFlushWorkerStore(store, lock))) {
-        process.exit(1);
+        exitWithoutWrites();
         return;
       }
     } catch (error) {
