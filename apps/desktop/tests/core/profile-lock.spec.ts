@@ -70,7 +70,10 @@ test("losing the lock while running stops the child processes and exits", async 
     await expect
       .poll(async () => await readFile(leasePath, "utf8").catch(() => ""), { timeout: 30_000 })
       .toContain("processStartedAt");
-    sleeper = Number(await readFile(join(userDataDir, "sleeper.pid"), "utf8"));
+    const pidFile = join(userDataDir, "sleeper.pid");
+    await expect
+      .poll(async () => (sleeper = Number(await readFile(pidFile, "utf8").catch(() => ""))))
+      .toBeGreaterThan(0);
     expect(alive(sleeper)).toBe(true);
     const stolen = lease(process.pid);
     await writeFile(leasePath, stolen);
