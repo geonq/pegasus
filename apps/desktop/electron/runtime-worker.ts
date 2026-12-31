@@ -1,9 +1,10 @@
 //! Runtime worker entry point. It is deliberately a plain Node process: Electron main only
 //! forwards typed frames and never imports the agent runtime on its UI lifecycle.
-import { stdin, stdout } from "node:process";
+import { stdin } from "node:process";
 import { resolve } from "node:path";
 import type { ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
 import { encodeFrame, encodeFrameWithFallback, FrameReader } from "./runtime-worker-frames";
+import { stdoutSink, WorkerOutput } from "./runtime-worker-output";
 import { pauseAndFlushWorkerStore } from "./runtime-worker-shutdown";
 import type { CreateSessionInput } from "../contracts/desktop-state";
 import type { SessionRef } from "@pi-gui/session-driver";
@@ -23,10 +24,14 @@ const pendingSends = new Map<string, Promise<unknown>>();
 let unsubscribeState: (() => void) | undefined;
 let unsubscribeSelectedTranscript: (() => void) | undefined;
 
-function write(message: unknown): void {
-  stdout.write(encodeFrame(message, MAX_FRAME_SIZE));
-}
+const output = new WorkerOutput(stdoutSink, MAX_FRAME_SIZE, VERSION, (error) => {
+  console.error(`[runtime-worker] output failed: ${error.message}`);
+  void shutdown(1);
+});
 
+function write(message: unknown): void {
+  output.send(encodeFrame(message, MAX_FRAME_SIZE));
+}
 function writeResult(id: WorkerCallId, result: unknown): void {
   const frame = encodeFrameWithFallback(
     { type: "result", id, ok: true, result: result ?? null },
@@ -38,25 +43,11 @@ function writeResult(id: WorkerCallId, result: unknown): void {
     },
     MAX_FRAME_SIZE,
   );
-  stdout.write(frame);
+  output.send(frame);
 }
 
 function writeErrorResult(id: WorkerCallId, message: string): void {
   write({ type: "result", id, ok: false, error: { message: message.slice(0, 2048) } });
-}
-
-function writeEvent(event: "state" | "selectedTranscript", data: unknown): void {
-  const frame = encodeFrameWithFallback(
-    { v: VERSION, type: "event", event, data },
-    {
-      v: VERSION,
-      type: "event",
-      event,
-      error: { message: "event exceeds 32 MB frame limit or cannot be serialized" },
-    },
-    MAX_FRAME_SIZE,
-  );
-  stdout.write(frame);
 }
 
 function readArgs(argv: readonly string[]): { profileDir: string; agentDir: string } {
@@ -152,7 +143,7 @@ async function handleCall(method: string, value: unknown): Promise<unknown> {
     if (!unsubscribeState) {
       let active = true;
       const unsubscribe = store.subscribe((state) => {
-        if (active) writeEvent("state", state);
+        if (active) output.event("state", state);
       });
       unsubscribeState = () => {
         active = false;
@@ -172,7 +163,7 @@ async function handleCall(method: string, value: unknown): Promise<unknown> {
     if (!unsubscribeSelectedTranscript) {
       let active = true;
       const unsubscribe = store.subscribeToSelectedTranscript((transcript) => {
-        if (active) writeEvent("selectedTranscript", transcript);
+        if (active) output.event("selectedTranscript", transcript);
       });
       unsubscribeSelectedTranscript = () => {
         active = false;
@@ -313,6 +304,7 @@ function shutdown(code: number): Promise<void> {
       exitCode = 1;
     }
     lock = undefined;
+    await output.idle();
     process.exit(exitCode);
   })();
   return shutdownPromise;

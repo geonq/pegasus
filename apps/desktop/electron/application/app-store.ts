@@ -929,12 +929,19 @@ export class DesktopAppStore {
   }
 
   subscribeToSelectedTranscript(listener: SelectedTranscriptListener): () => void {
-    this.selectedTranscriptListeners.add(listener);
+    let published = false;
+    const forward: SelectedTranscriptListener = (payload) => {
+      published = true;
+      listener(payload);
+    };
+    this.selectedTranscriptListeners.add(forward);
     void this.getSelectedTranscript()
-      .then(listener)
+      .then((payload) => {
+        if (!published) listener(payload);
+      })
       .catch(() => undefined);
     return () => {
-      this.selectedTranscriptListeners.delete(listener);
+      this.selectedTranscriptListeners.delete(forward);
     };
   }
 
