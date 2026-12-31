@@ -756,7 +756,7 @@ async function stopRunForCaller(
 
 async function stopRun(store: ComposerStore, sessionRef: SessionRef): Promise<CancelRunOutcome> {
   const outcome = await store.driver.cancelCurrentRun(sessionRef);
-  // The queued message-end event owns this clear, so a delayed host event queue
+  // why: the queued message-end event owns this clear, so a delayed host event queue
   // can still associate the partial live row with its persisted Pi entry.
   store.conversationState.sessionErrorsBySession.delete(sessionKey(sessionRef));
   store.clearConversationError();
