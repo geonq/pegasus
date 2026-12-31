@@ -17,7 +17,7 @@ import type {
   SessionRecord,
   WorkspaceRecord,
 } from "../../contracts/desktop-state";
-import { resolvePackagedAppExecutable } from "./packaged-app";
+import { resolvePackagedAppExecutable, resolvePackagedReleaseDir } from "./packaged-app";
 import { TINY_PNG_BASE64 } from "./native-input";
 
 export {
@@ -481,14 +481,6 @@ function buildDesktopLaunchEnv(
   }
 
   return env;
-}
-
-function resolvePackagedReleaseDir(rawPath: string | undefined): string | undefined {
-  const trimmed = rawPath?.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-  return resolve(desktopDir, trimmed);
 }
 
 async function prepareAgentDir(

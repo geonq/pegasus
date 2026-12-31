@@ -8,6 +8,14 @@ const desktopDir = resolve(__dirname, "..", "..");
 const packagedReleaseDir = join(desktopDir, "release");
 const execFileAsync = promisify(execFile);
 
+export function resolvePackagedReleaseDir(rawPath: string | undefined): string | undefined {
+  const trimmed = rawPath?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  return resolve(desktopDir, trimmed);
+}
+
 export async function resolvePackagedAppBundle(releaseDir = packagedReleaseDir): Promise<string> {
   let appBundles: string[];
   try {
