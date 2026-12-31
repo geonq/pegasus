@@ -4,6 +4,7 @@ import { stdin, stdout } from "node:process";
 import { resolve } from "node:path";
 import type { ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
 import { encodeFrame, encodeFrameWithFallback, FrameReader } from "./runtime-worker-frames";
+import { pauseAndFlushWorkerStore } from "./runtime-worker-shutdown";
 import type { CreateSessionInput, DesktopAppState } from "../contracts/desktop-state";
 import type { SessionRef } from "@pi-gui/session-driver";
 import type { DesktopAppStore } from "./application/app-store.js";
@@ -13,6 +14,7 @@ const MAX_FRAME_SIZE = 32 * 1024 * 1024;
 const frames = new FrameReader(MAX_FRAME_SIZE);
 let store: DesktopAppStore | undefined;
 let lock: ProfileOwnerLock | undefined;
+let profileOwnershipLost = false;
 let startupComplete = false;
 let shuttingDown = false;
 let shutdownPromise: Promise<void> | undefined;
@@ -264,7 +266,8 @@ async function start(): Promise<void> {
   ]);
   const acquired = await acquireProfileOwnerLock(profileDir, {
     onLost: () => {
-      console.error("[runtime-worker] profile lease lost; shutting down");
+      profileOwnershipLost = true;
+      console.error("[runtime-worker] profile lease lost; exiting without profile writes");
       void shutdown(1);
     },
   });
@@ -282,6 +285,11 @@ async function start(): Promise<void> {
 }
 
 function shutdown(code: number): Promise<void> {
+  if (profileOwnershipLost || lock?.isLost()) {
+    shuttingDown = true;
+    process.exit(1);
+    return Promise.resolve();
+  }
   if (shutdownPromise) return shutdownPromise;
   shuttingDown = true;
   shutdownPromise = (async () => {
@@ -298,10 +306,14 @@ function shutdown(code: number): Promise<void> {
         exitCode = 1;
       }
     }
+    if (profileOwnershipLost || lock?.isLost()) {
+      process.exit(1);
+      return;
+    }
     try {
-      if (store) {
-        await store.pauseRunsForUpdate(undefined);
-        await store.flushPersistence();
+      if (store && !(await pauseAndFlushWorkerStore(store, lock))) {
+        process.exit(1);
+        return;
       }
     } catch (error) {
       console.error(`[runtime-worker] store shutdown failed: ${errorMessage(error)}`);
