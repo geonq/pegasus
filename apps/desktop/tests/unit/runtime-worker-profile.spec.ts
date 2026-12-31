@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { JsonCatalogStore } from "@pi-gui/catalogs/node";
+import { writePersistedUiState } from "../../electron/persistence/app-store-persistence";
 import {
   encodeFrame,
   encodeFrameWithFallback,
@@ -113,6 +115,67 @@ async function stop(worker: Worker): Promise<void> {
   send(worker, { type: "shutdown" });
   const result = await worker.exited;
   expect(result.code).toBe(0);
+}
+
+async function callResult(
+  worker: Worker,
+  id: number,
+  method: string,
+  params: unknown,
+): Promise<Record<string, unknown>> {
+  sendCall(worker, id, method, params);
+  return nextMatching(worker, (message) => message.type === "result" && message.id === id);
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function transcriptContains(
+  message: Record<string, unknown>,
+  sessionRef: { workspaceId: string; sessionId: string },
+  text: string,
+): boolean {
+  const data = record(message.data);
+  const transcript = Array.isArray(data?.transcript) ? JSON.stringify(data.transcript) : undefined;
+  return (
+    message.type === "event" &&
+    message.event === "selectedTranscript" &&
+    data?.workspaceId === sessionRef.workspaceId &&
+    data.sessionId === sessionRef.sessionId &&
+    transcript?.includes(text) === true
+  );
+}
+
+function stateRevision(stateValue: unknown): number {
+  const state = record(stateValue);
+  if (typeof state?.revision !== "number") throw new Error("worker state has no revision");
+  return state.revision;
+}
+
+function stateHasSessionStatus(
+  message: Record<string, unknown>,
+  sessionRef: { workspaceId: string; sessionId: string },
+  status: string,
+  afterRevision = -1,
+): boolean {
+  const state = record(message.data);
+  if (message.type !== "event" || message.event !== "state" || !Array.isArray(state?.workspaces)) {
+    return false;
+  }
+  const workspace = state.workspaces
+    .map(record)
+    .find((entry) => entry?.id === sessionRef.workspaceId);
+  const session = Array.isArray(workspace?.sessions)
+    ? workspace.sessions.map(record).find((entry) => entry?.id === sessionRef.sessionId)
+    : undefined;
+  return (
+    typeof state?.revision === "number" &&
+    state.revision > afterRevision &&
+    session?.status === status
+  );
 }
 
 test("oversized worker messages are replaced by a small error frame", () => {
@@ -287,5 +350,160 @@ test("the worker takes over a dead profile owner, refuses a second worker and re
     }
     await Promise.allSettled(workers.map((worker) => worker.exited));
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the worker streams a faux reply, stops a second reply and restores the partial chat", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pi-worker-store-e2e-"));
+  const profileDir = join(root, "profile");
+  const agentDir = join(root, "agent");
+  const workspaceId = "worker-store-e2e";
+  const workspacePath = join(root, "workspace");
+  const firstReply = "FIRST_WORKER_REPLY_COMPLETE";
+  const secondReply = `SECOND_WORKER_REPLY_BEGIN_${"SECOND_PARTIAL_SEGMENT_".repeat(10_000)}SECOND_WORKER_REPLY_END`;
+  const partialSignal = "SECOND_PARTIAL_SEGMENT_SECOND_PARTIAL_SEGMENT_SECOND_PARTIAL_SEGMENT";
+  const workers: Worker[] = [];
+  try {
+    await Promise.all([
+      mkdir(profileDir, { recursive: true }),
+      mkdir(agentDir, { recursive: true }),
+      mkdir(workspacePath, { recursive: true }),
+    ]);
+    const catalog = new JsonCatalogStore({ catalogFilePath: join(profileDir, "catalogs.json") });
+    await catalog.workspaces.upsertWorkspace({
+      workspaceId,
+      path: workspacePath,
+      displayName: "Worker integration",
+      lastOpenedAt: "2026-12-31T00:00:00Z",
+      sortOrder: 0,
+    });
+    await writePersistedUiState(join(profileDir, "ui-state.json"), {
+      selectedWorkspaceId: workspaceId,
+    });
+    await mkdir(join(agentDir, "extensions"), { recursive: true });
+    await symlink(
+      resolve(__dirname, "..", "..", "..", "..", "node_modules"),
+      join(agentDir, "node_modules"),
+      "junction",
+    );
+    await writeFile(
+      join(agentDir, "settings.json"),
+      JSON.stringify({
+        packages: [],
+        defaultProvider: "faux",
+        defaultModel: "faux-1",
+      }),
+    );
+    await writeFile(
+      join(agentDir, "extensions", "faux-provider.ts"),
+      `import { fauxAssistantMessage, fauxProvider, fauxText } from "@earendil-works/pi-ai";
+const provider = fauxProvider({ tokensPerSecond: 30 });
+provider.setResponses([
+  fauxAssistantMessage([fauxText(${JSON.stringify(firstReply)})]),
+  fauxAssistantMessage([fauxText(${JSON.stringify(secondReply)})]),
+]);
+export default function fakeWorkerProvider(pi) {
+  pi.registerProvider(provider.provider);
+}
+`,
+    );
+
+    const worker = startWorker(["--profile", profileDir, "--agent-dir", agentDir], agentDir);
+    workers.push(worker);
+    send(worker, { type: "hello" });
+    expect(await worker.nextMessage()).toMatchObject({
+      v: 1,
+      type: "ready",
+      pid: worker.child.pid,
+    });
+
+    const created = await callResult(worker, 1, "createSession", {
+      workspaceId,
+      title: "Worker persistence test",
+    });
+    expect(created).toMatchObject({ ok: true });
+    const createdRef = record(created.result);
+    expect(createdRef?.workspaceId).toBe(workspaceId);
+    if (typeof createdRef?.sessionId !== "string")
+      throw new Error("createSession returned no session id");
+    const sessionRef = { workspaceId, sessionId: createdRef.sessionId };
+    await callResult(worker, 2, "subscribeState", {});
+    await callResult(worker, 3, "subscribeSelectedTranscript", {});
+
+    const firstBaseline = await callResult(worker, 4, "getState", {});
+    const firstBaselineRevision = stateRevision(firstBaseline.result);
+    expect(
+      await callResult(worker, 5, "send", { sessionRef, text: "Ask for the first reply" }),
+    ).toMatchObject({
+      ok: true,
+      result: { accepted: true },
+    });
+    const firstRunning = await nextMatching(worker, (message) =>
+      stateHasSessionStatus(message, sessionRef, "running", firstBaselineRevision),
+    );
+    const firstRunningRevision = stateRevision(firstRunning.data);
+    await nextMatching(worker, (message) => transcriptContains(message, sessionRef, firstReply));
+    await nextMatching(worker, (message) =>
+      stateHasSessionStatus(message, sessionRef, "idle", firstRunningRevision),
+    );
+
+    const secondBaseline = await callResult(worker, 6, "getState", {});
+    const secondBaselineRevision = stateRevision(secondBaseline.result);
+    expect(
+      await callResult(worker, 7, "send", { sessionRef, text: "Ask for a slow reply" }),
+    ).toMatchObject({
+      ok: true,
+      result: { accepted: true },
+    });
+    await nextMatching(worker, (message) =>
+      stateHasSessionStatus(message, sessionRef, "running", secondBaselineRevision),
+    );
+    send(worker, { type: "ping" });
+    expect(await nextMatching(worker, (message) => message.type === "pong")).toMatchObject({
+      v: 1,
+    });
+    await nextMatching(worker, (message) => transcriptContains(message, sessionRef, partialSignal));
+
+    expect(await callResult(worker, 8, "stop", { sessionRef })).toMatchObject({
+      ok: true,
+      result: { stopped: true },
+    });
+    await stop(worker);
+
+    const restarted = startWorker(["--profile", profileDir, "--agent-dir", agentDir], agentDir);
+    workers.push(restarted);
+    send(restarted, { type: "hello" });
+    expect(await restarted.nextMessage()).toMatchObject({
+      v: 1,
+      type: "ready",
+      pid: restarted.child.pid,
+    });
+    const restoredState = await callResult(restarted, 1, "getState", {});
+    expect(
+      stateHasSessionStatus(
+        { type: "event", event: "state", data: restoredState.result },
+        sessionRef,
+        "idle",
+      ),
+    ).toBe(true);
+    expect(record(restoredState.result)?.selectedSessionId).toBe(sessionRef.sessionId);
+    await callResult(restarted, 2, "subscribeSelectedTranscript", {});
+    const restoredTranscript = await nextMatching(
+      restarted,
+      (message) =>
+        transcriptContains(message, sessionRef, firstReply) &&
+        transcriptContains(message, sessionRef, partialSignal),
+    );
+    const serializedTranscript = JSON.stringify(record(restoredTranscript.data)?.transcript);
+    expect(serializedTranscript).toContain(firstReply);
+    expect(serializedTranscript).toContain(partialSignal);
+    expect(serializedTranscript).not.toContain("SECOND_WORKER_REPLY_END");
+    await stop(restarted);
+  } finally {
+    for (const worker of workers) {
+      if (worker.child.exitCode === null) worker.child.kill();
+    }
+    await Promise.allSettled(workers.map((worker) => worker.exited));
+    await rm(root, { recursive: true, force: true });
   }
 });
