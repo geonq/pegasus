@@ -62,11 +62,17 @@ export class ModelSettingsScope {
   }
 
   async buildCreateSessionOptions(workspaceId: string): Promise<CreateSessionOptions | undefined> {
-    if (this.state.modelSettingsScopeMode !== "per-repo") {
-      return undefined;
-    }
-    const effectiveSettings = await this.loadEffectiveModelSettingsForWorkspace(workspaceId);
-    if (!effectiveSettings) {
+    const effectiveSettings =
+      this.state.modelSettingsScopeMode === "per-repo"
+        ? await this.loadEffectiveModelSettingsForWorkspace(workspaceId)
+        : this.state.globalModelSettings;
+    if (
+      !effectiveSettings ||
+      (this.state.modelSettingsScopeMode !== "per-repo" &&
+        !effectiveSettings.defaultProvider &&
+        !effectiveSettings.defaultModelId &&
+        !effectiveSettings.defaultThinkingLevel)
+    ) {
       return undefined;
     }
     return {

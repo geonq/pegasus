@@ -324,11 +324,29 @@ test("per-repo mode merges the project's .pi/settings.json over the global model
   }
 });
 
-test("app-global mode builds no per-thread model options", async () => {
+test("app-global mode builds no per-thread model options when no default is saved", async () => {
   const ctx = await createStore();
   try {
     await ctx.store.initialize();
     expect(await ctx.store.buildCreateSessionOptions("alpha")).toBeUndefined();
+  } finally {
+    await ctx.dispose();
+  }
+});
+
+test("app-global mode passes the saved default model into session creation", async () => {
+  const globalModelSettings: ModelSettingsSnapshot = {
+    enabledModelPatterns: [],
+    defaultProvider: "faux",
+    defaultModelId: "faux-1",
+  };
+  const ctx = await createStore({ appGlobalModelSettings: globalModelSettings });
+  try {
+    ctx.supervisor.getGlobalModelSettings = async () => globalModelSettings;
+    await ctx.store.initialize();
+    expect(await ctx.store.buildCreateSessionOptions("alpha")).toEqual({
+      initialModel: { provider: "faux", modelId: "faux-1" },
+    });
   } finally {
     await ctx.dispose();
   }

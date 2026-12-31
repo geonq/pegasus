@@ -27,9 +27,26 @@ interface Worker {
   exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
 }
 
+const PROVIDER_AUTH_ENV_VARS = new Set([
+  "ANTHROPIC_OAUTH_TOKEN",
+  "AWS_PROFILE",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
+  "AWS_SESSION_TOKEN",
+  "AWS_BEARER_TOKEN_BEDROCK",
+  "CLOUDFLARE_ACCOUNT_ID",
+  "CLOUDFLARE_GATEWAY_ID",
+]);
+
 function startWorker(args: readonly string[], agentDir: string): Worker {
+  const env = { ...process.env, PI_CODING_AGENT_DIR: agentDir };
+  for (const key of Object.keys(env)) {
+    if (key.endsWith("_API_KEY") || PROVIDER_AUTH_ENV_VARS.has(key)) delete env[key];
+  }
+  delete env.PI_APP_REAL_AUTH;
+  delete env.PI_APP_REAL_AUTH_SOURCE_DIR;
   const child = spawn(process.execPath, [fixture, workerPath, ...args], {
-    env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
+    env,
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   });
@@ -150,10 +167,47 @@ function transcriptContains(
   );
 }
 
+function transcriptShowsSendFailure(
+  message: Record<string, unknown>,
+  sessionRef: { workspaceId: string; sessionId: string },
+  failureText: string,
+): boolean {
+  const data = record(message.data);
+  const transcript = Array.isArray(data?.transcript) ? data.transcript.map(record) : [];
+  return (
+    message.type === "event" &&
+    message.event === "selectedTranscript" &&
+    data?.workspaceId === sessionRef.workspaceId &&
+    data.sessionId === sessionRef.sessionId &&
+    transcript.some(
+      (item) =>
+        item?.kind === "activity" &&
+        item.tone === "error" &&
+        typeof item.label === "string" &&
+        item.label.includes(failureText),
+    )
+  );
+}
+
 function stateRevision(stateValue: unknown): number {
   const state = record(stateValue);
   if (typeof state?.revision !== "number") throw new Error("worker state has no revision");
   return state.revision;
+}
+
+function sessionConfigInState(
+  stateValue: unknown,
+  sessionRef: { workspaceId: string; sessionId: string },
+): Record<string, unknown> | undefined {
+  const state = record(stateValue);
+  if (!Array.isArray(state?.workspaces)) return undefined;
+  const workspace = state.workspaces
+    .map(record)
+    .find((entry) => entry?.id === sessionRef.workspaceId);
+  const session = Array.isArray(workspace?.sessions)
+    ? workspace.sessions.map(record).find((entry) => entry?.id === sessionRef.sessionId)
+    : undefined;
+  return record(session?.config);
 }
 
 function stateHasSessionStatus(
@@ -358,11 +412,12 @@ test("the worker streams a faux reply, stops a second reply and restores the par
   const root = await mkdtemp(join(tmpdir(), "pi-worker-store-e2e-"));
   const profileDir = join(root, "profile");
   const agentDir = join(root, "agent");
-  const workspaceId = "worker-store-e2e";
   const workspacePath = join(root, "workspace");
+  const workspaceId = workspacePath;
   const firstReply = "FIRST_WORKER_REPLY_COMPLETE";
   const secondReply = `SECOND_WORKER_REPLY_BEGIN_${"SECOND_PARTIAL_SEGMENT_".repeat(10_000)}SECOND_WORKER_REPLY_END`;
   const partialSignal = "SECOND_PARTIAL_SEGMENT_SECOND_PARTIAL_SEGMENT_SECOND_PARTIAL_SEGMENT";
+  const failureText = "CONTROLLED_FAUX_PROVIDER_FAILURE";
   const workers: Worker[] = [];
   try {
     await Promise.all([
@@ -402,6 +457,7 @@ const provider = fauxProvider({ tokensPerSecond: 30 });
 provider.setResponses([
   fauxAssistantMessage([fauxText(${JSON.stringify(firstReply)})]),
   fauxAssistantMessage([fauxText(${JSON.stringify(secondReply)})]),
+  fauxAssistantMessage([], { stopReason: "error", errorMessage: ${JSON.stringify(failureText)} }),
 ]);
 export default function fakeWorkerProvider(pi) {
   pi.registerProvider(provider.provider);
@@ -428,6 +484,11 @@ export default function fakeWorkerProvider(pi) {
     if (typeof createdRef?.sessionId !== "string")
       throw new Error("createSession returned no session id");
     const sessionRef = { workspaceId, sessionId: createdRef.sessionId };
+    const createdState = await callResult(worker, 90, "getState", {});
+    expect(sessionConfigInState(createdState.result, sessionRef)).toMatchObject({
+      provider: "faux",
+      modelId: "faux-1",
+    });
     await callResult(worker, 2, "subscribeState", {});
     await callResult(worker, 3, "subscribeSelectedTranscript", {});
 
@@ -469,6 +530,28 @@ export default function fakeWorkerProvider(pi) {
       ok: true,
       result: { stopped: true },
     });
+
+    const failureBaseline = await callResult(worker, 91, "getState", {});
+    expect(
+      await callResult(worker, 9, "send", { sessionRef, text: "Ask for a controlled failure" }),
+    ).toMatchObject({
+      ok: true,
+      result: { accepted: true },
+    });
+    const failedState = await nextMatching(worker, (message) =>
+      stateHasSessionStatus(message, sessionRef, "failed", stateRevision(failureBaseline.result)),
+    );
+    expect(record(failedState.data)?.lastError).toContain(failureText);
+    expect(
+      await nextMatching(worker, (message) =>
+        transcriptShowsSendFailure(message, sessionRef, failureText),
+      ),
+    ).toMatchObject({
+      v: 1,
+      type: "event",
+      event: "selectedTranscript",
+    });
+
     await stop(worker);
 
     const restarted = startWorker(["--profile", profileDir, "--agent-dir", agentDir], agentDir);
