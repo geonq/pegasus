@@ -15,7 +15,13 @@ import {
   type MenuItemConstructorOptions,
   type MessageBoxOptions,
 } from "electron";
-import { isValidHttpBaseUrl, startupTrace, startupTraceLines } from "@pi-gui/pi-sdk-driver";
+import {
+  isValidHttpBaseUrl,
+  startupTrace,
+  startupTraceLines,
+  type ProfileOwnerLock,
+} from "@pi-gui/pi-sdk-driver";
+import { takeProfileLock } from "./platform/profile-lock";
 import { initEventLog, logEvent } from "./diagnostics/event-log";
 import { traceIpcHandlers } from "./diagnostics/ipc-trace";
 import { watchProcessEvents } from "./diagnostics/process-events";
@@ -311,6 +317,14 @@ let notificationPermissionService: NotificationPermissionService | undefined;
 let terminalService: TerminalService | undefined;
 let integratedTerminalShell = "";
 let applicationRelaunchRequested = false;
+
+let profileLock: ProfileOwnerLock | undefined;
+
+function refuseProfile(message: string): void {
+  console.error(`[main] ${message}`);
+  if (!appTestMode) dialog.showErrorBox("Pegasus cannot use this profile", message);
+  app.exit(1);
+}
 
 function requestApplicationRelaunch(): void {
   if (applicationRelaunchRequested) {
@@ -1421,6 +1435,8 @@ app
     if (!hasSingleInstanceLock) {
       return;
     }
+    profileLock = await takeProfileLock(configuredUserDataDir, refuseProfile);
+    if (!profileLock) return;
     if (remoteDesktopClientMode) {
       if (process.platform !== "darwin") {
         throw new Error("Remote desktop client mode is supported only on macOS.");
@@ -2327,6 +2343,7 @@ app.on("before-quit", (event) => {
         extensionViewOwner?.dispose(),
       ]);
     })
+    .then(() => profileLock?.release())
     .catch((error: unknown) => {
       console.error("pi-gui: persistence flush failed during quit:", error);
     });
