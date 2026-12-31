@@ -15,15 +15,11 @@ import {
   type MenuItemConstructorOptions,
   type MessageBoxOptions,
 } from "electron";
-import {
-  isValidHttpBaseUrl,
-  startupTrace,
-  startupTraceLines,
-  type ProfileOwnerLock,
-} from "@pi-gui/pi-sdk-driver";
-import { takeProfileLock } from "./platform/profile-lock";
-import { killDescendants } from "./runtime-worker-children";
-import { flushEventLogSync, initEventLog, logEvent } from "./diagnostics/event-log";
+import { isValidHttpBaseUrl, startupTrace, startupTraceLines } from "@pi-gui/pi-sdk-driver";
+import { profileLock } from "./platform/profile-lock";
+import { resolveAppTestMode } from "./platform/app-test-mode";
+import { requestApplicationRelaunch } from "./platform/relaunch";
+import { initEventLog, logEvent } from "./diagnostics/event-log";
 import { traceIpcHandlers } from "./diagnostics/ipc-trace";
 import { watchProcessEvents } from "./diagnostics/process-events";
 import {
@@ -317,33 +313,6 @@ let remoteNotifications: ReturnType<typeof createRemoteNotificationStore> | unde
 let notificationPermissionService: NotificationPermissionService | undefined;
 let terminalService: TerminalService | undefined;
 let integratedTerminalShell = "";
-let applicationRelaunchRequested = false;
-
-let profileLock: ProfileOwnerLock | undefined;
-
-function refuseProfile(message: string): void {
-  console.error(`[main] ${message}`);
-  if (!appTestMode) dialog.showErrorBox("Pegasus cannot use this profile", message);
-  app.exit(1);
-}
-
-function exitAfterLostProfile(): void {
-  const reason = "Another process took over this profile. Pegasus is closing without saving.";
-  console.error(`[main] ${reason}`);
-  logEvent("profile.lost", { l: "e", msg: reason });
-  flushEventLogSync();
-  killDescendants();
-  app.exit(1);
-}
-
-function requestApplicationRelaunch(): void {
-  if (applicationRelaunchRequested) {
-    return;
-  }
-  applicationRelaunchRequested = true;
-  app.relaunch();
-  app.quit();
-}
 
 function createWindowsWorkspaceFolderRoots(
   store: DesktopAppStore,
@@ -1121,16 +1090,6 @@ function canPublishToWindow(window: AppSurface): boolean {
   );
 }
 
-// "inactive": visible and painting (frame and input timings are real) but never takes focus, so
-// perf runs on the owner's PC do not pull them out of a fullscreen app.
-function resolveAppTestMode(
-  value: string | undefined,
-): "foreground" | "background" | "inactive" | undefined {
-  return value === "foreground" || value === "background" || value === "inactive"
-    ? value
-    : undefined;
-}
-
 function resolveDialogWindow(parentWindow?: AppSurface | null): AppSurface | undefined {
   return windowOwner.resolveDialogWindow(parentWindow);
 }
@@ -1446,12 +1405,7 @@ app
     if (!hasSingleInstanceLock) {
       return;
     }
-    profileLock = await takeProfileLock(
-      configuredUserDataDir,
-      refuseProfile,
-      exitAfterLostProfile,
-    );
-    if (!profileLock) return;
+    if (!(await profileLock.acquire(configuredUserDataDir))) return;
     if (remoteDesktopClientMode) {
       if (process.platform !== "darwin") {
         throw new Error("Remote desktop client mode is supported only on macOS.");
@@ -2332,7 +2286,7 @@ app.on("before-quit", (event) => {
   whisperService?.stop();
   remoteDesktopMirror?.close();
   remoteDesktopClient?.close();
-  if (quitFlush === "done" || (!store && !profileLock)) {
+  if (quitFlush === "done" || (!store && !profileLock.hasLock())) {
     return;
   }
 
@@ -2341,14 +2295,7 @@ app.on("before-quit", (event) => {
   if (quitFlush === "flushing") return;
   quitFlush = "flushing";
   if (!store) {
-    void Promise.resolve(profileLock?.release())
-      .finally(() => {
-        quitFlush = "done";
-        app.quit();
-      })
-      .catch((error: unknown) => {
-        console.error("[main] Profile release failed during quit:", error);
-      });
+    profileLock.releaseForQuit(() => (quitFlush = "done"));
     return;
   }
   const quittingStore = store;
@@ -2370,7 +2317,7 @@ app.on("before-quit", (event) => {
         extensionViewOwner?.dispose(),
       ]);
     })
-    .then(() => profileLock?.release())
+    .then(() => profileLock.release())
     .catch((error: unknown) => {
       console.error("pi-gui: persistence flush failed during quit:", error);
     });
