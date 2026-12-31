@@ -18,10 +18,6 @@ import { isMissingFileError } from "@pi-gui/catalogs/node";
  * opens sessions strictly by `endsWith(".jsonl")` (verified in
  * node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js),
  * so a `.jsonl.lease` sibling is invisible to its listing and open logic.
- *
- * A lease is dead (and may be taken over) when we can prove the holder is
- * gone: on the same host, when its pid is no longer alive; on any host, when
- * its heartbeat has not refreshed the file mtime within the TTL.
  */
 
 export const LEASE_SUFFIX = ".lease";
@@ -42,6 +38,7 @@ export interface LeaseInfo {
   readonly surface: string;
   /** Per-process owner token. Absent in leases written before tokens existed. */
   readonly token?: string;
+  readonly processStartedAt?: string;
 }
 
 export interface LeaseSnapshot {
@@ -61,6 +58,7 @@ export interface LeaseStalenessOptions {
   readonly ttlMs: number;
   readonly self: LeaseIdentity;
   readonly isPidAlive: (pid: number) => boolean;
+  readonly readProcessStartTime?: (pid: number) => Promise<string | undefined>;
 }
 
 /** Error thrown when a session cannot be bound because a live foreign lease holds it. */
@@ -107,17 +105,28 @@ export function defaultIsPidAlive(pid: number): boolean {
   }
 }
 
-/**
- * Pure staleness decision so it can be unit-tested with injected clock/pid
- * checks. Dead means "safe to overwrite": the holder's pid is gone (same host)
- * or the lease has not been refreshed within the TTL.
- */
-export function isLeaseDead(snapshot: LeaseSnapshot, opts: LeaseStalenessOptions): boolean {
+export function isLeaseDead(
+  snapshot: LeaseSnapshot,
+  opts: LeaseStalenessOptions,
+  runningSince?: string,
+): boolean {
   const sameHost = snapshot.info.hostname === opts.self.hostname;
   if (sameHost && !opts.isPidAlive(snapshot.info.pid)) {
     return true;
   }
+  if (sameHost && snapshot.info.processStartedAt && runningSince) {
+    return snapshot.info.processStartedAt !== runningSince;
+  }
   return opts.now - snapshot.mtimeMs > opts.ttlMs;
+}
+
+async function readHolderStartTime(
+  info: LeaseInfo,
+  opts: LeaseStalenessOptions,
+): Promise<string | undefined> {
+  if (!info.processStartedAt || info.hostname !== opts.self.hostname) return undefined;
+  if (!opts.isPidAlive(info.pid)) return undefined;
+  return opts.readProcessStartTime?.(info.pid);
 }
 
 /**
@@ -157,6 +166,9 @@ function parseLeaseInfo(raw: string): LeaseInfo | undefined {
     startedAt: parsed.startedAt,
     surface: parsed.surface,
     ...(typeof parsed.token === "string" ? { token: parsed.token } : {}),
+    ...(typeof parsed.processStartedAt === "string"
+      ? { processStartedAt: parsed.processStartedAt }
+      : {}),
   };
 }
 
@@ -217,7 +229,8 @@ export async function acquireLeaseFile(
         await writeLeaseFile(leasePath, buildOwnLease(opts.self, opts.now));
         return { status: "acquired" };
       }
-      if (!isLeaseDead(current.snapshot, opts)) {
+      const runningSince = await readHolderStartTime(current.snapshot.info, opts);
+      if (!isLeaseDead(current.snapshot, opts, runningSince)) {
         return { status: "held", holder: current.snapshot.info };
       }
     } else if (Date.now() - current.mtimeMs < LEASE_SETTLE_MS) {
@@ -306,6 +319,19 @@ export async function refreshLeaseFile(
   const time = new Date(now);
   await utimes(leasePath, time, time);
   return "refreshed";
+}
+
+export async function recordLeaseProcessStartTime(
+  leasePath: string,
+  self: LeaseIdentity,
+  processStartedAt: string,
+): Promise<void> {
+  await withTakeoverGuard(leasePath, async () => {
+    const snapshot = await readLeaseSnapshot(leasePath);
+    if (snapshot && isSameHolder(snapshot.info, self)) {
+      await writeLeaseFile(leasePath, { ...snapshot.info, processStartedAt });
+    }
+  });
 }
 
 /**

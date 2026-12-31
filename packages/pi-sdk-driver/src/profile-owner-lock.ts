@@ -6,11 +6,13 @@ import {
   DEFAULT_LEASE_HEARTBEAT_MS,
   DEFAULT_LEASE_TTL_MS,
   defaultIsPidAlive,
+  recordLeaseProcessStartTime,
   refreshLeaseFile,
   releaseLeaseFile,
   type LeaseIdentity,
   type LeaseInfo,
 } from "./session-lease.js";
+import { readProcessStartTime } from "./process-start-time.js";
 
 export const PROFILE_OWNER_LEASE_FILE = ".pi-gui-profile.lease";
 
@@ -35,6 +37,7 @@ export interface ProfileOwnerLockOptions {
   readonly heartbeatMs?: number;
   readonly ttlMs?: number;
   readonly isPidAlive?: (pid: number) => boolean;
+  readonly readProcessStartTime?: (pid: number) => Promise<string | undefined>;
   readonly onLost?: () => void;
 }
 
@@ -55,11 +58,13 @@ export async function acquireProfileOwnerLock(
   const ttlMs = options.ttlMs ?? DEFAULT_LEASE_TTL_MS;
   const heartbeatMs = options.heartbeatMs ?? DEFAULT_LEASE_HEARTBEAT_MS;
   const isPidAlive = options.isPidAlive ?? defaultIsPidAlive;
+  const readStartTime = options.readProcessStartTime ?? readProcessStartTime;
   const result = await acquireLeaseFile(leasePath, {
     now: Date.now(),
     ttlMs,
     self: identity,
     isPidAlive,
+    readProcessStartTime: readStartTime,
   });
   if (result.status === "held") {
     throw new ProfileLeasedError(profileDir, result.holder);
@@ -67,6 +72,22 @@ export async function acquireProfileOwnerLock(
   let lost = false;
   let released = false;
   let inFlight: Promise<void> | undefined;
+  let startTimeRecorded = false;
+  let recording: Promise<void> | undefined;
+  const recordStartTime = async () => {
+    const startedAt = await readStartTime(identity.pid);
+    if (!startedAt || released || lost || recording) return;
+    recording = recordLeaseProcessStartTime(leasePath, identity, startedAt)
+      .then(() => {
+        startTimeRecorded = true;
+      })
+      .catch((error: unknown) => {
+        console.error("[pi-gui] profile lease start time was not recorded", error);
+      })
+      .finally(() => {
+        recording = undefined;
+      });
+  };
   const markLost = () => {
     if (released || lost) return;
     lost = true;
@@ -75,6 +96,7 @@ export async function acquireProfileOwnerLock(
   };
   const heartbeat = setInterval(() => {
     if (released || lost || inFlight) return;
+    if (!startTimeRecorded) void recordStartTime();
     inFlight = refreshLeaseFile(leasePath, identity, Date.now())
       .then((state) => {
         if (state === "lost") markLost();
@@ -91,6 +113,7 @@ export async function acquireProfileOwnerLock(
       });
   }, heartbeatMs);
   heartbeat.unref?.();
+  void recordStartTime();
   return {
     leasePath,
     identity,
@@ -100,6 +123,7 @@ export async function acquireProfileOwnerLock(
       released = true;
       clearInterval(heartbeat);
       if (inFlight) await inFlight.catch(() => undefined);
+      await recording;
       await releaseLeaseFile(leasePath, identity);
     },
   };
