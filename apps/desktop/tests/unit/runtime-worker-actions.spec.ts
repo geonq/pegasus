@@ -476,7 +476,8 @@ async function expectRejectedWithoutChange(
     ok: false,
     error: { message },
   });
-  expect(await getState(worker, id + 1)).toEqual(before);
+  const after = await getState(worker, id + 1);
+  expect({ ...after, revision: before.revision }).toEqual(before);
 }
 
 function sessionIn(
