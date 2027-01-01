@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -9,6 +9,7 @@ import {
   makeWorkspace,
   selectSidePanel,
   waitForWorkspaceByPath,
+  type DesktopHarness,
 } from "../helpers/electron-app";
 
 const proofDir = process.env.PI_APP_QUICK_COMMANDS_PROOF_DIR;
@@ -24,10 +25,153 @@ const shellText = {
 
 const compact = (value: string) => value.replace(/\s+/g, "");
 
+type QuickShell = "cmd" | "powershell" | "pwsh" | "bash" | "dash";
+
+const windowsShellPath: Record<QuickShell, string | undefined> = {
+  cmd: undefined,
+  powershell: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+  pwsh: "D:\\Pi\\runtime\\tools\\powershell\\pwsh.exe",
+  bash: "C:\\Program Files\\Git\\bin\\bash.exe",
+  dash: "C:\\Program Files\\Git\\usr\\bin\\dash.exe",
+};
+
+function quotedPowerShell(value: string): string {
+  return value.replaceAll("'", "''");
+}
+
+function quotedPosix(value: string): string {
+  return `'${value.replaceAll("\\", "/").replaceAll("'", "'\\''")}'`;
+}
+
+function whereCommand(kind: QuickShell): string {
+  if (kind === "cmd") return "cd> where.txt & cd & echo QUICK_DONE_IN_PROJECT";
+  if (kind === "powershell" || kind === "pwsh") {
+    return "(Get-Location).Path | Set-Content where.txt; (Get-Location).Path; Write-Output QUICK_DONE_IN_PROJECT";
+  }
+  if (kind === "bash") return "pwd -W > where.txt; pwd -W; echo QUICK_DONE_IN_PROJECT";
+  return "pwd > where.txt; pwd; echo QUICK_DONE_IN_PROJECT";
+}
+
+function shellSkipReason(kind: QuickShell): string | undefined {
+  if (process.platform !== "win32") return "Windows shells are covered on Windows";
+  const path = windowsShellPath[kind];
+  if (path && !existsSync(path)) return `${path} is not installed`;
+  return undefined;
+}
+
+async function stubDPiMissing(harness: DesktopHarness): Promise<boolean> {
+  return harness.electronApp.evaluate(() => {
+    const getBuiltin = (process as unknown as { getBuiltinModule(id: string): unknown })
+      .getBuiltinModule;
+    const fs = getBuiltin("node:fs") as {
+      statSync: (target: unknown, ...rest: unknown[]) => unknown;
+    };
+    const original = fs.statSync;
+    fs.statSync = (target: unknown, ...rest: unknown[]) => {
+      if (String(target).toLowerCase() === "d:\\pi") {
+        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+      }
+      return original(target, ...rest);
+    };
+    const nodeModule = getBuiltin("node:module") as { syncBuiltinESMExports(): void };
+    nodeModule.syncBuiltinESMExports();
+    try {
+      fs.statSync("D:\\Pi");
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
 async function typeLine(window: Page, terminal: Locator, line: string): Promise<void> {
-  await terminal.locator(".xterm").click();
-  await window.keyboard.type(line);
+  await terminal.locator(".xterm-helper-textarea").focus();
+  await window.waitForTimeout(100);
+  await window.keyboard.type(line, { delay: 5 });
   await window.keyboard.press("Enter");
+}
+
+const readPath = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").trim() : "");
+
+async function openShellScenario(
+  kind: QuickShell,
+  prefix: string,
+  hidePi = false,
+): Promise<{
+  harness: DesktopHarness;
+  window: Page;
+  workspacePath: string;
+  elsewhere: string;
+  terminal: Locator;
+  strip: Locator;
+}> {
+  const workspacePath = await makeWorkspace(`${prefix}-project`);
+  const elsewhere = await makeWorkspace(`${prefix}-elsewhere`);
+  const harness = await launchDesktop(await makeUserDataDir(), {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+    envOverrides: { SHELL: windowsShellPath[kind] },
+  });
+  const window = await harness.firstWindow();
+  await waitForWorkspaceByPath(window, workspacePath);
+  if (hidePi) expect(await stubDPiMissing(harness)).toBe(false);
+  await createNamedThread(window, `${prefix} thread`);
+  await selectSidePanel(window, "Terminal");
+  const terminal = window.getByTestId("integrated-terminal");
+  const strip = window.getByTestId("terminal-quick-commands");
+  await expect(terminal.locator(".xterm-rows")).toContainText(/[>$%#]/, { timeout: 20_000 });
+  return { harness, window, workspacePath, elsewhere, terminal, strip };
+}
+
+async function addWhereCommand(window: Page, strip: Locator, command: string): Promise<void> {
+  await strip.getByRole("button", { name: "Add quick command" }).click();
+  await strip.getByLabel("Name", { exact: true }).fill("Where");
+  await strip.getByLabel("Command", { exact: true }).fill(command);
+  await strip.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(strip.getByTestId("quick-command")).toHaveText(["Where"]);
+}
+
+async function terminalText(terminal: Locator): Promise<string> {
+  return compact(await terminal.locator(".xterm-rows").innerText());
+}
+
+async function moveTerminal(
+  window: Page,
+  terminal: Locator,
+  kind: QuickShell,
+  elsewhere: string,
+): Promise<void> {
+  let line: string;
+  let needle: string;
+  if (kind === "cmd") {
+    await typeLine(window, terminal, `cd /d "${elsewhere}"`);
+    await window.waitForTimeout(500);
+    line = "echo START=%CD%";
+    needle = `START=${compact(elsewhere)}`;
+  } else if (kind === "powershell" || kind === "pwsh") {
+    line = `Set-Location -LiteralPath '${quotedPowerShell(elsewhere)}' -ErrorAction SilentlyContinue; if ($?) { Write-Output ('START=' + (Get-Location).Path) }`;
+    needle = `START=${compact(elsewhere)}`;
+  } else if (kind === "bash") {
+    line = `cd ${quotedPosix(elsewhere)} && printf 'START=%s\\n' "$(pwd -W)"`;
+    needle = `START=${compact(elsewhere.replaceAll("\\", "/"))}`;
+  } else {
+    line = `cd ${quotedPosix(elsewhere)} && printf 'START=%s\\n' "$PWD"`;
+    needle = "START=/";
+  }
+  await typeLine(window, terminal, line);
+  const expected = needle.toLowerCase();
+  try {
+    await expect
+      .poll(async () => (await terminalText(terminal)).toLowerCase().includes(expected), {
+        timeout: 20_000,
+      })
+      .toBe(true);
+  } catch (error) {
+    console.log(
+      `MOVE FAIL ${kind}: expected=${JSON.stringify(expected)} rows=${JSON.stringify(await terminalText(terminal))}`,
+    );
+    throw error;
+  }
 }
 
 test("saves quick commands per project in the host and runs one in the terminal", async () => {
@@ -121,29 +265,7 @@ test("starts in the project folder when D:\\Pi is missing and runs a quick comma
   try {
     const window = await harness.firstWindow();
     await waitForWorkspaceByPath(window, workspacePath);
-    const piVisible = await harness.electronApp.evaluate(() => {
-      const getBuiltin = (process as unknown as { getBuiltinModule(id: string): unknown })
-        .getBuiltinModule;
-      const fs = getBuiltin("node:fs") as {
-        statSync: (target: unknown, ...rest: unknown[]) => unknown;
-      };
-      const original = fs.statSync;
-      fs.statSync = (target: unknown, ...rest: unknown[]) => {
-        if (String(target).toLowerCase() === "d:\\pi") {
-          throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-        }
-        return original(target, ...rest);
-      };
-      const nodeModule = getBuiltin("node:module") as { syncBuiltinESMExports(): void };
-      nodeModule.syncBuiltinESMExports();
-      try {
-        fs.statSync("D:\\Pi");
-        return true;
-      } catch {
-        return false;
-      }
-    });
-    expect(piVisible).toBe(false);
+    expect(await stubDPiMissing(harness)).toBe(false);
     await createNamedThread(window, "Project quick command thread");
     await selectSidePanel(window, "Terminal");
     const terminal = window.getByTestId("integrated-terminal");
@@ -192,3 +314,141 @@ test("starts in the project folder when D:\\Pi is missing and runs a quick comma
     await harness.close();
   }
 });
+
+for (const kind of ["cmd", "powershell", "pwsh", "bash", "dash"] as const) {
+  test(`half-typed prompt text does not swallow the quick command in ${kind}`, async () => {
+    const skip = shellSkipReason(kind);
+    test.skip(skip !== undefined, skip ?? "");
+    test.setTimeout(120_000);
+    const { harness, window, workspacePath, elsewhere, terminal, strip } = await openShellScenario(
+      kind,
+      `quick-partial-${kind}`,
+    );
+    try {
+      await addWhereCommand(window, strip, whereCommand(kind));
+      await moveTerminal(window, terminal, kind, elsewhere);
+      const projectWhere = join(workspacePath, "where.txt");
+      const elsewhereWhere = join(elsewhere, "where.txt");
+      rmSync(projectWhere, { force: true });
+      rmSync(elsewhereWhere, { force: true });
+
+      await terminal.locator(".xterm").click();
+      await window.keyboard.type("echo HALF_TYPED");
+      await window.waitForTimeout(250);
+      await strip.getByTestId("quick-command").click();
+
+      await expect
+        .poll(
+          async () => {
+            const alerts = await window.getByRole("alert").allInnerTexts();
+            return existsSync(projectWhere) || existsSync(elsewhereWhere) || alerts.length > 0;
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(true);
+      await window.waitForTimeout(300);
+      const alerts = await window.getByRole("alert").allInnerTexts();
+      const project = readPath(projectWhere);
+      const elsewherePath = readPath(elsewhereWhere);
+      console.log(
+        `PROOF c3 half-typed ${kind}: project=${JSON.stringify(project)} elsewhere=${JSON.stringify(elsewherePath)} alerts=${JSON.stringify(alerts)}`,
+      );
+      expect(existsSync(projectWhere)).toBe(true);
+      expect(project).not.toBe("");
+      expect(existsSync(elsewhereWhere)).toBe(false);
+    } finally {
+      await harness.close();
+    }
+  });
+}
+
+for (const hidePi of [false, true] as const) {
+  test(`dash runs a quick command after cd when D:\\Pi is ${hidePi ? "missing" : "present"}`, async () => {
+    const skip = shellSkipReason("dash");
+    test.skip(skip !== undefined, skip ?? "");
+    test.setTimeout(120_000);
+    const { harness, window, workspacePath, elsewhere, terminal, strip } = await openShellScenario(
+      "dash",
+      `quick-dash-${hidePi ? "missing" : "present"}`,
+      hidePi,
+    );
+    try {
+      await addWhereCommand(window, strip, whereCommand("dash"));
+      await moveTerminal(window, terminal, "dash", elsewhere);
+      const projectWhere = join(workspacePath, "where.txt");
+      const elsewhereWhere = join(elsewhere, "where.txt");
+      rmSync(projectWhere, { force: true });
+      rmSync(elsewhereWhere, { force: true });
+
+      await strip.getByTestId("quick-command").click();
+      await expect
+        .poll(
+          async () => {
+            const alerts = await window.getByRole("alert").allInnerTexts();
+            return existsSync(projectWhere) || existsSync(elsewhereWhere) || alerts.length > 0;
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(true);
+      await window.waitForTimeout(300);
+      const alerts = await window.getByRole("alert").allInnerTexts();
+      const project = readPath(projectWhere);
+      const elsewherePath = readPath(elsewhereWhere);
+      console.log(
+        `PROOF c3 dash ${hidePi ? "missing" : "present"} after cd: project=${JSON.stringify(project)} elsewhere=${JSON.stringify(elsewherePath)} alerts=${JSON.stringify(alerts)}`,
+      );
+      expect(existsSync(projectWhere)).toBe(true);
+      expect(project).not.toBe("");
+      expect(existsSync(elsewhereWhere)).toBe(false);
+    } finally {
+      await harness.close();
+    }
+  });
+}
+
+for (const kind of ["cmd", "powershell", "bash"] as const) {
+  test(`quick command is refused in ${kind} when the change-folder line fails`, async () => {
+    const skip = shellSkipReason(kind);
+    test.skip(skip !== undefined, skip ?? "");
+    test.setTimeout(120_000);
+    const { harness, window, workspacePath, elsewhere, terminal, strip } = await openShellScenario(
+      kind,
+      `quick-deleted-${kind}`,
+    );
+    try {
+      await addWhereCommand(window, strip, whereCommand(kind));
+      await moveTerminal(window, terminal, kind, elsewhere);
+      const elsewhereWhere = join(elsewhere, "where.txt");
+      rmSync(elsewhereWhere, { force: true });
+      rmSync(workspacePath, { recursive: true, force: true });
+
+      await strip.getByTestId("quick-command").click();
+      await expect
+        .poll(
+          async () => {
+            const alerts = await window.getByRole("alert").allInnerTexts();
+            const text = await terminalText(terminal);
+            return (
+              existsSync(elsewhereWhere) ||
+              text.includes("couldnotswitchtotheprojectfolder") ||
+              alerts.length > 0
+            );
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(true);
+      await window.waitForTimeout(700);
+      const alerts = await window.getByRole("alert").allInnerTexts();
+      const text = await terminalText(terminal);
+      const elsewherePath = readPath(elsewhereWhere);
+      const refused = text.includes("couldnotswitchtotheprojectfolder");
+      console.log(
+        `PROOF c3 deleted-folder ${kind}: elsewhere=${JSON.stringify(elsewherePath)} refusedMessage=${refused} alerts=${JSON.stringify(alerts)}`,
+      );
+      expect(existsSync(elsewhereWhere)).toBe(false);
+      expect(refused).toBe(true);
+    } finally {
+      await harness.close();
+    }
+  });
+}

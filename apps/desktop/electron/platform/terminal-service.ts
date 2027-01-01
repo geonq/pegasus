@@ -12,7 +12,7 @@ import type {
 } from "../../contracts/ipc";
 import { desktopIpc } from "../../contracts/ipc";
 import { appendTerminalReplay } from "../../contracts/terminal-model";
-import { changeDirectoryLine, defaultTerminalCwd } from "./terminal-cwd";
+import { defaultTerminalCwd, quickCommandInput } from "./terminal-cwd";
 
 /**
  * Integrated terminals. The processes live in the Rust host (crates/pegasus-host: ConPTY on
@@ -185,17 +185,18 @@ export class TerminalService {
     if (!hostId || session.status !== "running") throw new Error("This terminal is not running.");
     const host = await this.requireHost();
     const projectRoot = this.requireRoot(session.rootKey).workspaceRootKey;
-    const line = changeDirectoryLine(session.shell, projectRoot);
-    if (line) {
-      await host.call("terminal.write", { id: hostId, data: `${line}\r` });
-    } else if (session.cwd !== projectRoot) {
-      throw new Error("Quick commands cannot switch to the project folder in this shell.");
-    }
-    await host.call("quickCommands.run", {
+    const { commands } = await host.call("quickCommands.list", {
       project: this.projectKey(workspaceId),
-      id,
-      terminalId: hostId,
     });
+    const command = commands.find((candidate) => candidate.id === id);
+    if (!command) throw new Error("That quick command no longer exists.");
+    const input = quickCommandInput(session.shell, projectRoot, command.command);
+    if (!input) {
+      throw new Error(
+        "Quick commands cannot switch to the project folder in this shell; the command was not run.",
+      );
+    }
+    await host.call("terminal.write", { id: hostId, data: input });
   }
 
   resize(webContents: WebContents, terminalId: string, size: TerminalSize): void {
