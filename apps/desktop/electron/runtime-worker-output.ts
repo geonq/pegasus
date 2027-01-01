@@ -1,15 +1,22 @@
 import { write } from "node:fs";
-import { stdout } from "node:process";
+import { stderr, stdout } from "node:process";
 import { encodeFrameWithFallback } from "./runtime-worker-frames";
 
 export type WorkerEvent = "state" | "selectedTranscript";
 export type FrameSink = (frame: Buffer, done: (error?: Error | null) => void) => void;
 
+const writeToStdout = stdout.write.bind(stdout);
+
+// why: stdout carries only protocol frames; printed text, also from extensions, would corrupt them.
+export function redirectPrintedTextToStderr(): void {
+  stdout.write = stderr.write.bind(stderr);
+}
+
 export const stdoutSink: FrameSink =
   process.platform === "win32"
     ? writeThroughThreadPool
     : (frame, done) => {
-        stdout.write(frame, done);
+        writeToStdout(frame, done);
       };
 
 function writeThroughThreadPool(frame: Buffer, done: (error?: Error | null) => void): void {
