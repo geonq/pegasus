@@ -58,7 +58,7 @@ test("the sidebar starts and ends its animation at the layouts it settles in", a
     expect(closing.reachedPhase).toBe(true);
     expect(closing.animationNames).toContain("sidebar-collapse");
     expect(closing.sidebarWidth).toBeLessThan(1);
-    // The chat column already sits at the collapsed layout before the sidebar unmounts.
+    // why: the chat column must not jump when the sidebar unmounts.
     expect(closing.mainX).toBeLessThan(1);
     await expect(window.locator("aside.sidebar")).toHaveCount(0);
     await expect.poll(async () => (await window.locator(".main").boundingBox())!.x).toBe(0);
@@ -67,7 +67,7 @@ test("the sidebar starts and ends its animation at the layouts it settles in", a
     expect(opening.reachedPhase).toBe(true);
     expect(opening.animationNames).toContain("sidebar-collapse");
     expect(opening.sidebarWidth).toBeLessThan(1);
-    // The chat column starts from the collapsed layout and only then moves right.
+    // why: the chat column must not jump when the sidebar mounts.
     expect(opening.mainX).toBeLessThan(1);
     await expect(window.locator(".shell")).not.toHaveClass(/shell--sidebar-opening/);
     await expect
