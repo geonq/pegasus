@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import type { ProfileOwnerLock } from "@pi-gui/pi-sdk-driver";
 import { killDescendants } from "./runtime-worker-children";
 import { encodeFrame, encodeFrameWithFallback, FrameReader } from "./runtime-worker-frames";
-import { stdoutSink, WorkerOutput } from "./runtime-worker-output";
+import { redirectPrintedTextToStderr, stdoutSink, WorkerOutput } from "./runtime-worker-output";
 import { pauseAndFlushWorkerStore } from "./runtime-worker-shutdown";
 import type { CreateSessionInput } from "../contracts/desktop-state";
 import type { SessionRef } from "@pi-gui/session-driver";
@@ -370,6 +370,7 @@ process.on("SIGTERM", () => {
   shutdown(0);
 });
 
+redirectPrintedTextToStderr();
 startupRun = start().then(
   () => {
     startupComplete = true;

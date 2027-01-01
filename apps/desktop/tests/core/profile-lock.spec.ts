@@ -69,7 +69,12 @@ test("losing the lock while running stops the child processes and exits", async 
   try {
     await expect
       .poll(async () => await readFile(leasePath, "utf8").catch(() => ""), { timeout: 30_000 })
-      .toContain("processStartedAt");
+      .toMatch(
+        // why: only Windows and macOS record a start time, and that late write must not race the theft below.
+        ["win32", "darwin"].includes(process.platform)
+          ? /"processStartedAt"/
+          : new RegExp(`"pid":\\s*${app.pid}\\b`),
+      );
     const pidFile = join(userDataDir, "sleeper.pid");
     await expect
       .poll(async () => (sleeper = Number(await readFile(pidFile, "utf8").catch(() => ""))))

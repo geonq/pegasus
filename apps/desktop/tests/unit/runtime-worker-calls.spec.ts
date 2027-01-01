@@ -1,6 +1,32 @@
 import { expect, test } from "@playwright/test";
 import { callResult, record, stop } from "../fixtures/runtime-worker-client";
-import { createWorkerProfile } from "../fixtures/runtime-worker-profile";
+import { createWorkerProfile, DEFAULT_PROVIDER_SOURCE } from "../fixtures/runtime-worker-profile";
+
+test("text printed by extensions and startup tracing stays out of the protocol stream", async () => {
+  const previousTrace = process.env.PI_APP_STARTUP_TRACE;
+  process.env.PI_APP_STARTUP_TRACE = "1";
+  const profile = await createWorkerProfile({
+    providerSource: `${DEFAULT_PROVIDER_SOURCE}
+console.log("extension console text");
+process.stdout.write("extension stdout text\\n");
+`,
+  });
+  try {
+    const worker = await profile.start();
+    const created = await callResult(worker, 1, "createSession", {
+      workspaceId: profile.workspacePath,
+    });
+    expect(created).toMatchObject({ ok: true });
+    await stop(worker);
+    for (const text of ["[startup] ", "extension console text", "extension stdout text"]) {
+      expect(worker.stderr()).toContain(text);
+    }
+  } finally {
+    if (previousTrace === undefined) delete process.env.PI_APP_STARTUP_TRACE;
+    else process.env.PI_APP_STARTUP_TRACE = previousTrace;
+    await profile.dispose();
+  }
+});
 
 test("two chats created at once each get their own reference", async () => {
   const profile = await createWorkerProfile();
