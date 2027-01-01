@@ -1,17 +1,17 @@
 import { resolveAgentDir } from "../platform/agent-dir";
+import { recordActionError } from "./action-errors";
+import { describeStoreError } from "./store-error-message";
 import { JsonCatalogStore } from "@pi-gui/catalogs/node";
 import { sessionKey } from "@pi-gui/session-driver";
 import type { ExtensionFlagValues, SessionSchemaInfo } from "@pi-gui/session-driver";
 import type { BrowserWindow } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
   type GenerateThreadTitleOptions,
   PiSdkDriver,
   type PiSdkDriverConfig,
-  SessionLeasedError,
   startupTraceStage,
 } from "@pi-gui/pi-sdk-driver";
 import type { SessionCatalogEntry } from "@pi-gui/catalogs";
@@ -2519,6 +2519,7 @@ export class DesktopAppStore {
 
   async withError(error: unknown): Promise<DesktopAppState> {
     const message = describeStoreError(error);
+    recordActionError(message);
     const sessionRef = this.selectedSessionRef();
     if (sessionRef) {
       this.sessionState.sessionErrorsBySession.set(sessionKey(sessionRef), message);
@@ -2534,6 +2535,7 @@ export class DesktopAppStore {
 
   async withSessionError(sessionRef: SessionRef, error: unknown): Promise<DesktopAppState> {
     const message = describeStoreError(error);
+    recordActionError(message);
     this.sessionState.sessionErrorsBySession.set(sessionKey(sessionRef), message);
     this.state = {
       ...this.state,
@@ -2797,34 +2799,6 @@ export class DesktopAppStore {
 }
 
 /* ── Module-private free functions ───────────────────────── */
-
-/**
- * Convert an error into the message shown in `lastError`. A SessionLeasedError
- * means another live pi surface holds the session file, so binding a runtime is
- * refused to avoid forking the conversation — turn its raw internal string into
- * a user-readable explanation of who holds it and what to do.
- */
-function describeStoreError(error: unknown): string {
-  if (isSessionLeasedError(error)) {
-    const { holder } = error;
-    const where = holder.surface === "pi-cli" ? "the pi CLI" : "another pi instance";
-    // A holder on this machine keeps its lease while it runs; one elsewhere
-    // may have crashed, and its lease then expires after a few minutes.
-    const next =
-      holder.hostname === hostname() ? "Close it there" : "Close it there or wait a few minutes";
-    return `This session is currently open in ${where} (pid ${holder.pid} on host ${holder.hostname}). ${next} to continue here.`;
-  }
-  return error instanceof Error ? error.message : String(error);
-}
-
-function isSessionLeasedError(error: unknown): error is SessionLeasedError {
-  return (
-    error instanceof SessionLeasedError ||
-    (typeof error === "object" &&
-      error !== null &&
-      (error as { code?: unknown }).code === "SESSION_LEASED")
-  );
-}
 
 export { resolveAgentDir } from "../platform/agent-dir";
 

@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import { sessionKey, type SessionRef } from "@pi-gui/session-driver";
 import { isThemeMode, isThemePresetId, type DesktopAppState } from "../contracts/desktop-state";
 import { isSessionPermission } from "../contracts/session-permission";
+import { runReportingErrors } from "./application/action-errors";
 import type { DesktopAppStore } from "./application/app-store.js";
 
 type JsonObject = Record<string, unknown>;
@@ -86,7 +87,7 @@ async function runAction(
       const params = readParams(value, ["sessionRef", "title"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () =>
+      return runReportingErrors(() =>
         store.renameSession(target, readString(params.title, "title")),
       );
     }
@@ -94,13 +95,13 @@ async function runAction(
       const params = readParams(value, ["sessionRef"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () => store.archiveSession(target));
+      return runReportingErrors(() => store.archiveSession(target));
     }
     case "unarchiveSession": {
       const params = readParams(value, ["sessionRef"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () => store.unarchiveSession(target));
+      return runReportingErrors(() => store.unarchiveSession(target));
     }
     case "setSessionPinned": {
       const params = readParams(value, ["sessionRef", "pinned"]);
@@ -108,7 +109,7 @@ async function runAction(
       requireSession(await store.getState(), target);
       const pinned = params.pinned;
       if (typeof pinned !== "boolean") throw new Error("params.pinned must be a boolean");
-      return applyStoreAction(store, () => store.setSessionPinned(target, pinned));
+      return runReportingErrors(() => store.setSessionPinned(target, pinned));
     }
     case "reorderPinnedSessions": {
       const params = readParams(value, ["sessionRefs"]);
@@ -123,38 +124,38 @@ async function runAction(
         }
         return sessionKey(sessionRef);
       });
-      return applyStoreAction(store, () => store.reorderPinnedSessions(order));
+      return runReportingErrors(() => store.reorderPinnedSessions(order));
     }
     case "setSessionSnoozed": {
       const params = readParams(value, ["sessionRef", "until"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
       const until = params.until === null ? null : readNonEmptyString(params.until, "until");
-      return applyStoreAction(store, () => store.setSessionSnoozed(target, until));
+      return runReportingErrors(() => store.setSessionSnoozed(target, until));
     }
     case "markSessionRead": {
       const params = readParams(value, ["sessionRef"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () => store.markSessionRead(target));
+      return runReportingErrors(() => store.markSessionRead(target));
     }
     case "selectSession": {
       const params = readParams(value, ["sessionRef"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () => store.selectSession(target));
+      return runReportingErrors(() => store.selectSession(target));
     }
     case "addWorkspace": {
       const params = readParams(value, ["workspaceId"]);
       const workspaceId = readNonEmptyString(params.workspaceId, "workspaceId");
       await requireExistingFolder(workspaceId);
-      return applyStoreAction(store, () => store.addWorkspace(workspaceId));
+      return runReportingErrors(() => store.addWorkspace(workspaceId));
     }
     case "renameWorkspace": {
       const params = readParams(value, ["workspaceId", "displayName"]);
       const workspaceId = readNonEmptyString(params.workspaceId, "workspaceId");
       requireWorkspace(await store.getState(), workspaceId);
-      return applyStoreAction(store, () =>
+      return runReportingErrors(() =>
         store.renameWorkspace(workspaceId, readString(params.displayName, "displayName")),
       );
     }
@@ -162,7 +163,7 @@ async function runAction(
       const params = readParams(value, ["workspaceId"]);
       const workspaceId = readNonEmptyString(params.workspaceId, "workspaceId");
       requireWorkspace(await store.getState(), workspaceId);
-      return applyStoreAction(store, () => store.removeWorkspace(workspaceId));
+      return runReportingErrors(() => store.removeWorkspace(workspaceId));
     }
     case "reorderWorkspaces": {
       const params = readParams(value, ["workspaceIds"]);
@@ -178,13 +179,13 @@ async function runAction(
           throw new Error(`Workspace cannot be reordered: ${workspaceId}`);
         }
       }
-      return applyStoreAction(store, () => store.reorderWorkspaces(workspaceIds));
+      return runReportingErrors(() => store.reorderWorkspaces(workspaceIds));
     }
     case "setSessionModel": {
       const params = readParams(value, ["sessionRef", "provider", "modelId"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () =>
+      return runReportingErrors(() =>
         store.setSessionModel(
           target,
           readNonEmptyString(params.provider, "provider"),
@@ -196,7 +197,7 @@ async function runAction(
       const params = readParams(value, ["sessionRef", "thinkingLevel"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () =>
+      return runReportingErrors(() =>
         store.setSessionThinkingLevel(
           target,
           readThinkingLevel(params.thinkingLevel, "thinkingLevel"),
@@ -219,7 +220,7 @@ async function runAction(
       if (!isThemeMode(mode)) {
         throw new Error("params.mode must be system, light, or dark");
       }
-      return applyStoreAction(store, () => store.setThemeMode(mode));
+      return runReportingErrors(() => store.setThemeMode(mode));
     }
     case "setThemePresetId": {
       const params = readParams(value, ["presetId"]);
@@ -227,7 +228,7 @@ async function runAction(
       if (!isThemePresetId(presetId)) {
         throw new Error("params.presetId must be a supported theme preset");
       }
-      return applyStoreAction(store, () => store.setThemePresetId(presetId));
+      return runReportingErrors(() => store.setThemePresetId(presetId));
     }
     case "setEnableTransparency": {
       const params = readParams(value, ["enabled"]);
@@ -235,7 +236,7 @@ async function runAction(
       if (typeof enabled !== "boolean") {
         throw new Error("params.enabled must be a boolean");
       }
-      return applyStoreAction(store, () => store.setEnableTransparency(enabled));
+      return runReportingErrors(() => store.setEnableTransparency(enabled));
     }
     case "setModelSettingsScopeMode": {
       const params = readParams(value, ["mode"]);
@@ -243,7 +244,7 @@ async function runAction(
       if (mode !== "app-global" && mode !== "per-repo") {
         throw new Error("params.mode must be app-global or per-repo");
       }
-      return applyStoreAction(store, () => store.setModelSettingsScopeMode(mode));
+      return runReportingErrors(() => store.setModelSettingsScopeMode(mode));
     }
     case "setEnableSkillCommands": {
       const params = readParams(value, ["workspaceId", "enabled"]);
@@ -253,11 +254,11 @@ async function runAction(
       if (typeof enabled !== "boolean") {
         throw new Error("params.enabled must be a boolean");
       }
-      return applyStoreAction(store, () => store.setEnableSkillCommands(workspaceId, enabled));
+      return runReportingErrors(() => store.setEnableSkillCommands(workspaceId, enabled));
     }
     case "setIntegratedTerminalShell": {
       const params = readParams(value, ["shellPath"]);
-      return applyStoreAction(store, () =>
+      return runReportingErrors(() =>
         store.setIntegratedTerminalShell(readString(params.shellPath, "shellPath")),
       );
     }
@@ -265,26 +266,11 @@ async function runAction(
       const params = readParams(value, ["sessionRef", "draft"]);
       const target = readSessionRef(params.sessionRef);
       requireSession(await store.getState(), target);
-      return applyStoreAction(store, () =>
+      return runReportingErrors(() =>
         store.updateComposerDraft(target, readString(params.draft, "draft")),
       );
     }
   }
-}
-
-async function applyStoreAction(
-  store: DesktopAppStore,
-  action: () => Promise<DesktopAppState>,
-): Promise<DesktopAppState> {
-  const previous = await store.getState();
-  const next = await action();
-  if (
-    next.lastError !== undefined &&
-    (next.lastError !== previous.lastError || next.revision !== previous.revision)
-  ) {
-    throw new Error(next.lastError);
-  }
-  return next;
 }
 
 function readParams(value: unknown, required: readonly string[]): JsonObject {

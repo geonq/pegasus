@@ -12,6 +12,7 @@ import {
   type Worker,
 } from "../fixtures/runtime-worker-client";
 import { createWorkerProfile } from "../fixtures/runtime-worker-profile";
+import { recordActionError, runReportingErrors } from "../../electron/application/action-errors";
 
 test("chat actions target explicit chats and survive a worker restart", async () => {
   const profile = await createWorkerProfile();
@@ -391,6 +392,44 @@ export default function fakeWorkerProvider(pi) {
   } finally {
     await profile.dispose();
   }
+});
+
+test("an error left by an earlier action does not fail a later one", async () => {
+  const profile = await createWorkerProfile();
+  try {
+    const worker = await profile.start();
+    const target = await createSession(worker, 1, profile.workspacePath, "Earlier error");
+    const message = "Snooze until a time in the future.";
+    expect(
+      await callResult(worker, 2, "setSessionSnoozed", {
+        sessionRef: target,
+        until: "2020-01-01T00:00:00Z",
+      }),
+    ).toMatchObject({ ok: false, error: { message } });
+    expect((await getState(worker, 3)).lastError).toBe(message);
+    await expectOk(worker, 4, "setModelSettingsScopeMode", { mode: "app-global" });
+    await stop(worker);
+  } finally {
+    await profile.dispose();
+  }
+});
+
+test("only errors raised by the action itself fail it", async () => {
+  let finish = () => {};
+  const waiting = new Promise<void>((resolve) => (finish = resolve));
+  const succeeding = runReportingErrors(async () => {
+    await waiting;
+    return "done";
+  });
+  const failing = runReportingErrors(async () => {
+    await waiting;
+    recordActionError("own error");
+  });
+  const failed = expect(failing).rejects.toThrow("own error");
+  recordActionError("unrelated error");
+  finish();
+  expect(await succeeding).toBe("done");
+  await failed;
 });
 
 test("overlapping action calls keep the failed id separate from the successful result", async () => {
