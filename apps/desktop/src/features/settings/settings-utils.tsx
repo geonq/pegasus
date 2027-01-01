@@ -13,9 +13,7 @@ export const THINKING_LEVELS: NonNullable<RuntimeSettingsSnapshot["defaultThinki
   "max",
 ];
 
-export function labelForThinking(
-  level: NonNullable<RuntimeSettingsSnapshot["defaultThinkingLevel"]>,
-): string {
+export function labelForThinking(level: string): string {
   if (level === "xhigh") {
     return "Extra High";
   }

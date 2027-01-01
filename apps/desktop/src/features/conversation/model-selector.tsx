@@ -10,6 +10,7 @@ import { useAnchoredDropdown } from "../../ui/anchored-dropdown";
 import { CheckIcon, ProviderIcon, ReasoningIcon } from "../../ui/icons";
 import { ProviderStatusBadge, useProviderStatuses } from "../usage/account-state";
 import { openScaleDisplayName, providerColor } from "../usage/brand-color";
+import { labelForThinking } from "../settings/settings-utils";
 
 /** The provider logo stands in for the brand, so labels drop "Claude", "GPT", "(Claude Code)" etc. */
 const withoutBrand = (label: string) =>
@@ -286,10 +287,7 @@ export function ModelSelector({
             onClick={() => (open === "thinking" ? closeDropdown() : setOpen("thinking"))}
           >
             <ReasoningIcon />
-            <span>
-              {THINKING_OPTIONS.find((option) => option.value === thinkingLevel)?.label ??
-                thinkingLevel}
-            </span>
+            <span>{labelForThinking(thinkingLevel)}</span>
           </button>
           {open === "thinking" ? (
             <div

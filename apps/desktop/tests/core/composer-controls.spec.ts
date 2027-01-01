@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import {
   createNamedThread,
   desktopShortcut,
@@ -69,6 +69,28 @@ Inspect the current application state.
   );
 }
 
+async function seedReasoningProvider(agentDir: string): Promise<void> {
+  await seedAgentDir(agentDir, { withOpenAiAuth: false, withDefaultModel: false });
+  await mkdir(join(agentDir, "extensions"), { recursive: true });
+  await symlink(
+    resolve(__dirname, "..", "..", "..", "..", "node_modules"),
+    join(agentDir, "node_modules"),
+    "junction",
+  );
+  await writeFile(
+    join(agentDir, "settings.json"),
+    JSON.stringify({ packages: [], defaultProvider: "faux", defaultModel: "faux-1" }),
+  );
+  await writeFile(
+    join(agentDir, "extensions", "faux-provider.ts"),
+    `import { fauxProvider } from "@earendil-works/pi-ai";
+const provider = fauxProvider({ models: [{ id: "faux-1", reasoning: true }] });
+export default function fakeProvider(pi) {
+  pi.registerProvider(provider.provider);
+}
+`,
+  );
+}
 test("supports keyboard shortcuts, slash menus, and topbar controls through the user surface", async () => {
   test.setTimeout(60_000);
   const userDataDir = await makeUserDataDir();
@@ -271,6 +293,55 @@ test("dark mode keeps the send button visible before and after typing", async ()
         return contrastRatio(styles.color, styles.backgrounds);
       })
       .toBeGreaterThan(4.5);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("names the off and minimal thinking levels, also after a restart", async ({}, testInfo) => {
+  test.setTimeout(120_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = join(userDataDir, "agent");
+  const workspacePath = await makeWorkspace("thinking-label-workspace");
+  await seedReasoningProvider(agentDir);
+  const launch = () =>
+    launchDesktop(userDataDir, {
+      agentDir,
+      initialWorkspaces: [workspacePath],
+      testMode: "background",
+    });
+  const badge = (window: Page, name: string) =>
+    window.locator(".composer").getByRole("button", { name, exact: true });
+
+  let harness = await launch();
+  try {
+    let window = await harness.firstWindow();
+    for (const [title, level, label] of [
+      ["Minimal chat", "minimal", "Minimal"],
+      ["Off chat", "off", "Off"],
+    ] as const) {
+      await createNamedThread(window, title);
+      await window.evaluate(async (thinkingLevel) => {
+        const app = globalThis.window.piApp;
+        if (!app) throw new Error("piApp IPC bridge is unavailable");
+        const state = await app.getState();
+        await app.setSessionThinkingLevel(
+          state.selectedWorkspaceId,
+          state.selectedSessionId,
+          thinkingLevel,
+        );
+      }, level);
+      await expect(badge(window, label)).toBeVisible();
+    }
+
+    await harness.close();
+    harness = await launch();
+    window = await harness.firstWindow();
+    for (const label of ["Minimal", "Off"]) {
+      await selectSession(window, `${label} chat`);
+      await expect(badge(window, label)).toBeVisible();
+      await window.screenshot({ path: testInfo.outputPath(`${label}-after-restart.png`) });
+    }
   } finally {
     await harness.close();
   }
