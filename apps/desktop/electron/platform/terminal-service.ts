@@ -185,11 +185,11 @@ export class TerminalService {
     if (!hostId || session.status !== "running") throw new Error("This terminal is not running.");
     const host = await this.requireHost();
     const projectRoot = this.requireRoot(session.rootKey).workspaceRootKey;
-    if (session.cwd !== projectRoot) {
-      const line = changeDirectoryLine(session.shell, projectRoot);
-      if (!line)
-        throw new Error("Quick commands cannot switch to the project folder in this shell.");
+    const line = changeDirectoryLine(session.shell, projectRoot);
+    if (line) {
       await host.call("terminal.write", { id: hostId, data: `${line}\r` });
+    } else if (session.cwd !== projectRoot) {
+      throw new Error("Quick commands cannot switch to the project folder in this shell.");
     }
     await host.call("quickCommands.run", {
       project: this.projectKey(workspaceId),
