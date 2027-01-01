@@ -245,10 +245,8 @@ async function start(): Promise<void> {
   console.error(
     `[runtime-worker] opening profile=${profileDir} agent=${agentDir} pid=${process.pid}`,
   );
-  const [{ acquireProfileOwnerLock }, { DesktopAppStore }] = await Promise.all([
-    import("@pi-gui/pi-sdk-driver"),
-    import("./application/app-store.js"),
-  ]);
+  const { acquireProfileOwnerLock } = await import("@pi-gui/pi-sdk-driver");
+  const { DesktopAppStore } = await import("./application/app-store.js");
   const acquired = await acquireProfileOwnerLock(profileDir, {
     onLost: () => {
       profileOwnershipLost = true;
