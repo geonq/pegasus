@@ -9,7 +9,7 @@
     0 prepare  lock, reset the worktree to the SHA, install only when a lockfile changed
     1 static   desktop: prettier, eslint, architecture guards, typecheck | mobile: tsc
     2 unit     desktop: guards, package tests, extension examples, release helpers, desktop unit
-               specs | rust: cargo test (pegasus-core + pegasus-host) | mobile: node --test
+               specs | rust: cargo test (pegasus-core + pegasus-host, pegasus-ui) | mobile: node --test
     e2e      e2e-smoke: builds the desktop app and runs scripts/verify/smoke.mjs (hidden window,
              isolated profile, stub model), only when desktop app code changed; -SkipE2e opts out
     3 build    iOS compile on the Mac (unsigned), only when native phone files changed
@@ -218,6 +218,8 @@ try {
     }
     if ($areas.rust) {
         $unit += New-CiStep -Name 'rust-test' -Stage unit -Kind test -Cwd $Work -TimeoutSec 900 -Command $cargoTest
+        # why: a cold build of the UI library, or linking its debug info, otherwise takes the whole PC.
+        $unit += New-CiStep -Name 'rust-ui-test' -Stage unit -Kind test -Cwd $Work -TimeoutSec 2700 -Env @{ CARGO_BUILD_JOBS = '2'; CARGO_PROFILE_DEV_DEBUG = '0' } -Command ($cargo + @('test', '--manifest-path', 'crates/Cargo.toml', '--locked', '-q', '-p', 'pegasus-ui'))
     }
     if ($areas.mobile -and $mobileTests) {
         $unit += New-CiStep -Name 'mobile-test' -Stage unit -Kind test -Cwd $mobileDir -TimeoutSec 300 -Command (@($Node, '--test', '--experimental-strip-types', '--test-reporter=dot') + $mobileTests)
