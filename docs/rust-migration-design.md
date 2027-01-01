@@ -180,8 +180,10 @@ skip; results are never dropped or reordered among themselves.
 
 The worker also exposes the existing store actions below. Each call rejects unknown fields, wrong
 shapes and unknown chat or workspace IDs before changing store state. Calls to these actions are
-serialized; a returned store `lastError` is an RPC error, and success returns the updated
-`DesktopAppState` in `result`. Clean shutdown drains this action queue before the store flush.
+serialized. A call is an RPC error when its own action reports a store error. Success returns the
+updated `DesktopAppState` in `result`; its `lastError` can still hold the text of an earlier error,
+so it does not say whether this call failed. Clean shutdown drains this action queue before the store
+flush.
 
 | Method                       | Params                                       | Result                        | Store method                                           |
 | ---------------------------- | -------------------------------------------- | ----------------------------- | ------------------------------------------------------ |
