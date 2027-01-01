@@ -205,6 +205,13 @@
   }
 }
 
+@keyframes sidebar-shell-collapse {
+  to {
+    padding-left: 0;
+    column-gap: 0;
+  }
+}
+
 @keyframes side-panel-collapse {
   to {
     grid-template-columns: minmax(0, 1fr) 0;
@@ -224,6 +231,7 @@
   min-width: min(var(--sidebar-width), 45vw);
 }
 
+.shell--sidebar-opening,
 .shell--sidebar-opening > .sidebar,
 .main--panel-opening {
   animation-duration: var(--panel-motion);
@@ -231,11 +239,17 @@
   animation-direction: reverse;
 }
 
+.shell--sidebar-closing,
 .shell--sidebar-closing > .sidebar,
 .main--panel-closing {
   animation-duration: var(--panel-motion);
   animation-timing-function: ease-in;
   animation-fill-mode: forwards;
+}
+
+.shell--sidebar-opening,
+.shell--sidebar-closing {
+  animation-name: sidebar-shell-collapse;
 }
 
 .shell--sidebar-opening > .sidebar,
@@ -271,6 +285,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .shell--sidebar-opening,
+  .shell--sidebar-closing {
+    animation-name: none;
+  }
+
   .shell--sidebar-opening > .sidebar,
   .shell--sidebar-closing > .sidebar {
     animation-name: panel-fade-out;
