@@ -83,16 +83,24 @@ export function buildSnapshot(source: SnapshotSource): SessionSnapshot {
   };
 }
 
+// why: buildSessionContext reports "off" when nothing was saved, the same as a saved "off".
+export function hasSavedThinkingLevel(sessionManager: {
+  getBranch(): readonly { type: string }[];
+}): boolean {
+  return sessionManager.getBranch().some((entry) => entry.type === "thinking_level_change");
+}
+
 export function deriveSessionConfig(sessionManager: {
   buildSessionContext(): {
     thinkingLevel: string;
     model: { provider: string; modelId: string } | null;
   };
+  getBranch(): readonly { type: string }[];
 }): SessionConfig | undefined {
   const context = sessionManager.buildSessionContext();
   const config: SessionConfig = {
     ...(context.model ? { provider: context.model.provider, modelId: context.model.modelId } : {}),
-    ...(context.thinkingLevel ? { thinkingLevel: context.thinkingLevel } : {}),
+    ...(hasSavedThinkingLevel(sessionManager) ? { thinkingLevel: context.thinkingLevel } : {}),
   };
   return Object.keys(config).length > 0 ? config : undefined;
 }

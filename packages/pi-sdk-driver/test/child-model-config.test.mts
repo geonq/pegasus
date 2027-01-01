@@ -18,6 +18,7 @@ function harness(model: { provider: string; modelId: string } | null) {
     session: {
       sessionManager: {
         buildSessionContext: () => ({ thinkingLevel: "high", model: current }),
+        getBranch: () => [{ type: "thinking_level_change" }],
       },
     },
     sessionFile: undefined,

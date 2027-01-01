@@ -12,6 +12,7 @@ import {
   type CreateAgentSessionRuntimeResult,
 } from "@earendil-works/pi-coding-agent";
 import { join } from "node:path";
+import { hasSavedThinkingLevel } from "./session-supervisor-utils.js";
 
 export type PiResourceLoaderOptions = NonNullable<
   CreateAgentSessionServicesOptions["resourceLoaderOptions"]
@@ -180,12 +181,9 @@ function savedEmptySessionSelection(
   const model = context.model
     ? modelRuntime.getModel(context.model.provider, context.model.modelId)
     : undefined;
-  const hasThinkingLevel = sessionManager
-    .getBranch()
-    .some((entry) => entry.type === "thinking_level_change");
   return {
     ...(model && modelRuntime.hasConfiguredAuth(model.provider) ? { model } : {}),
-    ...(hasThinkingLevel
+    ...(hasSavedThinkingLevel(sessionManager)
       ? {
           thinkingLevel: context.thinkingLevel as NonNullable<
             CreateAgentSessionOptions["thinkingLevel"]
