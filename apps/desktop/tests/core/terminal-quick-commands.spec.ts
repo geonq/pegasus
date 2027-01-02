@@ -421,7 +421,6 @@ for (const kind of ["cmd", "powershell", "pwsh", "bash", "dash"] as const) {
   test(`clearing a quick command does not stop a running program in ${kind}`, async () => {
     const skip = shellSkipReason(kind);
     test.skip(skip !== undefined, skip ?? "");
-    test.setTimeout(120_000);
     const { harness, window, workspacePath, terminal, strip } = await openShellScenario(
       kind,
       `quick-running-${kind}`,
