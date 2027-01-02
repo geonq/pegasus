@@ -52,6 +52,16 @@ function whereCommand(kind: QuickShell): string {
   return "pwd > where.txt; pwd; echo QUICK_DONE_IN_PROJECT";
 }
 
+function activeCommand(kind: QuickShell): string {
+  if (kind === "cmd") {
+    return "echo started> run-started.txt & ping 127.0.0.1 -n 6 >nul & echo finished> run-finished.txt";
+  }
+  if (kind === "powershell" || kind === "pwsh") {
+    return "Set-Content run-started.txt started; Start-Sleep -Seconds 5; Set-Content run-finished.txt finished";
+  }
+  return "printf started > run-started.txt; sleep 5; printf finished > run-finished.txt";
+}
+
 function shellSkipReason(kind: QuickShell): string | undefined {
   if (process.platform !== "win32") return "Windows shells are covered on Windows";
   const path = windowsShellPath[kind];
@@ -85,8 +95,9 @@ async function stubDPiMissing(harness: DesktopHarness): Promise<boolean> {
 }
 
 async function typeLine(window: Page, terminal: Locator, line: string): Promise<void> {
-  await terminal.locator(".xterm-helper-textarea").focus();
-  await window.waitForTimeout(100);
+  const input = terminal.locator(".xterm-helper-textarea");
+  await input.focus();
+  await expect(input).toBeFocused();
   await window.keyboard.type(line, { delay: 5 });
   await window.keyboard.press("Enter");
 }
@@ -406,7 +417,35 @@ for (const hidePi of [false, true] as const) {
   });
 }
 
-for (const kind of ["cmd", "powershell", "bash"] as const) {
+for (const kind of ["cmd", "powershell", "pwsh", "bash", "dash"] as const) {
+  test(`clearing a quick command does not stop a running program in ${kind}`, async () => {
+    const skip = shellSkipReason(kind);
+    test.skip(skip !== undefined, skip ?? "");
+    test.setTimeout(120_000);
+    const { harness, window, workspacePath, terminal, strip } = await openShellScenario(
+      kind,
+      `quick-running-${kind}`,
+      true,
+    );
+    try {
+      await addWhereCommand(window, strip, whereCommand(kind));
+      const started = join(workspacePath, "run-started.txt");
+      const finished = join(workspacePath, "run-finished.txt");
+      rmSync(started, { force: true });
+      rmSync(finished, { force: true });
+      await typeLine(window, terminal, activeCommand(kind));
+      await expect.poll(() => existsSync(started), { timeout: 10_000 }).toBe(true);
+      await strip.getByTestId("quick-command").click();
+      await expect.poll(() => existsSync(finished), { timeout: 15_000 }).toBe(true);
+      console.log(`PROOF c3 active program ${kind}: finished=${existsSync(finished)}`);
+      expect(existsSync(finished)).toBe(true);
+    } finally {
+      await harness.close();
+    }
+  });
+}
+
+for (const kind of ["cmd", "powershell", "pwsh", "bash", "dash"] as const) {
   test(`quick command is refused in ${kind} when the change-folder line fails`, async () => {
     const skip = shellSkipReason(kind);
     test.skip(skip !== undefined, skip ?? "");
