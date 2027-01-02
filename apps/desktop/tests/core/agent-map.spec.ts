@@ -180,8 +180,6 @@ test("the Agents panel maps a chat's agents live, opens one, and stops one", asy
       .poll(async () => (await getDesktopState(window)).selectedSessionId)
       .toBe(docs.childSessionId);
 
-    // Each chat keeps its own side panel, so it opens again here.
-    await window.getByRole("button", { name: "Toggle side panel" }).click();
     // Stop ends the agent's run; the panel follows.
     await cards
       .filter({ hasText: tests.title })

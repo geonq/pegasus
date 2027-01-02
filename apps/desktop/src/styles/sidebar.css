@@ -2,7 +2,7 @@
   --sidebar-width: 236px;
   /* Clears the macOS traffic lights; Windows has none on the left (polish.css). */
   --titlebar-toggle-left: 86px;
-  --titlebar-toggle-size: 30px;
+  --titlebar-toggle-size: 32px;
   --titlebar-toggle-main-gap: 16px;
   --titlebar-collapsed-main-padding-left: calc(
     var(--titlebar-toggle-left) + var(--titlebar-toggle-size) + var(--titlebar-toggle-main-gap)

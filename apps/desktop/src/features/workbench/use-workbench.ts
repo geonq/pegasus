@@ -11,6 +11,13 @@ import {
   type WorkbenchAction,
   type WorkspaceFileReference,
 } from "./workbench-state";
+import {
+  loadWorkbenchShell,
+  saveWorkbenchShell,
+  shellOf,
+  withShell,
+  type WorkbenchShell,
+} from "./workbench-shell";
 
 interface WorkbenchEntry {
   view: TaskWorkbenchTemplate;
@@ -38,6 +45,8 @@ export function useWorkbench({ api, target }: UseWorkbenchOptions) {
   const entries = useRef(new Map<string, WorkbenchEntry>());
   const pendingRestores = useRef(new Set<string>());
   const mounted = useRef(true);
+  const shell = useRef<WorkbenchShell | undefined>(undefined);
+  shell.current ??= loadWorkbenchShell(globalThis.localStorage);
   const [, setRevision] = useState(0);
   const current = useRef({ api, target });
   current.current = { api, target };
@@ -112,8 +121,10 @@ export function useWorkbench({ api, target }: UseWorkbenchOptions) {
       void desktopApi.getTaskWorkbenchTemplate(ref).then(
         (saved) => {
           const hasPendingActions = entry.pendingActions.length > 0;
-          const restored = restoreWorkbenchView(entry.initialView, saved, entry.pendingActions);
-          entry.view = restored.view;
+          const base = withShell(saved ?? entry.initialView, shell.current!);
+          const restored = restoreWorkbenchView(base, null, entry.pendingActions);
+          // why: the user may have changed the panel in another chat while this one loaded.
+          entry.view = withShell(restored.view, shell.current!);
           entry.error = restored.error;
           entry.pendingActions = [];
           entry.restore = "ready";
@@ -142,8 +153,16 @@ export function useWorkbench({ api, target }: UseWorkbenchOptions) {
   const apply = useCallback(
     (ref: SessionRef, actions: readonly WorkbenchAction[]) => {
       const entry = ensureEntry(ref);
-      const result = applyWorkbenchActions(entry.view, actions);
+      const result = applyWorkbenchActions(withShell(entry.view, shell.current!), actions);
       const next = result.view;
+      if (
+        shellOf(next).visibility !== shell.current!.visibility ||
+        next.tools !== shell.current!.tools ||
+        next.selection !== shell.current!.selection
+      ) {
+        shell.current = shellOf(next);
+        saveWorkbenchShell(globalThis.localStorage, shell.current);
+      }
       if (result.error) {
         entry.error = result.error;
         publish();
@@ -187,14 +206,11 @@ export function useWorkbench({ api, target }: UseWorkbenchOptions) {
     [dispatch],
   );
   const toggleVisibility = useCallback(() => {
-    const ref = current.current.target;
-    if (!ref) return;
-    const entry = ensureEntry(ref);
     dispatch({
       type: "set-visibility",
-      visibility: entry.view.visibility === "visible" ? "hidden" : "visible",
+      visibility: shell.current!.visibility === "visible" ? "hidden" : "visible",
     });
-  }, [dispatch, ensureEntry]);
+  }, [dispatch]);
 
   const setFiles = useCallback(
     (update: SetStateAction<FileWorkbenchTabs>, checkoutId?: string) => {
@@ -247,7 +263,10 @@ export function useWorkbench({ api, target }: UseWorkbenchOptions) {
   }, [restore]);
 
   const entry = target ? entries.current.get(targetKey(target)) : undefined;
-  const view = entry?.view ?? initialWorkbenchView(target?.workspaceId ?? "");
+  const view = withShell(
+    entry?.view ?? initialWorkbenchView(target?.workspaceId ?? ""),
+    shell.current,
+  );
   return {
     view,
     activeTool: activeWorkbenchTool(view),

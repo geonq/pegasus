@@ -253,7 +253,7 @@ async function expectSameDesign(window: Page): Promise<void> {
     [".topbar", "background-color", "var(--main)"],
     [".sidebar__new", "background-color", "var(--surface)"],
     [".session-row--active", "background-color", "var(--surface)"],
-    [".composer__surface", "background-color", "var(--surface)"],
+    [".composer__surface", "background-color", "transparent"],
     [".message__content pre", "background-color", "var(--code-block-bg)"],
   ];
   for (const [selector, property, token] of surfaces) {

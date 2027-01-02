@@ -191,3 +191,121 @@
 .side-panel:has(.workbench__resize-handle[data-resizing="true"]) {
   transition: none;
 }
+
+.shell {
+  --panel-motion: 200ms;
+}
+
+@keyframes sidebar-collapse {
+  to {
+    width: 0;
+    margin-inline: calc(-1 * var(--float-gap));
+    border-width: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes sidebar-shell-collapse {
+  to {
+    padding-left: 0;
+    column-gap: 0;
+  }
+}
+
+@keyframes side-panel-collapse {
+  to {
+    grid-template-columns: minmax(0, 1fr) 0;
+    column-gap: 0;
+    padding-right: 0;
+  }
+}
+
+@keyframes panel-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.shell--sidebar-opening > .sidebar > :not([role="separator"]),
+.shell--sidebar-closing > .sidebar > :not([role="separator"]) {
+  min-width: min(var(--sidebar-width), 45vw);
+}
+
+.shell--sidebar-opening,
+.shell--sidebar-opening > .sidebar,
+.main--panel-opening {
+  animation-duration: var(--panel-motion);
+  animation-timing-function: ease-out;
+  animation-direction: reverse;
+}
+
+.shell--sidebar-closing,
+.shell--sidebar-closing > .sidebar,
+.main--panel-closing {
+  animation-duration: var(--panel-motion);
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+
+.shell--sidebar-opening,
+.shell--sidebar-closing {
+  animation-name: sidebar-shell-collapse;
+}
+
+.shell--sidebar-opening > .sidebar,
+.shell--sidebar-closing > .sidebar {
+  animation-name: sidebar-collapse;
+}
+
+.main--panel-opening,
+.main--panel-closing {
+  animation-name: side-panel-collapse;
+}
+
+.main--panel-opening > .side-panel > :not([role="separator"]),
+.main--panel-closing > .side-panel > :not([role="separator"]) {
+  min-width: min(var(--workbench-width, 440px), 65vw);
+}
+
+@media (max-width: 980px) {
+  .main--panel-opening,
+  .main--panel-closing {
+    animation-name: none;
+  }
+
+  .main--panel-opening > .side-panel,
+  .main--panel-closing > .side-panel {
+    animation: panel-fade-out var(--panel-motion) ease-in forwards;
+  }
+
+  .main--panel-opening > .side-panel {
+    animation-direction: reverse;
+    animation-timing-function: ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell--sidebar-opening,
+  .shell--sidebar-closing {
+    animation-name: none;
+  }
+
+  .shell--sidebar-opening > .sidebar,
+  .shell--sidebar-closing > .sidebar {
+    animation-name: panel-fade-out;
+  }
+
+  .main--panel-opening,
+  .main--panel-closing {
+    animation-name: none;
+  }
+
+  .main--panel-opening > .side-panel,
+  .main--panel-closing > .side-panel {
+    animation: panel-fade-out var(--panel-motion) linear forwards;
+  }
+
+  .main--panel-opening > .side-panel {
+    animation-direction: reverse;
+  }
+}

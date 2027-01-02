@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { defaultTerminalCwd } from "../../electron/platform/terminal-cwd";
 import {
   createNamedThread,
   desktopShortcut,
@@ -44,9 +45,12 @@ test("opens task terminals with persistent output and independent shell tabs", a
     await expect(terminal.locator(".xterm-rows")).toContainText("PI_TERMINAL_OK", {
       timeout: 15_000,
     });
-    await expect(terminal.locator(".xterm-rows")).toContainText(basename(workspacePath), {
-      timeout: 15_000,
-    });
+    await expect(terminal.locator(".xterm-rows")).toContainText(
+      basename(defaultTerminalCwd(workspacePath)),
+      {
+        timeout: 15_000,
+      },
+    );
 
     await window.keyboard.press(desktopShortcut("J"));
     await expect(terminal).toHaveCount(0);
@@ -59,8 +63,6 @@ test("opens task terminals with persistent output and independent shell tabs", a
     );
 
     await createNamedThread(window, "Terminal other thread");
-    await expect(window.getByTestId("integrated-terminal")).toHaveCount(0);
-    await window.keyboard.press(desktopShortcut("J"));
     await expect(window.getByTestId("integrated-terminal")).toBeVisible();
     await expect(
       window.getByTestId("integrated-terminal").locator(".xterm-rows"),
@@ -152,7 +154,7 @@ test("pastes clipboard text into the integrated terminal once", async () => {
     await expect(terminal).toBeVisible();
     await terminal.locator(".xterm").click();
     await expect(terminal.locator(".xterm-rows")).toContainText(
-      new RegExp(`${escapeRegExp(basename(workspacePath))}|[#$%]\\s*$`),
+      new RegExp(`${escapeRegExp(basename(defaultTerminalCwd(workspacePath)))}|[#$%]\\s*$`),
       { timeout: 15_000 },
     );
 
@@ -194,7 +196,7 @@ test("writes an oversized terminal paste in chunks instead of dropping it", asyn
     await expect(terminal).toBeVisible();
     await terminal.locator(".xterm").click();
     await expect(terminal.locator(".xterm-rows")).toContainText(
-      new RegExp(`${escapeRegExp(basename(workspacePath))}|[#$%]\\s*$`),
+      new RegExp(`${escapeRegExp(basename(defaultTerminalCwd(workspacePath)))}|[#$%]\\s*$`),
       { timeout: 15_000 },
     );
 
@@ -213,13 +215,16 @@ test("writes an oversized terminal paste in chunks instead of dropping it", asyn
     // about the paste arriving whole, not about EOF.
     const receiverReady = "PI_TERMINAL_RECEIVER_READY";
     const receiverDone = "PI_TERMINAL_RECEIVER_DONE";
+    const payloadPath = join(workspacePath, "payload.txt");
+    const receiverPath = join(workspacePath, "receiver.cjs");
     const receiverScript = [
       'const fs = require("node:fs")',
       'let tail = ""',
-      'process.stdin.on("data", (d) => { fs.appendFileSync("payload.txt", d); tail = (tail + d).slice(-32); if (tail.includes("ENDMARKER")) process.exit(0); })',
-      'process.stdout.write("PI_TERMINAL_RECEIVER_" + "READY\\n")',
-    ].join(";");
-    await window.keyboard.type(`node -e '${receiverScript}'; echo PI_TERMINAL_RECEIVER_""DONE`);
+      `process.stdin.on("data", (d) => { fs.appendFileSync(${JSON.stringify(payloadPath)}, d); tail = (tail + d).slice(-32); if (tail.includes("ENDMARKER")) { process.stdout.write("${receiverDone}\\n"); process.exit(0); } })`,
+      `process.stdout.write("${receiverReady}\\n")`,
+    ].join(";\n");
+    await writeFile(receiverPath, receiverScript);
+    await window.keyboard.type(`node "${receiverPath.replaceAll("\\", "/")}"`);
     await window.keyboard.press("Enter");
     await expect(terminal.locator(".xterm-rows")).toContainText(receiverReady, { timeout: 15_000 });
 
@@ -229,7 +234,6 @@ test("writes an oversized terminal paste in chunks instead of dropping it", asyn
     await window.keyboard.press(TERMINAL_PASTE_SHORTCUT);
     // Check the receiver's file, not the terminal: drawing 192 KB of echo lags far behind
     // the PTY when several test apps share the machine.
-    const payloadPath = join(workspacePath, "payload.txt");
     await expect
       .poll(() => readFile(payloadPath, "utf8").catch(() => ""), { timeout: 60_000 })
       .toContain("ENDMARKER");

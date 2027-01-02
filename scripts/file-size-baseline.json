@@ -4,7 +4,7 @@
   "apps/desktop/electron/main.ts": 2505,
   "apps/desktop/tests/helpers/electron-app.ts": 2385,
   "apps/desktop/electron/orchestration/app-store-orchestration.ts": 2346,
-  "apps/desktop/src/app/App.tsx": 2195,
+  "apps/desktop/src/app/App.tsx": 2193,
   "apps/desktop/src/features/threads/sidebar.tsx": 1902,
   "packages/pi-sdk-driver/src/runtime-supervisor.ts": 1799,
   "crates/pegasus-host/src/review.rs": 1465,

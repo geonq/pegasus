@@ -96,6 +96,20 @@ async function captureToolWidths(
   }
 }
 
+const usesCmd = process.platform === "win32" && !process.env.SHELL;
+const shellPrompt = usesCmd ? ">" : "$";
+const shellCommands = usesCmd
+  ? {
+      ready: "echo WORKBENCH_^READY",
+      setCanary: "set PI_GUI_WORKBENCH_CANARY=retained& echo SHELL_^READY",
+      readCanary: "echo SHELL_%PI_GUI_WORKBENCH_CANARY%",
+    }
+  : {
+      ready: "printf 'WORKBENCH_'\"READY\\n\"; pwd",
+      setCanary: "export PI_GUI_WORKBENCH_CANARY=retained; printf 'SHELL_'\"READY\\n\"",
+      readCanary: "printf 'SHELL_%s\\n' \"$PI_GUI_WORKBENCH_CANARY\"",
+    };
+
 test("adds singleton tool tabs, closes to a neighbor, and keeps an empty chooser", async ({}, testInfo) => {
   test.setTimeout(60_000);
   const fixture = await prepareWorkspace();
@@ -123,21 +137,26 @@ test("adds singleton tool tabs, closes to a neighbor, and keeps an empty chooser
     await addTool(window, "Terminal");
     const terminal = window.getByTestId("integrated-terminal");
     await expect(terminal).toBeVisible();
-    await expect(terminal.locator(".xterm-rows")).toContainText("$");
+    await expect(terminal.locator(".xterm-rows")).toContainText(shellPrompt);
     await terminal.locator(".xterm").click();
     // An empty Enter proves the shell is reading input before the command is typed.
     await window.keyboard.press("Enter");
     await expect
       .poll(
-        async () => ((await terminal.locator(".xterm-rows").textContent()) ?? "").split("$").length,
+        async () =>
+          ((await terminal.locator(".xterm-rows").textContent()) ?? "").split(shellPrompt).length,
       )
       .toBeGreaterThan(2);
-    await window.keyboard.type("printf 'WORKBENCH_'\"READY\\n\"; pwd");
+    await window.keyboard.type(shellCommands.ready);
     await window.keyboard.press("Enter");
     await expect(terminal.locator(".xterm-rows")).toContainText("WORKBENCH_READY");
     await captureToolWidths(harness, window, testInfo, "Terminal");
     await addTool(window, "Review");
     await expect(window.locator(".diff-panel")).toBeVisible();
+    await harness.electronApp.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1480, 900);
+    });
+    await expect.poll(() => window.evaluate(() => globalThis.window.innerWidth)).toBe(1480);
     await widenSidePanel(window);
     await window
       .locator('.diff-panel__file[data-file-path="alpha.txt"] .diff-panel__file-name')
@@ -182,7 +201,7 @@ test("adds singleton tool tabs, closes to a neighbor, and keeps an empty chooser
   }
 });
 
-test("restores each task's tabs and draft through Settings, switching, and restart", async () => {
+test("the panel stays as it is across tasks, Settings and restart; files and drafts stay per task", async () => {
   test.setTimeout(90_000);
   const fixture = await prepareWorkspace();
   const options = {
@@ -200,15 +219,8 @@ test("restores each task's tabs and draft through Settings, switching, and resta
     await window.getByTestId("composer").fill("Draft for task A");
 
     await selectSession(window, TASK_B);
-    await expect(window.getByTestId("workbench")).toHaveCount(0);
-    await openWorkbench(window);
-    await expectActiveTool(window, "Agents");
-    await window
-      .getByRole("tablist", { name: "Workspace tools" })
-      .getByRole("tab", { name: "Review", exact: true })
-      .click();
-    await expectActiveTool(window, "Review");
-    await expect(window.getByRole("tab", { name: "Files", exact: true })).toHaveCount(0);
+    await expectActiveTool(window, "Files");
+    await expect(window.getByTestId("file-workbench-tab")).toHaveCount(0);
     await addTool(window, "Terminal");
     await window.getByTestId("composer").fill("Draft for task B");
     await window.keyboard.press(desktopShortcut(","));
@@ -224,12 +236,18 @@ test("restores each task's tabs and draft through Settings, switching, and resta
     await expectActiveTool(window, "Terminal");
 
     await selectSession(window, TASK_A);
-    await expectActiveTool(window, "Files");
+    await expectActiveTool(window, "Terminal");
     await expect(window.getByTestId("composer")).toHaveValue("Draft for task A");
+    await window
+      .getByRole("tablist", { name: "Workspace tools" })
+      .getByRole("tab", { name: "Files", exact: true })
+      .click();
     await expect(window.getByTestId("file-workbench-preview")).toContainText("Alpha target line");
     await window.getByTestId("toggle-side-panel").click();
+    await expect(window.getByTestId("workbench")).toHaveCount(0);
     await selectSession(window, TASK_B);
-    await expectActiveTool(window, "Terminal");
+    await expect(window.getByTestId("composer")).toHaveValue("Draft for task B");
+    await expect(window.getByTestId("workbench")).toHaveCount(0);
     await selectSession(window, TASK_A);
     await expect(window.getByTestId("workbench")).toHaveCount(0);
 
@@ -243,7 +261,7 @@ test("restores each task's tabs and draft through Settings, switching, and resta
     await expectActiveTool(window, "Files");
     await expect(window.getByTestId("file-workbench-preview")).toContainText("Alpha target line");
     await selectSession(window, TASK_B);
-    await expectActiveTool(window, "Terminal");
+    await expectActiveTool(window, "Files");
     await expect(window.getByTestId("composer")).toHaveValue("Draft for task B");
   } finally {
     await harness.close();
@@ -302,11 +320,14 @@ test("an invalid or orphaned task layout does not block other saved UI state", a
     await expectActiveTool(window, "Terminal");
     await expect(
       window.getByRole("tablist", { name: "Workspace tools" }).getByRole("tab"),
-    ).toHaveText(["Agents", "Review", "Terminal"]);
+    ).toHaveText(["Agents", "Review", "Files", "Terminal"]);
     await expect(window.getByTestId("composer")).toHaveValue("Draft for task B");
     await expect.poll(async () => Object.keys(await savedLayouts())).toEqual([layoutB]);
     await selectSession(window, TASK_A);
-    await addTool(window, "Terminal");
+    await window
+      .getByRole("tablist", { name: "Workspace tools" })
+      .getByRole("tab", { name: "Review", exact: true })
+      .click();
     await expect
       .poll(async () => Object.keys(await savedLayouts()).sort())
       .toEqual([layoutA, layoutB].sort());
@@ -361,9 +382,7 @@ test("closing the Terminal view preserves its live shell", async () => {
     await addTool(window, "Terminal");
     const terminal = window.getByTestId("integrated-terminal");
     await terminal.locator(".xterm").click();
-    await window.keyboard.type(
-      "export PI_GUI_WORKBENCH_CANARY=retained; printf 'SHELL_'\"READY\\n\"",
-    );
+    await window.keyboard.type(shellCommands.setCanary);
     await window.keyboard.press("Enter");
     await expect(terminal.locator(".xterm-rows")).toContainText("SHELL_READY");
     await window.getByRole("button", { name: "Close Terminal tab", exact: true }).click();
@@ -371,7 +390,7 @@ test("closing the Terminal view preserves its live shell", async () => {
     await expectActiveTool(window, "Review");
     await addTool(window, "Terminal");
     await terminal.locator(".xterm").click();
-    await window.keyboard.type("printf 'SHELL_%s\\n' \"$PI_GUI_WORKBENCH_CANARY\"");
+    await window.keyboard.type(shellCommands.readCanary);
     await window.keyboard.press("Enter");
     await expect(terminal.locator(".xterm-rows")).toContainText("SHELL_retained");
     await expect(window.getByTestId("terminal-tab")).toHaveCount(1);
